@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.home.impl.components.ArchivedChatsRow
 import io.element.android.features.home.impl.components.RoomSummaryRow
+import io.element.android.features.home.impl.inbox.SubspaceGroupRow
+import io.element.android.features.home.impl.inbox.subspacePositions
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -193,12 +195,13 @@ private fun PagePreview(tab: Inbox, page: InboxPage, inboxState: InboxState, con
                 modifier = Modifier.padding(vertical = 8.dp),
             )
         }
-        SubspaceGroups(groups = page.subspaces, onRoomClick = {}, eventSink = {})
         page.archivedChats?.let { archivedChats ->
             ArchivedChatsRow(summary = archivedChats, onClick = {})
             HorizontalDivider()
         }
-        page.rooms.forEach { room ->
+        val communities = subspacePositions(page.rooms, page.subspaces, afterPinned = true)
+        page.rooms.forEachIndexed { index, room ->
+            communities[index]?.forEach { SubspaceGroupRow(group = it, onRoomClick = {}, eventSink = {}) }
             RoomSummaryRow(
                 room = room,
                 hideInviteAvatars = false,

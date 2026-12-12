@@ -44,18 +44,18 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * The subspaces of a tab, like WhatsApp communities, at the top of its list: each a row like a chat's, which unfolds to
- * its chats when tapped, and folds again.
+ * A subspace of a tab, like a WhatsApp community, among its chats: a row like a chat's, which unfolds to its chats when
+ * tapped, and folds again.
  */
 @Composable
-fun SubspaceGroups(
-    groups: ImmutableList<SubspaceGroup>,
+fun SubspaceGroupRow(
+    group: SubspaceGroup,
     onRoomClick: (RoomListRoomSummary) -> Unit,
     eventSink: (RoomListEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        groups.forEach { group ->
+        run {
             var isExpanded by rememberSaveable(group.roomId) { mutableStateOf(false) }
             SubspaceRow(group = group, isExpanded = isExpanded, onClick = { isExpanded = !isExpanded })
             if (isExpanded) {

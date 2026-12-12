@@ -15,7 +15,8 @@ import io.element.android.features.home.impl.inbox.InboxAccounts
 import io.element.android.features.home.impl.inbox.InboxPage
 import io.element.android.features.home.impl.inbox.InboxSwipe
 import io.element.android.features.home.impl.inbox.LocalInboxListHeader
-import io.element.android.features.home.impl.inbox.SubspaceGroups
+import io.element.android.features.home.impl.inbox.InlineSubspaces
+import io.element.android.features.home.impl.inbox.LocalInlineSubspaces
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -342,12 +343,9 @@ private fun HomeScaffold(
                     HomeNavigationBarItem.Chats -> CompositionLocalProvider(
                         // In an inbox's own tab every chat is from that inbox: the badges only help in "All".
                         LocalRoomInboxes provides roomListState.inboxState?.takeIf { it.selected == Inbox.All || it.accounts.isNotEmpty() }?.roomInboxes,
-                        // A messenger with several accounts, like two Instagram profiles: all of them, or one; and the tab's
-                        // subspaces, like WhatsApp communities, each unfolding to its chats.
+                        // A messenger with several accounts, like two Instagram profiles: all of them, or one.
                         LocalInboxListHeader provides roomListState.inboxState
-                            // Filtered to one subspace, the list has its chats: the subspace rows would repeat them.
-                            ?.let { if (it.selectedSubspaceId != null) it.copy(subspaces = persistentListOf()) else it }
-                            ?.takeIf { (it.accounts.isNotEmpty() || it.subspaces.isNotEmpty()) && !roomListState.isShowingArchive }
+                            ?.takeIf { it.accounts.isNotEmpty() && !roomListState.isShowingArchive }
                             ?.let { inboxState ->
                                 {
                                     InboxAccounts(
@@ -355,13 +353,13 @@ private fun HomeScaffold(
                                         onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
                                         modifier = Modifier.padding(vertical = 8.dp),
                                     )
-                                    SubspaceGroups(
-                                        groups = inboxState.subspaces,
-                                        onRoomClick = ::onRoomClick,
-                                        eventSink = roomListState.eventSink,
-                                    )
                                 }
                             },
+                        // The tab's communities among its chats, each unfolding to its own; not when filtered to one, whose
+                        // chats are then the list.
+                        LocalInlineSubspaces provides roomListState.inboxState
+                            ?.takeIf { it.subspaces.isNotEmpty() && it.selectedSubspaceId == null && !roomListState.isShowingArchive }
+                            ?.let { InlineSubspaces(it.subspaces, ::onRoomClick, roomListState.eventSink) },
                     ) {
                         InboxSwipe(
                             inboxState = roomListState.inboxState?.takeIf { !roomListState.isShowingArchive },

@@ -549,8 +549,12 @@ class RoomListPresenter(
                 avatarUrl = subspace.avatarUrl,
                 unreadChats = inIt.count { it.info.numUnreadNotifications > 0 || it.info.isMarkedUnread },
                 rooms = inIt.map(roomListDataSource::toListSummary).toImmutableList(),
+                latestTimestamp = inIt.maxOfOrNull { it.latestEventTimestamp ?: 0 } ?: 0,
             )
-        }.toImmutableList()
+        }
+            // A community whose chats are all archived is in the archive, like its chats.
+            .filter { it.rooms.isNotEmpty() }
+            .toImmutableList()
 
     private fun archivedChatsSummary(rooms: List<RoomSummary>): ArchivedChatsSummary? {
         if (rooms.isEmpty()) return null

@@ -98,7 +98,35 @@ data class SubspaceGroup(
     val avatarUrl: String?,
     val unreadChats: Int,
     val rooms: ImmutableList<RoomListRoomSummary>,
+    /** When its newest chat had its latest event: where it goes among the chats. */
+    val latestTimestamp: Long = 0,
 )
+
+/** The communities of a tab, to show among its chats, and what a tap on one of their chats does. */
+class InlineSubspaces(
+    val groups: ImmutableList<SubspaceGroup>,
+    val onRoomClick: (RoomListRoomSummary) -> Unit,
+    val eventSink: (io.element.android.features.home.impl.roomlist.RoomListEvent) -> Unit,
+)
+
+val LocalInlineSubspaces = staticCompositionLocalOf<InlineSubspaces?> { null }
+
+/**
+ * Where each community goes in a list of chats, like a chat in WhatsApp or Telegram: before the first chat older than
+ * its newest one, after the pinned chats. Keyed by the index of the chat it comes before; the list's size for the end.
+ */
+fun subspacePositions(
+    rooms: List<RoomListRoomSummary>,
+    groups: List<SubspaceGroup>,
+    afterPinned: Boolean,
+): Map<Int, List<SubspaceGroup>> = groups
+    .sortedByDescending { it.latestTimestamp }
+    .groupBy { group ->
+        rooms.indices.firstOrNull { i ->
+            val room = rooms[i]
+            !(afterPinned && room.isFavorite) && (room.latestEventTimestamp ?: 0) < group.latestTimestamp
+        } ?: rooms.size
+    }
 
 /** The top of a tab's list, set by the home screen: a messenger's accounts and the tab's subspaces; null when none. */
 val LocalInboxListHeader = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }

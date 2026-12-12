@@ -45,6 +45,8 @@ data class RoomListRoomSummary(
     val isSpace: Boolean,
     val dmUserStatus: DisplayedStatus?,
     val isLowPriority: Boolean = false,
+    /** When the latest event was sent, to put the communities among the chats by recency. */
+    val latestEventTimestamp: Long? = null,
 ) {
     val isHighlighted = userDefinedNotificationMode != RoomNotificationMode.MUTE &&
         (numberOfUnreadNotifications > 0 || numberOfUnreadMentions > 0) ||

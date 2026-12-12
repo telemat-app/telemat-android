@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -42,6 +43,9 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.inbox.LocalInboxListHeader
+import io.element.android.features.home.impl.inbox.LocalInlineSubspaces
+import io.element.android.features.home.impl.inbox.SubspaceGroupRow
+import io.element.android.features.home.impl.inbox.subspacePositions
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.contentType
 import io.element.android.features.home.impl.filters.RoomListFilter
@@ -253,6 +257,10 @@ private fun RoomsViewList(
         val roomsRange = (visibleRange.first - 1).coerceAtLeast(0)..<visibleRange.last
         eventSink(RoomListEvent.UpdateVisibleRange(roomsRange))
     }
+    val inlineSubspaces = LocalInlineSubspaces.current
+    val communities = remember(state.summaries, inlineSubspaces?.groups, state.showPinnedFavorites) {
+        inlineSubspaces?.let { subspacePositions(state.summaries, it.groups, afterPinned = state.showPinnedFavorites) }.orEmpty()
+    }
     // Pull down to refresh, like in Telegram: restarts the sync.
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
@@ -316,6 +324,12 @@ private fun RoomsViewList(
                 items = state.summaries,
                 contentType = { _, room -> room.contentType() },
             ) { index, room ->
+                // The tab's communities among its chats, by their newest chat, like in WhatsApp and Telegram.
+                inlineSubspaces?.let { inline ->
+                    communities[index]?.forEach { group ->
+                        SubspaceGroupRow(group = group, onRoomClick = inline.onRoomClick, eventSink = inline.eventSink)
+                    }
+                }
                 // Archiving is in the chat's menu: a sideways swipe goes to the next tab.
                 RoomSummaryRow(
                     room = room,
@@ -330,6 +344,14 @@ private fun RoomsViewList(
                 )
                 if (index != state.summaries.lastIndex) {
                     HorizontalDivider(modifier = Modifier.padding(start = roomDividerStartPadding))
+                }
+            }
+            // Communities older than every chat loaded so far.
+            communities[state.summaries.size]?.let { groups ->
+                item {
+                    groups.forEach { group ->
+                        SubspaceGroupRow(group = group, onRoomClick = inlineSubspaces!!.onRoomClick, eventSink = inlineSubspaces.eventSink)
+                    }
                 }
             }
         }
