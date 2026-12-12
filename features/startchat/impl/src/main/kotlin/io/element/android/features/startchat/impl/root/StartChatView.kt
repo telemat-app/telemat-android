@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -31,7 +30,6 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.startchat.api.ConfirmingStartDmWithMatrixUser
 import io.element.android.features.startchat.impl.R
-import io.element.android.features.startchat.impl.components.UserListView
 import io.element.android.libraries.androidutils.ui.hideKeyboardAndAwaitAnimation
 import io.element.android.libraries.designsystem.components.async.AsyncActionView
 import io.element.android.libraries.designsystem.components.async.AsyncActionViewDefaults
@@ -40,17 +38,13 @@ import io.element.android.libraries.designsystem.icons.CompoundDrawables
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
-import io.element.android.libraries.designsystem.theme.components.ListSectionHeader
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
-import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.ui.components.CreateDmConfirmationBottomSheet
-import io.element.android.libraries.matrix.ui.components.MatrixUserRow
 import io.element.android.libraries.ui.strings.CommonStrings
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 
 @Composable
@@ -83,34 +77,37 @@ fun StartChatView(
         ) {
             val view = LocalView.current
 
-            UserListView(
-                modifier = Modifier.fillMaxWidth(),
-                // Do not render suggestions in this case, the suggestion will be rendered
-                // by CreateRoomActionButtonsList
-                state = state.userListState.copy(
-                    recentDirectRooms = persistentListOf(),
-                ),
-                onSelectUser = {
+            // Telemat: a new message on any messenger, with the frequent people first.
+            NewMessageBody(
+                state = state,
+                onOpenMatrixUser = {
                     coroutineScope.launch {
                         view.hideKeyboardAndAwaitAnimation()
                         state.eventSink(StartChatEvent.StartDM(it))
                     }
                 },
-                onDeselectUser = { },
-            )
-
-            if (!state.userListState.isSearchActive) {
-                CreateRoomActionButtonsList(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                CreateRoomActions(
                     state = state,
                     onNewRoomClick = onNewRoomClick,
                     onInvitePeopleClick = onInviteFriendsClick,
                     onJoinByAddressClick = onJoinByAddressClick,
                     onRoomDirectorySearchClick = onRoomDirectorySearchClick,
-                    onDmClick = onOpenDM,
                 )
             }
         }
     }
+
+    AsyncActionView(
+        async = state.newMessage.opening,
+        progressDialog = {
+            AsyncActionViewDefaults.ProgressDialog(progressText = stringResource(CommonStrings.common_starting_chat))
+        },
+        onSuccess = { onOpenDM(it) },
+        errorMessage = { it.message ?: stringResource(R.string.screen_start_chat_error_starting_chat) },
+        onErrorDismiss = { state.eventSink(StartChatEvent.CancelStartDM) },
+    )
 
     AsyncActionView(
         async = state.startDmAction,
@@ -161,69 +158,6 @@ private fun CreateRoomRootViewTopBar(
 }
 
 @Composable
-private fun CreateRoomActionButtonsList(
-    state: StartChatState,
-    onNewRoomClick: () -> Unit,
-    onInvitePeopleClick: () -> Unit,
-    onJoinByAddressClick: () -> Unit,
-    onRoomDirectorySearchClick: () -> Unit,
-    onDmClick: (RoomId) -> Unit,
-) {
-    LazyColumn(
-        contentPadding = lazyColumnContentPadding,
-    ) {
-        item {
-            CreateRoomActionButton(
-                iconRes = CompoundDrawables.ic_compound_plus,
-                text = stringResource(id = R.string.screen_create_room_action_create_room),
-                onClick = onNewRoomClick,
-            )
-        }
-        item {
-            CreateRoomActionButton(
-                iconRes = CompoundDrawables.ic_compound_list_bulleted,
-                text = stringResource(id = R.string.screen_room_directory_search_title),
-                onClick = onRoomDirectorySearchClick,
-            )
-        }
-        item {
-            CreateRoomActionButton(
-                iconRes = CompoundDrawables.ic_compound_share_android,
-                text = stringResource(id = CommonStrings.action_invite_friends_to_app, state.applicationName),
-                onClick = onInvitePeopleClick,
-            )
-        }
-        item {
-            CreateRoomActionButton(
-                iconRes = CompoundDrawables.ic_compound_room,
-                text = stringResource(R.string.screen_start_chat_join_room_by_address_action),
-                onClick = onJoinByAddressClick,
-            )
-        }
-        if (state.userListState.recentDirectRooms.isNotEmpty()) {
-            item {
-                ListSectionHeader(
-                    title = stringResource(id = CommonStrings.common_suggestions),
-                    hasDivider = false,
-                )
-            }
-            state.userListState.recentDirectRooms.forEach { recentDirectRoom ->
-                item {
-                    MatrixUserRow(
-                        modifier = Modifier.clickable(
-                            onClick = {
-                                onDmClick(recentDirectRoom.roomId)
-                            }
-                        ),
-                        matrixUser = recentDirectRoom.matrixUser,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun CreateRoomActionButton(
     @DrawableRes iconRes: Int,
     text: String,
@@ -265,3 +199,36 @@ internal fun StartChatViewPreview(@PreviewParameter(StartChatStatePreviewParam::
             onRoomDirectorySearchClick = {},
         )
     }
+
+/** What else can be started: a group, a public room, a room by its address, or inviting friends. */
+@Composable
+private fun CreateRoomActions(
+    state: StartChatState,
+    onNewRoomClick: () -> Unit,
+    onInvitePeopleClick: () -> Unit,
+    onJoinByAddressClick: () -> Unit,
+    onRoomDirectorySearchClick: () -> Unit,
+) {
+    Column {
+        CreateRoomActionButton(
+            iconRes = CompoundDrawables.ic_compound_plus,
+            text = "New group",
+            onClick = onNewRoomClick,
+        )
+        CreateRoomActionButton(
+            iconRes = CompoundDrawables.ic_compound_list_bulleted,
+            text = stringResource(id = R.string.screen_room_directory_search_title),
+            onClick = onRoomDirectorySearchClick,
+        )
+        CreateRoomActionButton(
+            iconRes = CompoundDrawables.ic_compound_room,
+            text = stringResource(R.string.screen_start_chat_join_room_by_address_action),
+            onClick = onJoinByAddressClick,
+        )
+        CreateRoomActionButton(
+            iconRes = CompoundDrawables.ic_compound_share_android,
+            text = stringResource(id = CommonStrings.action_invite_friends_to_app, state.applicationName),
+            onClick = onInvitePeopleClick,
+        )
+    }
+}

@@ -284,6 +284,12 @@ class RustBaseRoom(
         }
     }
 
+    override suspend fun reopenTimelineStart(): Result<Boolean> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            innerRoom.reopenTimelineStart()
+        }
+    }
+
     override suspend fun reportRoom(reason: String?): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
             Timber.d("reportRoom $roomId")

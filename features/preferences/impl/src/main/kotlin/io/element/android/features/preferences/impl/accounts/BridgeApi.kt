@@ -32,6 +32,20 @@ val NETWORKS = listOf(
 
 enum class Backfill { More, Done, Unsupported }
 
+/**
+ * Someone on a messenger the user can write to, as the bridge knows them.
+ *
+ * @param identifiers how they're reached on the messenger, e.g. their phone number or @username.
+ * @param dmRoomId the chat with them, when there's one already.
+ */
+data class BridgeContact(
+    val id: String,
+    val name: String,
+    val avatarUrl: String?,
+    val identifiers: List<String>,
+    val dmRoomId: String?,
+)
+
 data class BridgeLoginFlow(val id: String, val name: String, val description: String)
 
 /**
@@ -93,6 +107,28 @@ class BridgeApi(private val access: BridgeAccess) {
 
     suspend fun logout(bridge: String, loginId: String) {
         call(bridge, "/v3/logout/${loginId.encoded()}", JSONObject())
+    }
+
+    /** The user's contacts on a messenger, for the bridges that can list them. */
+    suspend fun contacts(bridge: String): List<BridgeContact> = call(bridge, "/v3/contacts").optJSONArray("contacts").contacts()
+
+    /** People on a messenger matching a name or username, for the bridges that can search. */
+    suspend fun searchUsers(bridge: String, query: String): List<BridgeContact> =
+        call(bridge, "/v3/search_users", JSONObject().put("query", query)).optJSONArray("results").contacts()
+
+    /** Starts a chat on a messenger with someone, by phone number or username: the room of the chat. */
+    suspend fun createDm(bridge: String, identifier: String): String? =
+        call(bridge, "/v3/create_dm/${identifier.trim().encoded()}", JSONObject()).optString("dm_room_mxid").takeIf { it.isNotEmpty() }
+
+    private fun JSONArray?.contacts(): List<BridgeContact> = objects().map { contact ->
+        val identifiers = contact.optJSONArray("identifiers")?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty()
+        BridgeContact(
+            id = contact.optString("id"),
+            name = contact.optString("name").ifEmpty { identifiers.firstOrNull() ?: contact.optString("id") },
+            avatarUrl = contact.optString("avatar_url").takeIf { it.isNotEmpty() },
+            identifiers = identifiers,
+            dmRoomId = contact.optString("dm_room_mxid").takeIf { it.isNotEmpty() },
+        )
     }
 
     /**

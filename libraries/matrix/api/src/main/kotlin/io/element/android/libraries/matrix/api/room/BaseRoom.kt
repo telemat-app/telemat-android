@@ -243,6 +243,12 @@ interface BaseRoom : Closeable {
     suspend fun clearEventCache(): Result<Unit>
 
     /**
+     * Make the start of the timeline paginable again once it was reached, for history added before its first event,
+     * e.g. by a bridge: back-pagination then brings it in like older messages. False when it couldn't be done.
+     */
+    suspend fun reopenTimelineStart(): Result<Boolean>
+
+    /**
      * Reports a room as inappropriate to the server.
      * The caller is not required to be joined to the room to report it.
      * @param reason - The reason the room is being reported.

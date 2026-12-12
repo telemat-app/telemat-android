@@ -194,6 +194,8 @@ class FakeBaseRoom(
 
     override suspend fun clearEventCache(): Result<Unit> = Result.success(Unit)
 
+    override suspend fun reopenTimelineStart(): Result<Boolean> = Result.success(false)
+
     override suspend fun getUpdatedIsEncrypted(): Result<Boolean> = simulateLongTask {
         Result.success(info().isEncrypted.orFalse())
     }

@@ -38,8 +38,8 @@ sealed interface OlderHistoryState {
 
 /**
  * Asks the bridge of a chat for older messages, put before the oldest one there. The timeline doesn't look before the
- * start of a chat once it got there, so when the bridge brings some, the chat's cached messages are forgotten and the
- * timeline loads them, and the older ones, again.
+ * start of a chat once it got there, so when the bridge brings some, the start is opened again for the timeline to
+ * page them in; failing that, the chat's cached messages are forgotten and the timeline loads them all again.
  */
 class OlderHistory(
     private val room: JoinedRoom,
@@ -54,19 +54,26 @@ class OlderHistory(
         return NETWORKS.firstOrNull { it.first == bridge }
     }
 
-    suspend fun load(creators: List<UserId>) {
-        val (bridge, name) = network(creators) ?: return
+    /** Returns whether the timeline should paginate backwards, to bring in the older messages now there. */
+    suspend fun load(creators: List<UserId>): Boolean {
+        val (bridge, name) = network(creators) ?: return false
+        var paginate = false
         val current = _state.value
         // Once a chat is known to be whole, or the bridge can't, there's nothing to ask until the chat is opened again.
-        if (current is OlderHistoryState.Loading || current is OlderHistoryState.Done || current is OlderHistoryState.Unsupported) return
-        val session = sessionStore.getSession(room.sessionId.value) ?: return
+        if (current is OlderHistoryState.Loading || current is OlderHistoryState.Done || current is OlderHistoryState.Unsupported) return false
+        val session = sessionStore.getSession(room.sessionId.value) ?: return false
         _state.value = OlderHistoryState.Loading(name)
         val result = runCatching { BridgeApi(BridgeAccess(session.homeserverUrl, session.accessToken)).backfill(bridge, room.roomId.value) }
         _state.value = result.fold(
             onSuccess = { backfill ->
                 when (backfill) {
                     Backfill.More -> {
-                        room.clearEventCache().onFailure { Timber.w(it, "Couldn't reload ${room.roomId} after a backfill") }
+                        // The older messages come in above the others like any; reloading the chat is only the fallback.
+                        if (room.reopenTimelineStart().getOrDefault(false)) {
+                            paginate = true
+                        } else {
+                            room.clearEventCache().onFailure { Timber.w(it, "Couldn't reload ${room.roomId} after a backfill") }
+                        }
                         null
                     }
                     Backfill.Done -> OlderHistoryState.Done(name)
@@ -75,5 +82,6 @@ class OlderHistory(
             },
             onFailure = { OlderHistoryState.Failed(name, it.message.orEmpty()) },
         )
+        return paginate
     }
 }

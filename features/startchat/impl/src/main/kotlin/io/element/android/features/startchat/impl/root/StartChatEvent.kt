@@ -13,4 +13,13 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 sealed interface StartChatEvent {
     data class StartDM(val matrixUser: MatrixUser) : StartChatEvent
     data object CancelStartDM : StartChatEvent
+
+    /** Only the people of one messenger, or of all of them with null. */
+    data class SelectMessenger(val messenger: Messenger?) : StartChatEvent
+
+    /** Opens the chat with someone, started on their messenger when there's none yet. */
+    data class OpenPerson(val person: Person) : StartChatEvent
+
+    /** Starts a chat on the selected messenger with the phone number or username typed. */
+    data object StartWithTyped : StartChatEvent
 }

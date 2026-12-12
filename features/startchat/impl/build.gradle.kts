@@ -36,6 +36,8 @@ dependencies {
     implementation(projects.libraries.androidutils)
     implementation(projects.libraries.deeplink.api)
     implementation(projects.libraries.usersearch.api)
+    implementation(projects.libraries.sessionStorage.api)
+    implementation(projects.features.preferences.impl)
     implementation(projects.services.analytics.api)
     implementation(libs.coil.compose)
     implementation(projects.features.createroom.api)

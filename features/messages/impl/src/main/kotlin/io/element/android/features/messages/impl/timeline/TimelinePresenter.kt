@@ -368,7 +368,9 @@ class TimelinePresenter(
                     resolveVerifiedUserSendFailureState.eventSink(ResolveVerifiedUserSendFailureEvent.ComputeForMessage(event.event))
                 }
                 TimelineEvent.LoadOlderHistory -> localScope.launch {
-                    olderHistory.load(room.info().creators)
+                    if (olderHistory.load(room.info().creators)) {
+                        timelineController.paginate(direction = Timeline.PaginationDirection.BACKWARDS)
+                    }
                 }
                 is TimelineEvent.NavigateToPredecessorOrSuccessorRoom -> {
                     // Navigate to the predecessor or successor room
