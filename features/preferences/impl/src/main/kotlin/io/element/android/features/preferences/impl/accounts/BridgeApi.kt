@@ -26,7 +26,7 @@ val NETWORKS = listOf(
     "telegram" to "Telegram",
     "whatsapp" to "WhatsApp",
     "instagram" to "Instagram",
-    "messenger" to "Messenger",
+    "messenger" to "Facebook Messenger",
     "signal" to "Signal",
 )
 
