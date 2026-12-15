@@ -12,6 +12,7 @@ import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.accounts.BridgeApi
 import io.element.android.features.preferences.impl.accounts.BridgeContact
 import io.element.android.features.preferences.impl.accounts.NETWORKS
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -59,9 +60,10 @@ data class Person(
 class MessengerPeople(
     private val client: MatrixClient,
     private val sessionStore: SessionStore,
+    private val homeserverTokens: HomeserverTokens,
 ) {
     private suspend fun api(): BridgeApi? =
-        sessionStore.getSession(client.sessionId.value)?.let { BridgeApi(BridgeAccess(it.homeserverUrl, it.accessToken)) }
+        sessionStore.getSession(client.sessionId.value)?.let { BridgeApi(BridgeAccess(it.homeserverUrl, client.sessionId, homeserverTokens)) }
 
     /** The messengers the user has an account on, then Matrix. */
     suspend fun messengers(): List<Messenger> = coroutineScope {

@@ -7,6 +7,9 @@
 
 package io.element.android.features.preferences.impl.accounts
 
+import io.element.android.libraries.matrix.api.HomeserverTokens
+import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.withAccessToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -19,7 +22,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /** What the Accounts screen needs to reach the bridges: the homeserver and the user's token. */
-data class BridgeAccess(val homeserverUrl: String, val accessToken: String)
+data class BridgeAccess(val homeserverUrl: String, val sessionId: SessionId, val tokens: HomeserverTokens)
 
 /** The messengers Telemat bridges, by the name the homeserver knows each bridge by. */
 val NETWORKS = listOf(
@@ -152,17 +155,20 @@ class BridgeApi(private val access: BridgeAccess) {
         return json
     }
 
-    private suspend fun request(bridge: String, path: String, body: JSONObject?): Pair<Int, JSONObject> = withContext(Dispatchers.IO) {
-        val url = access.homeserverUrl.trimEnd('/') + "/_synapse/client/telemat/bridge?bridge=${bridge.encoded()}&path=${path.encoded()}"
-        val request = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer ${access.accessToken}")
-            .apply { if (body != null) post(body.toString().toRequestBody("application/json".toMediaType())) }
-            .build()
-        client.newCall(request).execute().use { response ->
-            response.code to runCatching { JSONObject(response.body.string()) }.getOrDefault(JSONObject())
+    private suspend fun request(bridge: String, path: String, body: JSONObject?): Pair<Int, JSONObject> =
+        access.tokens.withAccessToken(access.sessionId) { token ->
+            withContext(Dispatchers.IO) {
+                val url = access.homeserverUrl.trimEnd('/') + "/_synapse/client/telemat/bridge?bridge=${bridge.encoded()}&path=${path.encoded()}"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Authorization", "Bearer $token")
+                    .apply { if (body != null) post(body.toString().toRequestBody("application/json".toMediaType())) }
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    response.code to runCatching { JSONObject(response.body.string()) }.getOrDefault(JSONObject())
+                }
+            }
         }
-    }
 }
 
 /** How an account is doing, in words: connected and up to date, bringing in its history, or what's wrong. */

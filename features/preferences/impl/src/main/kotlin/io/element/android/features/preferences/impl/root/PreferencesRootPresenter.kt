@@ -10,6 +10,7 @@ package io.element.android.features.preferences.impl.root
 
 import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.TelematSettings
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +73,7 @@ class PreferencesRootPresenter(
     private val userStatusPresenter: Presenter<UserStatusState>,
     private val preferencesAccountPresenter: Presenter<PreferencesAccountState>,
     private val whatsAppMediaRecovery: WhatsAppMediaRecovery,
+    private val homeserverTokens: HomeserverTokens,
     @SessionCoroutineScope
     private val sessionCoroutineScope: CoroutineScope,
 ) : Presenter<PreferencesRootState> {
@@ -83,7 +85,7 @@ class PreferencesRootPresenter(
         val photoGroups by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
         val sendVoiceTranscript by remember { appPreferencesStore.getSendVoiceTranscriptFlow() }.collectAsState(false)
         val bridgeAccess by produceState<BridgeAccess?>(null) {
-            value = sessionStore.getSession(matrixClient.sessionId.value)?.let { BridgeAccess(it.homeserverUrl, it.accessToken) }
+            value = sessionStore.getSession(matrixClient.sessionId.value)?.let { BridgeAccess(it.homeserverUrl, matrixClient.sessionId, homeserverTokens) }
         }
         LaunchedEffect(Unit) {
             // The settings may have been changed on another device or in the web app.

@@ -35,18 +35,26 @@ class RustScheduledMessagesService(
 
     override suspend fun refresh(): Result<Unit> = withContext(sessionDispatcher) {
         runCatchingExceptions {
-            val session = client.session()
             val url = URL(client.homeserver().trimEnd('/') + "/_matrix/client/unstable/org.matrix.msc4140/delayed_events")
-            val connection = url.openConnection() as HttpURLConnection
-            val json = try {
-                connection.setRequestProperty("Authorization", "Bearer ${session.accessToken}")
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 30_000
-                if (connection.responseCode != 200) error("Listing delayed events failed: HTTP ${connection.responseCode}")
-                JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            } finally {
-                connection.disconnect()
+            fun list(): Pair<Int, JSONObject?> {
+                val connection = url.openConnection() as HttpURLConnection
+                return try {
+                    connection.setRequestProperty("Authorization", "Bearer ${client.session().accessToken}")
+                    connection.connectTimeout = 15_000
+                    connection.readTimeout = 30_000
+                    val code = connection.responseCode
+                    code to if (code == 200) JSONObject(connection.inputStream.bufferedReader().use { it.readText() }) else null
+                } finally {
+                    connection.disconnect()
+                }
             }
+            var result = list()
+            if (result.first == 401) {
+                // Where the sign-in is MAS the token lasts minutes: a request of the SDK's renews it.
+                runCatchingExceptions { client.requestOpenidToken() }
+                result = list()
+            }
+            val json = result.second ?: error("Listing delayed events failed: HTTP ${result.first}")
             _messages.value = parse(json)
         }
     }

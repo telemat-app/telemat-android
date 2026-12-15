@@ -12,10 +12,12 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.RoomScope
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.api.withAccessToken
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +67,7 @@ class VoiceTranscriber(
     private val sessionStore: SessionStore,
     private val mediaLoader: MatrixMediaLoader,
     private val dispatchers: CoroutineDispatchers,
+    private val homeserverTokens: HomeserverTokens,
     okHttpClient: OkHttpClient,
 ) {
     // Transcribing a long message on a busy GPU can take a while.
@@ -80,15 +83,17 @@ class VoiceTranscriber(
         if (eventId in transcriptions.value || !autoRequested.add(eventId)) return
         val cached = runCatching {
             val session = sessionStore.getSession(sessionId.value) ?: error("No session")
-            withContext(dispatchers.io) {
-                val request = Request.Builder()
-                    .url(session.homeserverUrl.trimEnd('/') + TRANSCRIPT_PATH + "?event_id=" + URLEncoder.encode(eventId.value, "UTF-8"))
-                    .header("Authorization", "Bearer ${session.accessToken}")
-                    .build()
-                httpClient.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) JSONObject(response.body.string()).getString("text") else null
+            homeserverTokens.withAccessToken(sessionId) { token ->
+                withContext(dispatchers.io) {
+                    val request = Request.Builder()
+                        .url(session.homeserverUrl.trimEnd('/') + TRANSCRIPT_PATH + "?event_id=" + URLEncoder.encode(eventId.value, "UTF-8"))
+                        .header("Authorization", "Bearer $token")
+                        .build()
+                    httpClient.newCall(request).execute().use { response ->
+                        response.code to if (response.isSuccessful) JSONObject(response.body.string()).getString("text") else null
+                    }
                 }
-            }
+            }.second
         }.getOrNull()
         if (cached != null) {
             transcriptions.update { it + (eventId to Transcription.Done(cached)) }
@@ -102,16 +107,18 @@ class VoiceTranscriber(
     /** The text of a voice message about to be sent, for sending it along. */
     suspend fun transcribeFile(file: File, mimeType: String): Result<String> = runCatching {
         val session = sessionStore.getSession(sessionId.value) ?: error("No session")
-        withContext(dispatchers.io) {
-            val request = Request.Builder()
-                .url(session.homeserverUrl.trimEnd('/') + TRANSCRIBE_PATH)
-                .header("Authorization", "Bearer ${session.accessToken}")
-                .post(file.asRequestBody(mimeType.toMediaTypeOrNull()))
-                .build()
-            httpClient.newCall(request).execute().use { response ->
-                check(response.isSuccessful) { "HTTP ${response.code}: ${response.body.string().take(200)}" }
-                JSONObject(response.body.string()).getString("text").trim()
+        homeserverTokens.withAccessToken(sessionId) { token ->
+            withContext(dispatchers.io) {
+                val request = Request.Builder()
+                    .url(session.homeserverUrl.trimEnd('/') + TRANSCRIBE_PATH)
+                    .header("Authorization", "Bearer $token")
+                    .post(file.asRequestBody(mimeType.toMediaTypeOrNull()))
+                    .build()
+                httpClient.newCall(request).execute().use { response -> response.code to response.body.string() }
             }
+        }.let { (code, body) ->
+            check(code in 200..299) { "HTTP $code: ${body.take(200)}" }
+            JSONObject(body).getString("text").trim()
         }
     }
 
@@ -122,18 +129,20 @@ class VoiceTranscriber(
         val result = runCatching {
             val session = sessionStore.getSession(sessionId.value) ?: error("No session")
             mediaLoader.downloadMediaFile(mediaSource, mimeType, filename).getOrThrow().use { mediaFile ->
-                withContext(dispatchers.io) {
-                    val request = Request.Builder()
-                        .url(session.homeserverUrl.trimEnd('/') + TRANSCRIBE_PATH)
-                        .header("Authorization", "Bearer ${session.accessToken}")
-                        // The homeserver keeps the text for the message, and returns it if it already has it.
-                        .header("X-Event-Id", eventId.value)
-                        .post(File(mediaFile.path()).asRequestBody(mimeType.toMediaTypeOrNull()))
-                        .build()
-                    httpClient.newCall(request).execute().use { response ->
-                        check(response.isSuccessful) { "HTTP ${response.code}: ${response.body.string().take(200)}" }
-                        JSONObject(response.body.string()).getString("text")
+                homeserverTokens.withAccessToken(sessionId) { token ->
+                    withContext(dispatchers.io) {
+                        val request = Request.Builder()
+                            .url(session.homeserverUrl.trimEnd('/') + TRANSCRIBE_PATH)
+                            .header("Authorization", "Bearer $token")
+                            // The homeserver keeps the text for the message, and returns it if it already has it.
+                            .header("X-Event-Id", eventId.value)
+                            .post(File(mediaFile.path()).asRequestBody(mimeType.toMediaTypeOrNull()))
+                            .build()
+                        httpClient.newCall(request).execute().use { response -> response.code to response.body.string() }
                     }
+                }.let { (code, body) ->
+                    check(code in 200..299) { "HTTP $code: ${body.take(200)}" }
+                    JSONObject(body).getString("text")
                 }
             }
         }

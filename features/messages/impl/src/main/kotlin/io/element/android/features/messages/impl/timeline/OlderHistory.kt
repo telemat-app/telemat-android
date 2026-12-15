@@ -12,6 +12,7 @@ import io.element.android.features.preferences.impl.accounts.Backfill
 import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.accounts.BridgeApi
 import io.element.android.features.preferences.impl.accounts.NETWORKS
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -44,6 +45,7 @@ sealed interface OlderHistoryState {
 class OlderHistory(
     private val room: JoinedRoom,
     private val sessionStore: SessionStore,
+    private val homeserverTokens: HomeserverTokens,
 ) {
     private val _state = MutableStateFlow<OlderHistoryState?>(null)
     val state: StateFlow<OlderHistoryState?> = _state
@@ -63,7 +65,7 @@ class OlderHistory(
         if (current is OlderHistoryState.Loading || current is OlderHistoryState.Done || current is OlderHistoryState.Unsupported) return false
         val session = sessionStore.getSession(room.sessionId.value) ?: return false
         _state.value = OlderHistoryState.Loading(name)
-        val result = runCatching { BridgeApi(BridgeAccess(session.homeserverUrl, session.accessToken)).backfill(bridge, room.roomId.value) }
+        val result = runCatching { BridgeApi(BridgeAccess(session.homeserverUrl, room.sessionId, homeserverTokens)).backfill(bridge, room.roomId.value) }
         _state.value = result.fold(
             onSuccess = { backfill ->
                 when (backfill) {

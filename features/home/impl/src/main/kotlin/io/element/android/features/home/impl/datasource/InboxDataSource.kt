@@ -7,6 +7,7 @@
 
 package io.element.android.features.home.impl.datasource
 
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -139,6 +140,7 @@ class InboxDataSource(
     @SessionCoroutineScope
     sessionCoroutineScope: CoroutineScope,
     private val sessionStore: SessionStore,
+    private val homeserverTokens: HomeserverTokens,
 ) {
     private val sessionId = client.sessionId
 
@@ -215,7 +217,7 @@ class InboxDataSource(
 
     private suspend fun fetchAccounts(): BridgeAccounts = coroutineScope {
         val session = sessionStore.getSession(sessionId.value) ?: return@coroutineScope BridgeAccounts.NONE
-        val access = BridgeAccess(session.homeserverUrl, session.accessToken)
+        val access = BridgeAccess(session.homeserverUrl, sessionId, homeserverTokens)
         val api = BridgeApi(access)
         val logins = NETWORKS.map { (bridge, name) -> async { name to runCatching { api.logins(bridge) }.getOrDefault(emptyList()) } }
             .awaitAll()
@@ -226,7 +228,7 @@ class InboxDataSource(
 
     private suspend fun fetchHandles(): Map<RoomId, String> {
         val session = sessionStore.getSession(sessionId.value) ?: return emptyMap()
-        val api = BridgeApi(BridgeAccess(session.homeserverUrl, session.accessToken))
+        val api = BridgeApi(BridgeAccess(session.homeserverUrl, sessionId, homeserverTokens))
         return NETWORKS.flatMap { (bridge, _) -> runCatching { api.logins(bridge) }.getOrDefault(emptyList()) }
             .mapNotNull { login -> login.spaceRoom?.let { space -> login.handle?.let { RoomId(space) to it } } }
             .toMap()

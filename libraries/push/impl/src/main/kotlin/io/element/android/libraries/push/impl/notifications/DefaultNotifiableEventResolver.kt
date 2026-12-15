@@ -8,6 +8,8 @@
 
 package io.element.android.libraries.push.impl.notifications
 
+import io.element.android.libraries.matrix.api.HomeserverTokens
+import io.element.android.libraries.matrix.api.withAccessToken
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import java.util.concurrent.TimeUnit
@@ -104,6 +106,7 @@ class DefaultNotifiableEventResolver(
     private val fallbackNotificationFactory: FallbackNotificationFactory,
     private val featureFlagService: FeatureFlagService,
     private val sessionStore: SessionStore,
+    private val homeserverTokens: HomeserverTokens,
     okHttpClient: OkHttpClient,
 ) : NotifiableEventResolver {
     private val httpClient = okHttpClient.newBuilder().callTimeout(10, TimeUnit.SECONDS).build()
@@ -467,13 +470,15 @@ class DefaultNotifiableEventResolver(
         withContext(Dispatchers.IO) {
             runCatchingExceptions {
                 val session = sessionStore.getSession(sessionId.value) ?: return@runCatchingExceptions null
-                fun get(id: EventId): JSONObject? {
+                suspend fun get(id: EventId): JSONObject? {
                     val url = session.homeserverUrl.trimEnd('/') + "/_matrix/client/v3/rooms/" +
                         URLEncoder.encode(roomId.value, "UTF-8") + "/event/" + URLEncoder.encode(id.value, "UTF-8")
-                    val request = Request.Builder().url(url).header("Authorization", "Bearer ${session.accessToken}").build()
-                    return httpClient.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) response.body?.string()?.let(::JSONObject) else null
-                    }
+                    return homeserverTokens.withAccessToken(sessionId) { token ->
+                        val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
+                        httpClient.newCall(request).execute().use { response ->
+                            response.code to if (response.isSuccessful) response.body?.string()?.let(::JSONObject) else null
+                        }
+                    }.second
                 }
                 val reaction = get(eventId) ?: return@runCatchingExceptions null
                 val key = reaction.optJSONObject("content")?.optJSONObject("m.relates_to")?.optString("key").orEmpty()

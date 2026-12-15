@@ -17,7 +17,9 @@ import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.withAccessToken
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -79,6 +81,7 @@ class WhatsAppMediaRecovery(
     private val sessionStore: SessionStore,
     private val dispatchers: CoroutineDispatchers,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
+    private val homeserverTokens: HomeserverTokens,
     okHttpClient: OkHttpClient,
 ) {
     private val httpClient = okHttpClient.newBuilder().writeTimeout(5, TimeUnit.MINUTES).readTimeout(2, TimeUnit.MINUTES).build()
@@ -101,15 +104,14 @@ class WhatsAppMediaRecovery(
     private suspend fun recover(folder: Uri) {
         val session = sessionStore.getSession(sessionId.value) ?: error("No session")
         val homeserver = session.homeserverUrl.trimEnd('/')
-        val auth = "Bearer ${session.accessToken}"
-        val missing = withContext(dispatchers.io) {
-            val request = Request.Builder().url(homeserver + MISSING_MEDIA_PATH).header("Authorization", auth).build()
-            httpClient.newCall(request).execute().use { response ->
-                check(response.isSuccessful) { "The bridge answered ${response.code}" }
-                val media = JSONObject(response.body.string()).getJSONArray("media")
-                (0 until media.length()).map { media.getJSONObject(it) }
+        val (code, body) = homeserverTokens.withAccessToken(sessionId) { token ->
+            withContext(dispatchers.io) {
+                val request = Request.Builder().url(homeserver + MISSING_MEDIA_PATH).header("Authorization", "Bearer $token").build()
+                httpClient.newCall(request).execute().use { response -> response.code to response.body.string() }
             }
         }
+        check(code in 200..299) { "The bridge answered $code" }
+        val missing = JSONObject(body).getJSONArray("media").let { media -> (0 until media.length()).map { media.getJSONObject(it) } }
         // Size -> the hashes of the missing files of that size.
         val wanted = HashMap<Long, MutableSet<String>>()
         missing.forEach { wanted.getOrPut(it.optLong("size")) { HashSet() } += it.getString("sha256") }
@@ -140,6 +142,8 @@ class WhatsAppMediaRecovery(
                     if (hashes != null && hashes.isNotEmpty()) {
                         val uri = DocumentsContract.buildDocumentUriUsingTree(folder, docId)
                         val sha256 = sha256(uri)
+                        // The token as it is now: where the sign-in is MAS it's renewed every few minutes.
+                        val auth = "Bearer ${homeserverTokens.accessToken(sessionId)}"
                         if (sha256 in hashes && replace(homeserver, auth, uri, sha256, mimeType, cursor.getString(3), size)) {
                             hashes -= sha256
                             state.update { (it as? WhatsAppMediaRecoveryState.Running)?.copy(recovered = it.recovered + 1) ?: it }

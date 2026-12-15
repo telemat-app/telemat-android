@@ -22,6 +22,7 @@ import io.element.android.features.startchat.impl.userlist.UserListPresenterArgs
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.usersearch.api.UserRepository
 import kotlinx.coroutines.launch
@@ -48,8 +49,9 @@ class StartChatPresenter(
     private val buildMeta: BuildMeta,
     client: MatrixClient,
     sessionStore: SessionStore,
+    homeserverTokens: HomeserverTokens,
 ) : Presenter<StartChatState> {
-    private val people = MessengerPeople(client, sessionStore)
+    private val people = MessengerPeople(client, sessionStore, homeserverTokens)
 
     private val presenter = presenterFactory.create(
         UserListPresenterArgs(

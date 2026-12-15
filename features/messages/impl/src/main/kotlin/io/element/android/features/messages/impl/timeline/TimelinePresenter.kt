@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline
 
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
@@ -123,8 +124,9 @@ class TimelinePresenter(
     private val toastHelper: ToastHelper,
     private val appPreferencesStore: AppPreferencesStore,
     sessionStore: SessionStore,
+    homeserverTokens: HomeserverTokens,
 ) : Presenter<TimelineState> {
-    private val olderHistory = OlderHistory(room, sessionStore)
+    private val olderHistory = OlderHistory(room, sessionStore, homeserverTokens)
 
     private val tag = "TimelinePresenter"
 
