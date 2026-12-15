@@ -157,7 +157,7 @@ private fun Inbox.badgeStyle(): BadgeStyle = when (this) {
             icons = listOf(InstagramGlyph to 0.66f),
             isSquare = true,
         )
-        "facebook messenger", "messenger" -> BadgeStyle(
+        "fb messenger", "facebook messenger", "messenger" -> BadgeStyle(
             background = Brush.linearGradient(listOf(Color(0xFF0695FF), Color(0xFFA334FA), Color(0xFFFF6968)), start = Offset(0f, Float.POSITIVE_INFINITY), end = Offset(Float.POSITIVE_INFINITY, 0f)),
             icons = listOf(MessengerGlyph to 0.66f),
         )
