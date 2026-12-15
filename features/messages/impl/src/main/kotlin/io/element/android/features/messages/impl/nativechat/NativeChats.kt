@@ -20,23 +20,31 @@ import timber.log.Timber
 private val TELEGRAM_USER = Regex("^@telegram_(\\d+):")
 private val WHATSAPP_PHONE_USER = Regex("^@whatsapp_(\\d+):")
 private val WHATSAPP_USER = Regex("^@whatsapp_")
+// Signal, Instagram and FB Messenger users are known by IDs their apps can't open a chat by: those open the app.
+private val SIGNAL_USER = Regex("^@signal_")
+private val INSTAGRAM_USER = Regex("^@instagram_")
+private val MESSENGER_USER = Regex("^@(messenger|facebook)_")
+private val BRIDGED_USER = listOf(TELEGRAM_USER, WHATSAPP_USER, SIGNAL_USER, INSTAGRAM_USER, MESSENGER_USER)
 
 // The bridges put the number in the topic of private chats: "WhatsApp private chat · +4312345678", and the
 // Telegram one the username too: "Telegram private chat · @username · +4312345678".
 private val TOPIC_PHONE = Regex("· \\+(\\d+)")
 private val TOPIC_USERNAME = Regex("· @(\\w+)")
 
-/** Whether a room with these members is bridged from Telegram or WhatsApp, which its call buttons open. */
-fun isNativeChat(members: List<String>): Boolean = members.any { TELEGRAM_USER.containsMatchIn(it) || WHATSAPP_USER.containsMatchIn(it) }
+/** Whether a room with these members is bridged from a messenger, which its call buttons open. */
+fun isNativeChat(members: List<String>): Boolean = members.any { member -> BRIDGED_USER.any { it.containsMatchIn(member) } }
 
 private val TELEGRAM_PACKAGES = listOf("org.telegram.messenger", "org.telegram.messenger.web")
 private val WHATSAPP_PACKAGES = listOf("com.whatsapp", "com.whatsapp.w4b")
+private val SIGNAL_PACKAGES = listOf("org.thoughtcrime.securesms")
+private val INSTAGRAM_PACKAGES = listOf("com.instagram.android", "com.instagram.lite")
+private val MESSENGER_PACKAGES = listOf("com.facebook.orca", "com.facebook.mlite")
 
 /**
  * Opens a bridged chat in its messenger's app, e.g. a Telegram chat in Telegram: calls can't be bridged, so the
  * call buttons of a bridged chat open it there, to call from there.
  *
- * Private chats open the chat itself, other chats only the app, as there's no link to them.
+ * Private chats on Telegram and WhatsApp open the chat itself, other chats only the app, as there's no link to them.
  */
 @Inject
 class NativeChats(
@@ -78,6 +86,9 @@ class NativeChats(
             }
             members.any { TELEGRAM_USER.containsMatchIn(it) } -> launchIntent(TELEGRAM_PACKAGES)
             members.any { WHATSAPP_USER.containsMatchIn(it) } -> launchIntent(WHATSAPP_PACKAGES)
+            members.any { SIGNAL_USER.containsMatchIn(it) } -> launchIntent(SIGNAL_PACKAGES)
+            members.any { INSTAGRAM_USER.containsMatchIn(it) } -> launchIntent(INSTAGRAM_PACKAGES)
+            members.any { MESSENGER_USER.containsMatchIn(it) } -> launchIntent(MESSENGER_PACKAGES)
             else -> return false
         }
         if (intent == null) {
