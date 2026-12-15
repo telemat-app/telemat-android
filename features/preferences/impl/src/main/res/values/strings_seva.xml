@@ -15,6 +15,6 @@
     <string name="screen_settings_photo_groups_auto">Gallery up to 10, then collapsed</string>
     <string name="screen_settings_photo_groups_gallery">Always a gallery</string>
     <string name="screen_settings_photo_groups_collapsed">Always collapsed</string>
-    <string name="screen_settings_accounts">Accounts</string>
+    <string name="screen_settings_accounts">Messengers</string>
     <string name="screen_settings_accounts_description">Telegram, WhatsApp, Instagram, Messenger, Signal</string>
 </resources>

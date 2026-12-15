@@ -83,7 +83,7 @@ private fun AccountsScreen(access: BridgeAccess, onClose: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(connecting?.let { "Connect ${it.second}" } ?: "Accounts") },
+                title = { Text(connecting?.let { "Connect ${it.second}" } ?: "Messengers") },
                 navigationIcon = {
                     IconButton(onClick = { if (connecting != null) connecting = null else onClose() }) {
                         Icon(CompoundIcons.ArrowLeft(), contentDescription = "Back")
@@ -131,7 +131,7 @@ private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: In
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = onConnect) {
-                Text(if (logins?.getOrNull().isNullOrEmpty()) "Connect" else "Add account")
+                Text(if (logins?.getOrNull().isNullOrEmpty()) "Connect" else "Connect another")
             }
         }
         when (val result = logins) {

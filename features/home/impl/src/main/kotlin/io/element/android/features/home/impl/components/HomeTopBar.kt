@@ -215,7 +215,7 @@ fun HomeTopBar(
                     // The messengers' accounts, a tap away: with a dot when one of them needs the user.
                     IconButton(onClick = onOpenAccounts) {
                         Box {
-                            Icon(imageVector = CompoundIcons.Link(), contentDescription = "Accounts")
+                            Icon(imageVector = CompoundIcons.Link(), contentDescription = "Messengers")
                             if (syncStatus?.accountsNeedAttention == true) {
                                 Box(
                                     Modifier
