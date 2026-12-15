@@ -84,7 +84,8 @@ enum class FeatureFlags(
         title = "Multi accounts",
         description = "Allow the application to connect to multiple accounts at the same time." +
             "\n\nWARNING: this feature is EXPERIMENTAL and UNSTABLE.",
-        defaultValue = { false },
+        // Telemat: on, e.g. for a work server next to the personal one.
+        defaultValue = { true },
         isFinished = false,
     ),
     QrCodeLogin(
