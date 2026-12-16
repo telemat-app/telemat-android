@@ -45,6 +45,11 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.shareIn
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -53,6 +58,7 @@ import kotlinx.coroutines.flow.map
 // Large enough to hold every room, to know which inbox each one belongs to.
 private const val ALL_ROOMS_PAGE_SIZE = 10_000
 private val ACCOUNTS_REFRESH = 1.minutes
+private val SPACES_REFRESH_DEBOUNCE = 1.seconds
 
 // The topic of the personal space each mautrix bridge creates for its user, e.g. "Your Telegram bridged chats - name".
 private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+?) bridged chats(?: - (.+))?")
@@ -143,6 +149,19 @@ class InboxDataSource(
     private val homeserverTokens: HomeserverTokens,
 ) {
     private val sessionId = client.sessionId
+
+    init {
+        // The SDK works out the spaces again only on a room update from the sync: on a cold start the ones from before
+        // the rooms were loaded could stay until then, and the chat list had no messenger tabs. Worked out again as
+        // the rooms come in.
+        @OptIn(FlowPreview::class)
+        roomListService.allRooms.summaries
+            .map { it.size }
+            .distinctUntilChanged()
+            .debounce(SPACES_REFRESH_DEBOUNCE)
+            .onEach { client.spaceService.refreshSpaceFilters() }
+            .launchIn(sessionCoroutineScope)
+    }
 
     private val allRoomList = roomListService.createRoomList(
         pageSize = ALL_ROOMS_PAGE_SIZE,

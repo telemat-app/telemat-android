@@ -48,6 +48,12 @@ interface SpaceService {
     suspend fun editableSpaces(): Result<List<SpaceRoom>>
 
     /**
+     * Works out the spaces and their rooms again, and updates [spaceFiltersFlow] if they changed: they're otherwise
+     * only worked out again on a room update from the sync, so the ones from before the rooms were loaded could stay.
+     */
+    suspend fun refreshSpaceFilters()
+
+    /**
      * Creates a handle to leave a space, which lets the user also pick which of its rooms to leave; the caller must close it.
      *
      * @param spaceId the space the user wants to leave.

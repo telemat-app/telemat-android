@@ -57,6 +57,8 @@ class FakeSpaceService(
         return spaceRoomListResult(id)
     }
 
+    override suspend fun refreshSpaceFilters() = Unit
+
     override suspend fun editableSpaces(): Result<List<SpaceRoom>> {
         return editableSpacesResult()
     }

@@ -97,6 +97,12 @@ class RustSpaceService(
         }
     }
 
+    override suspend fun refreshSpaceFilters() = withContext(sessionDispatcher) {
+        runCatchingExceptions { innerSpaceService.spaceFilters() }
+            .onFailure { Timber.w(it, "Failed to refresh the space filters") }
+        Unit
+    }
+
     override fun getLeaveSpaceHandle(spaceId: RoomId): LeaveSpaceHandle {
         return RustLeaveSpaceHandle(
             id = spaceId,
