@@ -11,7 +11,13 @@
     <string name="screen_settings_recover_whatsapp_media_failed">Didn\'t work: %1$s</string>
     <string name="screen_settings_photo_groups">Photos sent together</string>
     <string name="screen_settings_send_voice_transcript">Send voice messages with text</string>
-    <string name="screen_settings_send_voice_transcript_description">After each voice message, also send its text, marked "Auto-transcription:"</string>
+    <string name="screen_settings_send_voice_transcript_description">After a voice message, you get its text to check, change or not send. Sent as a message marked "Auto-transcription:", so people on WhatsApp and other messengers can read it too</string>
+    <string name="screen_settings_server_transcription">Transcribe on Telemat\'s server</string>
+    <string name="screen_settings_server_transcription_on">On: audio of encrypted voice messages and your voice in calls goes to the server\'s Whisper, unencrypted</string>
+    <string name="screen_settings_server_transcription_off">Off: you see texts others shared, but nothing you hear or say is sent to be transcribed</string>
+    <string name="server_transcription_dialog_title">Transcribe on the server?</string>
+    <string name="server_transcription_dialog_content">To turn speech into text, Telemat sends the audio to its server, where Whisper transcribes it. There the audio is not end-to-end encrypted.\n\nThis covers voice and video messages in encrypted chats, and your own voice while you\'re in a call.\n\nThe server doesn\'t keep the audio. The text goes back into the chat encrypted, so the others in it can read it without sending the audio again.\n\nYou can turn this off any time in Settings.</string>
+    <string name="server_transcription_dialog_submit">Turn on</string>
     <string name="screen_settings_photo_groups_auto">Gallery up to 10, then collapsed</string>
     <string name="screen_settings_photo_groups_gallery">Always a gallery</string>
     <string name="screen_settings_photo_groups_collapsed">Always collapsed</string>

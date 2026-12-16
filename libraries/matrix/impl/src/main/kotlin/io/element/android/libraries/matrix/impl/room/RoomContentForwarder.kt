@@ -14,9 +14,14 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.ForwardEventException
 import io.element.android.libraries.matrix.impl.roomlist.roomOrNull
+import io.element.android.libraries.matrix.api.transcript.KnownTranscripts
+import io.element.android.libraries.matrix.api.transcript.TRANSCRIPT_KEY
 import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+import org.matrix.rustcomponents.sdk.MessageType
 import org.matrix.rustcomponents.sdk.MsgLikeKind
 import org.matrix.rustcomponents.sdk.RoomListService
+import org.matrix.rustcomponents.sdk.RoomMessageEventContentWithoutRelation
 import org.matrix.rustcomponents.sdk.Timeline
 import org.matrix.rustcomponents.sdk.TimelineItemContent
 import org.matrix.rustcomponents.sdk.contentWithoutRelationFromMessage
@@ -47,7 +52,9 @@ class RoomContentForwarder(
             val timelineEvent = fromTimeline.getEventTimelineItemByEventId(eventId.value)
             val content = timelineEvent.content as? TimelineItemContent.MsgLike ?: throw ForwardEventException(toRoomIds)
             val message = content.content.kind as? MsgLikeKind.Message ?: throw ForwardEventException(toRoomIds)
-            contentWithoutRelationFromMessage(message.content)
+            withTranscript(eventId, message.content.msgType, timelineEvent.lazyProvider.debugInfo().originalJson)
+                ?.let { Forwarded.Raw(it) }
+                ?: Forwarded.Content(contentWithoutRelationFromMessage(message.content))
         }
         val targetRooms = toRoomIds.toSet().mapNotNull { roomId -> roomListService.roomOrNull(roomId) }
         val failedForwardingTo = mutableSetOf<RoomId>()
@@ -58,7 +65,10 @@ class RoomContentForwarder(
                         // Send the contents sequentially, so that they are received in the same order
                         contents.forEach { content ->
                             withTimeout(timeoutMs.milliseconds) {
-                                timeline.send(content)
+                                when (content) {
+                                    is Forwarded.Content -> timeline.send(content.content)
+                                    is Forwarded.Raw -> targetRoom.sendRaw("m.room.message", content.json, null)
+                                }
                             }
                         }
                     }
@@ -71,5 +81,26 @@ class RoomContentForwarder(
         if (failedForwardingTo.isNotEmpty()) {
             throw ForwardEventException(failedForwardingTo.toList())
         }
+    }
+
+    /**
+     * The content of a voice, audio or video message with its text added, when it's known, so whoever it's forwarded
+     * to can read it too (telemat-server docs/FORMAT.md); null for other messages and unknown texts.
+     */
+    private fun withTranscript(eventId: EventId, msgType: MessageType, originalJson: String?): String? {
+        if (msgType !is MessageType.Audio && msgType !is MessageType.Video) return null
+        val content = runCatching { JSONObject(originalJson ?: return null).getJSONObject("content") }.getOrNull() ?: return null
+        val text = KnownTranscripts.get(eventId)
+            ?: content.optJSONObject(TRANSCRIPT_KEY)?.optString("text")?.takeIf { it.isNotBlank() }
+            ?: return null
+        content.remove("m.relates_to")
+        content.remove("m.new_content")
+        content.put(TRANSCRIPT_KEY, JSONObject().put("text", text))
+        return content.toString()
+    }
+
+    private sealed interface Forwarded {
+        data class Content(val content: RoomMessageEventContentWithoutRelation) : Forwarded
+        data class Raw(val json: String) : Forwarded
     }
 }

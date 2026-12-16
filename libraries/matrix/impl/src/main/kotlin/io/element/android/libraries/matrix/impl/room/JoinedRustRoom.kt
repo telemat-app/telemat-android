@@ -75,6 +75,7 @@ import org.matrix.rustcomponents.sdk.DateDividerMode
 import org.matrix.rustcomponents.sdk.IdentityStatusChangeListener
 import org.matrix.rustcomponents.sdk.KnockRequestsListener
 import org.matrix.rustcomponents.sdk.LiveLocationException
+import org.matrix.rustcomponents.sdk.RelationType
 import org.matrix.rustcomponents.sdk.RoomMessageEventMessageType
 import org.matrix.rustcomponents.sdk.RoomSendQueueUpdate
 import org.matrix.rustcomponents.sdk.SendQueueListener
@@ -316,6 +317,18 @@ class JoinedRustRoom(
         runCatchingExceptions {
             innerRoom.sendRaw(eventType, contentJson, null)
             Unit
+        }
+    }
+
+    override suspend fun referencesJson(eventId: EventId): Result<List<String>> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            innerRoom.relatedEventsJson(eventId.value, listOf(RelationType.REFERENCE))
+        }
+    }
+
+    override suspend fun cachedEventsJson(eventType: String): Result<List<String>> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            innerRoom.cachedEventsJson(eventType)
         }
     }
 

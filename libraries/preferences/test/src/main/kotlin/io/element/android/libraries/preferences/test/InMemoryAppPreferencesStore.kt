@@ -212,4 +212,12 @@ class InMemoryAppPreferencesStore(
     }
 
     override fun getSendVoiceTranscriptFlow(): Flow<Boolean> = sendVoiceTranscript
+
+    private val serverTranscription = MutableStateFlow(false)
+
+    override suspend fun setServerTranscription(enabled: Boolean) {
+        serverTranscription.value = enabled
+    }
+
+    override fun getServerTranscriptionFlow(): Flow<Boolean> = serverTranscription
 }

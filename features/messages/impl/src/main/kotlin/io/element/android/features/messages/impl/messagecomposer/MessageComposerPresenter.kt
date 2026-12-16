@@ -43,6 +43,7 @@ import io.element.android.features.messages.impl.messagecomposer.suggestions.Roo
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.roundvideo.RoundVideoProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
+import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
@@ -162,6 +163,7 @@ class MessageComposerPresenter(
     getRecentEmojis: GetRecentEmojis,
     private val addRecentEmoji: AddRecentEmoji,
     private val matrixClient: MatrixClient,
+    private val voiceTranscriber: VoiceTranscriber,
 ) : Presenter<MessageComposerState> {
     @AssistedFactory
     interface Factory {
@@ -843,7 +845,16 @@ class MessageComposerPresenter(
             mediaOptimizationConfig = mediaOptimizationConfigProvider.get().copy(isVideoAlreadyCompressed = true),
         ).getOrThrow()
         val circle = (uploadInfo as? MediaUploadInfo.Video)?.let { it.copy(videoInfo = it.videoInfo.copy(circle = true)) } ?: uploadInfo
-        mediaSender.sendPreProcessedMedia(circle, caption = null, formattedCaption = null, inReplyToEventId = inReplyToEventId).getOrThrow()
+        // Its text is made from a copy, as the video may be gone once sent ("Send voice messages with text").
+        val copy = if (voiceTranscriber.sendsTextAfterMessages()) {
+            runCatching { File(square.parentFile, "transcript-${square.name}").also { square.copyTo(it, overwrite = true) } }.getOrNull()
+        } else {
+            null
+        }
+        mediaSender.sendPreProcessedMedia(circle, caption = null, formattedCaption = null, inReplyToEventId = inReplyToEventId)
+            .onFailure { copy?.delete() }
+            .getOrThrow()
+        if (copy != null) sessionCoroutineScope.launch { voiceTranscriber.offerToSendText(copy, MimeTypes.Mp4, threadRoot) }
     }
         .onFailure { cause ->
             Timber.e(cause, "Failed to send video message")

@@ -36,6 +36,8 @@ data class TimelineItemVideoContent(
     val isGif: Boolean = false,
     // A Telegram video message ("circle"), which plays in a circle in the timeline.
     val isRound: Boolean = false,
+    // Its text, carried in the message itself when it was forwarded (`app.telemat.transcript`).
+    val sharedTranscript: String? = null,
 ) : TimelineItemEventContentWithAttachment {
     override val type: String = "TimelineItemImageContent"
 

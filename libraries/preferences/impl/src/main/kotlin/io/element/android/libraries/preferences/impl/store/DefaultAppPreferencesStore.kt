@@ -37,6 +37,7 @@ private val themeKey = stringPreferencesKey("theme")
 private val messageTextSizeKey = intPreferencesKey("messageTextSize")
 private val photoGroupDisplayKey = stringPreferencesKey("photoGroupDisplay")
 private val sendVoiceTranscriptKey = booleanPreferencesKey("sendVoiceTranscript")
+private val serverTranscriptionKey = booleanPreferencesKey("serverTranscription")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
 private val timelineMediaPreviewValueKey = stringPreferencesKey("timelineMediaPreviewValue")
@@ -136,6 +137,16 @@ class DefaultAppPreferencesStore(
 
     override fun getSendVoiceTranscriptFlow(): Flow<Boolean> {
         return store.data.map { prefs -> prefs[sendVoiceTranscriptKey] ?: false }
+    }
+
+    override suspend fun setServerTranscription(enabled: Boolean) {
+        store.edit { prefs ->
+            prefs[serverTranscriptionKey] = enabled
+        }
+    }
+
+    override fun getServerTranscriptionFlow(): Flow<Boolean> {
+        return store.data.map { prefs -> prefs[serverTranscriptionKey] ?: false }
     }
 
     override suspend fun setOtherAccountsExpanded(expanded: Boolean) {

@@ -211,7 +211,7 @@ fun TimelineItemEventContentView(
                     val transcriptions = LocalVoiceTranscriptions.current?.collectAsState()
                     val transcription = eventId?.let { transcriptions?.value?.get(it) }
                     if (content.isRound) {
-                        AutoTranscribe(eventId, content.mediaSource, content.mimeType, content.filename)
+                        AutoTranscribe(eventId, content.mediaSource, content.mimeType, content.filename, content.sharedTranscript)
                     }
                     Column {
                         TimelineItemVideoView(
@@ -272,7 +272,7 @@ fun TimelineItemEventContentView(
                     val presenter: Presenter<VoiceMessageState> = presenterFactories.rememberPresenter(content)
                     val transcriptions = LocalVoiceTranscriptions.current?.collectAsState()
                     val transcription = eventId?.let { transcriptions?.value?.get(it) }
-                    AutoTranscribe(eventId, content.mediaSource, content.mimeType, content.filename)
+                    AutoTranscribe(eventId, content.mediaSource, content.mimeType, content.filename, content.sharedTranscript)
                     Column {
                         TimelineItemVoiceView(
                             state = presenter.present(),
@@ -413,12 +413,12 @@ private fun ValidateMediaHelper(
     }
 }
 
-/** Transcribes a voice or video message as soon as it's shown, or shows the text the homeserver already has. */
+/** Shows the text of a voice or video message as soon as it's shown: the one it carries or someone made, or a new one. */
 @Composable
-private fun AutoTranscribe(eventId: EventId?, mediaSource: MediaSource, mimeType: String, filename: String) {
+private fun AutoTranscribe(eventId: EventId?, mediaSource: MediaSource, mimeType: String, filename: String, shared: String?) {
     val transcriber = LocalVoiceTranscriber.current ?: return
     if (eventId == null) return
     LaunchedEffect(eventId) {
-        transcriber.autoTranscribe(eventId, mediaSource, mimeType, filename)
+        transcriber.autoTranscribe(eventId, mediaSource, mimeType, filename, shared)
     }
 }

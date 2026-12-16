@@ -21,11 +21,13 @@ object TelematSettings {
     private const val ACCOUNT_DATA_TYPE = "app.telemat.settings"
     private const val SEND_VOICE_TRANSCRIPT = "send_voice_transcript"
     private const val PHOTO_GROUPS = "photo_groups"
+    private const val SERVER_TRANSCRIPTION = "server_transcription"
 
     /** Applies the settings kept on the account, which another device or app may have changed, to this device. */
     suspend fun pull(client: MatrixClient, store: AppPreferencesStore) {
         val settings = read(client) ?: return
         if (settings.has(SEND_VOICE_TRANSCRIPT)) store.setSendVoiceTranscript(settings.optBoolean(SEND_VOICE_TRANSCRIPT))
+        if (settings.has(SERVER_TRANSCRIPTION)) store.setServerTranscription(settings.optBoolean(SERVER_TRANSCRIPTION))
         when (settings.optString(PHOTO_GROUPS)) {
             "auto" -> store.setPhotoGroupDisplay(PhotoGroupDisplay.Auto)
             "gallery" -> store.setPhotoGroupDisplay(PhotoGroupDisplay.Gallery)
@@ -34,6 +36,19 @@ object TelematSettings {
     }
 
     suspend fun setSendVoiceTranscript(client: MatrixClient, enabled: Boolean) = write(client) { put(SEND_VOICE_TRANSCRIPT, enabled) }
+
+    /**
+     * Turns sending audio to the server's speech-to-text on or off, here and on the account. Sending voice messages
+     * with their text needs it, so it's turned off with it.
+     */
+    suspend fun setServerTranscription(client: MatrixClient, store: AppPreferencesStore, enabled: Boolean) {
+        store.setServerTranscription(enabled)
+        if (!enabled) store.setSendVoiceTranscript(false)
+        write(client) {
+            put(SERVER_TRANSCRIPTION, enabled)
+            if (!enabled) put(SEND_VOICE_TRANSCRIPT, false)
+        }
+    }
 
     suspend fun setPhotoGroups(client: MatrixClient, display: PhotoGroupDisplay) = write(client) {
         put(

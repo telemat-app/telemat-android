@@ -58,10 +58,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import io.element.android.libraries.matrix.api.room.JoinedRoom
-import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
-import org.json.JSONObject
 import timber.log.Timber
 
 @AssistedInject
@@ -75,8 +72,6 @@ class DefaultVoiceMessageComposerPresenter(
     private val player: VoiceMessageComposerPlayer,
     private val messageComposerContext: MessageComposerContext,
     permissionsPresenterFactory: PermissionsPresenter.Factory,
-    private val room: JoinedRoom,
-    private val appPreferencesStore: AppPreferencesStore,
     private val voiceTranscriber: VoiceTranscriber,
 ) : VoiceMessageComposerPresenter {
     @ContributesBinding(RoomScope::class)
@@ -325,7 +320,7 @@ class DefaultVoiceMessageComposerPresenter(
         inReplyToEventId: EventId? = null,
     ): Result<Unit> {
         // The recording is deleted once sent: the text is made from a copy.
-        val withTranscript = appPreferencesStore.getSendVoiceTranscriptFlow().first()
+        val withTranscript = voiceTranscriber.sendsTextAfterMessages()
         val copy = if (withTranscript) {
             runCatching { File(file.parentFile, "transcript-${file.name}").also { file.copyTo(it, overwrite = true) } }.getOrNull()
         } else {
@@ -344,44 +339,13 @@ class DefaultVoiceMessageComposerPresenter(
         }
 
         voiceRecorder.deleteRecording()
-        if (copy != null) sessionCoroutineScope.launch { sendTranscript(copy, mimeType) }
+        if (copy != null) {
+            sessionCoroutineScope.launch {
+                voiceTranscriber.offerToSendText(copy, mimeType, (timelineMode as? Timeline.Mode.Thread)?.threadRootId)
+            }
+        }
 
         return result
-    }
-
-    /**
-     * Sends the text of a voice message after it, when the user asked for it, marked so the other side knows it's
-     * machine-made. Nothing is sent when transcribing fails.
-     */
-    private suspend fun sendTranscript(copy: File, mimeType: String) {
-        try {
-            val text = voiceTranscriber.transcribeFile(copy, mimeType)
-                .onFailure { Timber.w(it, "Failed to transcribe the voice message to send its text") }
-                .getOrNull()
-                ?.takeIf { it.isNotBlank() }
-                ?: return
-            // The body keeps the prefix for the other side; Telemat apps read the text from app.telemat.transcript_of
-            // (telemat-server docs/FORMAT.md).
-            val content = JSONObject()
-                .put("msgtype", "m.text")
-                .put("body", "Auto-transcription: $text")
-                .put("app.telemat.transcript_of", JSONObject().put("text", text))
-            (timelineMode as? Timeline.Mode.Thread)?.let { thread ->
-                val root = thread.threadRootId.value
-                content.put(
-                    "m.relates_to",
-                    JSONObject()
-                        .put("rel_type", "m.thread")
-                        .put("event_id", root)
-                        .put("is_falling_back", true)
-                        .put("m.in_reply_to", JSONObject().put("event_id", root)),
-                )
-            }
-            room.sendRaw("m.room.message", content.toString())
-                .onFailure { Timber.e(it, "Failed to send the voice message's text") }
-        } finally {
-            copy.delete()
-        }
     }
 
     private fun AnalyticsService.captureComposerEvent() =

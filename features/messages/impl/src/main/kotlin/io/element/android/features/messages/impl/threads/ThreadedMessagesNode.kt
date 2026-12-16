@@ -49,6 +49,7 @@ import io.element.android.features.messages.impl.timeline.di.TimelineItemPresent
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriber
 import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriptions
+import io.element.android.features.messages.impl.voicemessages.transcription.TranscriptionConsent
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
 import io.element.android.features.roommembermoderation.api.ModerationAction
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationEvent
@@ -296,6 +297,7 @@ class ThreadedMessagesNode(
             LocalVoiceTranscriptions provides voiceTranscriber.transcriptionsFlow,
             LocalVoiceTranscriber provides voiceTranscriber,
         ) {
+            TranscriptionConsent(voiceTranscriber)
             // Only display the actual UI and lifecycle logic if the presenter is loaded
             presenter?.present()?.let { state ->
                 OnLifecycleEvent { _, event ->

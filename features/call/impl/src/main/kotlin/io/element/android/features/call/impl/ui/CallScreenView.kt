@@ -8,6 +8,10 @@
 
 package io.element.android.features.call.impl.ui
 
+import io.element.android.features.call.impl.transcription.addCallTap
+import io.element.android.features.call.impl.transcription.setCallTranscription
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +70,14 @@ internal fun CallScreenView(
     modifier: Modifier = Modifier,
 ) {
     var callWebView by remember { mutableStateOf<WebView?>(null) }
+    // Element Call's page can load at any time: it's told again and again whether to transcribe the user's voice.
+    LaunchedEffect(callWebView, state.transcribe) {
+        val webView = callWebView ?: return@LaunchedEffect
+        while (true) {
+            webView.setCallTranscription(state.transcribe)
+            delay(2.seconds)
+        }
+    }
 
     fun handleBack(fromNative: Boolean = false) {
         when (CallScreenBackPressPolicy.resolve(supportPip = pipState.supportPip, hasWebView = callWebView != null, fromNative)) {
@@ -111,6 +124,7 @@ internal fun CallScreenView(
             onCreateWebView = { webView ->
                 callWebView = webView
                 webView.addBackHandler(onBackPressed = ::handleBack)
+                webView.addCallTap { base64, start, end -> state.eventSink(CallScreenEvent.TranscriptAudio(base64, start, end)) }
                 val interceptor = WebViewWidgetMessageInterceptor(
                     webView = webView,
                     onUrlLoaded = { url ->

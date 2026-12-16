@@ -29,6 +29,8 @@ data class TimelineItemVoiceContent(
     override val fileExtension: String,
     override val mimeType: String,
     val waveform: ImmutableList<Float>,
+    // Its text, carried in the message itself when it was forwarded (`app.telemat.transcript`).
+    val sharedTranscript: String? = null,
 ) : TimelineItemEventContentWithAttachment {
     override val type: String = "TimelineItemAudioContent"
 }

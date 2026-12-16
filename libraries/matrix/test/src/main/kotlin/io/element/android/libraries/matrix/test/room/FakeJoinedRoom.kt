@@ -127,6 +127,14 @@ class FakeJoinedRoom(
         sendRawResult(eventType, contentJson)
     }
 
+    var referencesJsonResult: (EventId) -> Result<List<String>> = { Result.success(emptyList()) }
+
+    override suspend fun referencesJson(eventId: EventId): Result<List<String>> = referencesJsonResult(eventId)
+
+    var cachedEventsJsonResult: (String) -> Result<List<String>> = { Result.success(emptyList()) }
+
+    override suspend fun cachedEventsJson(eventType: String): Result<List<String>> = cachedEventsJsonResult(eventType)
+
     override suspend fun inviteUserById(id: UserId): Result<Unit> = simulateLongTask {
         inviteUserResult(id)
     }

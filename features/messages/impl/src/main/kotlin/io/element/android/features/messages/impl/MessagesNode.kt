@@ -48,6 +48,7 @@ import io.element.android.features.messages.impl.timeline.di.TimelineItemPresent
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriber
 import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriptions
+import io.element.android.features.messages.impl.voicemessages.transcription.TranscriptionConsent
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
 import io.element.android.features.roommembermoderation.api.ModerationAction
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationEvent
@@ -284,6 +285,7 @@ class MessagesNode(
             LocalVoiceTranscriptions provides voiceTranscriber.transcriptionsFlow,
             LocalVoiceTranscriber provides voiceTranscriber,
         ) {
+            TranscriptionConsent(voiceTranscriber)
             val state = presenter.present()
 
             BackHandler {

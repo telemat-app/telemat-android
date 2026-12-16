@@ -27,6 +27,7 @@ import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.mediaplayer.api.MediaPlayer
@@ -839,13 +840,14 @@ class DefaultVoiceMessageComposerPresenterTest {
             player = VoiceMessageComposerPlayer(mediaPlayer, this),
             messageComposerContext = messageComposerContext,
             permissionsPresenterFactory = FakePermissionsPresenterFactory(permissionsPresenter),
-            room = FakeJoinedRoom(),
-            appPreferencesStore = InMemoryAppPreferencesStore(),
             voiceTranscriber = VoiceTranscriber(
                 sessionId = A_SESSION_ID,
                 sessionStore = InMemorySessionStore(),
                 mediaLoader = FakeMatrixMediaLoader(),
                 dispatchers = testCoroutineDispatchers(),
+                room = FakeJoinedRoom(),
+                client = FakeMatrixClient(),
+                appPreferencesStore = InMemoryAppPreferencesStore(),
                 okHttpClient = OkHttpClient(),
             ),
         )

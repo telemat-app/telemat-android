@@ -96,6 +96,18 @@ interface JoinedRoom : BaseRoom {
     suspend fun sendRaw(eventType: String, contentJson: String): Result<Unit>
 
     /**
+     * The events referring to [eventId] (`m.reference`), decrypted, as their JSON: also of event types the timeline
+     * doesn't show, such as Telemat's transcripts.
+     */
+    suspend fun referencesJson(eventId: EventId): Result<List<String>>
+
+    /**
+     * The room's recent events of [eventType] that this device has, decrypted, as their JSON, oldest first: also of
+     * types the timeline doesn't show, such as Telemat's call transcripts.
+     */
+    suspend fun cachedEventsJson(eventType: String): Result<List<String>>
+
+    /**
      * Invites a user to this room.
      *
      * @param id the user to invite.

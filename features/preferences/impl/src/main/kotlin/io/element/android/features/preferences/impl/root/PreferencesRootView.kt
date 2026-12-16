@@ -10,6 +10,7 @@ package io.element.android.features.preferences.impl.root
 
 import io.element.android.features.preferences.impl.accounts.AccountsDialog
 import io.element.android.features.preferences.impl.feedback.FeedbackDialog
+import io.element.android.features.preferences.impl.transcription.ServerTranscriptionDialog
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -281,13 +283,50 @@ private fun AppSettingsSection(
             options = PhotoGroupOption.entries.toImmutableList(),
             onSelectOption = { state.eventSink(PreferencesRootEvent.SetPhotoGroups(it)) },
         )
+        // Turning on either sends audio to the server unencrypted, so it's asked first.
+        var askServerTranscription by remember { mutableStateOf<PreferencesRootEvent?>(null) }
+        ListItem(
+            content = { Text(stringResource(id = R.string.screen_settings_server_transcription)) },
+            supportingContent = {
+                Text(
+                    stringResource(
+                        id = if (state.serverTranscription) {
+                            R.string.screen_settings_server_transcription_on
+                        } else {
+                            R.string.screen_settings_server_transcription_off
+                        }
+                    )
+                )
+            },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Cloud())),
+            trailingContent = ListItemContent.Switch(checked = state.serverTranscription),
+            onClick = {
+                if (state.serverTranscription) {
+                    state.eventSink(PreferencesRootEvent.SetServerTranscription(false))
+                } else {
+                    askServerTranscription = PreferencesRootEvent.SetServerTranscription(true)
+                }
+            },
+        )
         ListItem(
             content = { Text(stringResource(id = R.string.screen_settings_send_voice_transcript)) },
             supportingContent = { Text(stringResource(id = R.string.screen_settings_send_voice_transcript_description)) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.MicOn())),
             trailingContent = ListItemContent.Switch(checked = state.sendVoiceTranscript),
-            onClick = { state.eventSink(PreferencesRootEvent.SetSendVoiceTranscript(!state.sendVoiceTranscript)) },
+            onClick = {
+                val event = PreferencesRootEvent.SetSendVoiceTranscript(!state.sendVoiceTranscript)
+                if (event.enabled && !state.serverTranscription) askServerTranscription = event else state.eventSink(event)
+            },
         )
+        askServerTranscription?.let { event ->
+            ServerTranscriptionDialog(
+                onConfirm = {
+                    askServerTranscription = null
+                    state.eventSink(event)
+                },
+                onDismiss = { askServerTranscription = null },
+            )
+        }
         ListItem(
             content = { Text(stringResource(id = R.string.screen_settings_message_text_size_title)) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TextFormatting())),

@@ -36,4 +36,8 @@
     <string name="screen_room_timeline_media_not_bridged">%1$s · not bridged</string>
     <string name="screen_room_timeline_media_requested">%1$s · requested from the phone</string>
     <string name="screen_room_timeline_media">Media</string>
+    <string name="screen_room_voice_transcript_loading">Transcribing your voice message…</string>
+    <string name="screen_room_voice_transcript_title">Send its text too?</string>
+    <string name="screen_room_voice_transcript_content">Sent after the voice message as "Auto-transcription: …", so people on other messengers can read it. Fix it if needed.</string>
+    <string name="screen_room_voice_transcript_failed">Couldn\'t transcribe it: %1$s</string>
 </resources>

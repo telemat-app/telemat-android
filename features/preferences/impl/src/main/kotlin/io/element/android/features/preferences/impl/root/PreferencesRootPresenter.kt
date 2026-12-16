@@ -84,6 +84,7 @@ class PreferencesRootPresenter(
         val whatsAppMediaRecoveryState by whatsAppMediaRecovery.stateFlow.collectAsState()
         val photoGroups by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
         val sendVoiceTranscript by remember { appPreferencesStore.getSendVoiceTranscriptFlow() }.collectAsState(false)
+        val serverTranscription by remember { appPreferencesStore.getServerTranscriptionFlow() }.collectAsState(false)
         val bridgeAccess by produceState<BridgeAccess?>(null) {
             value = sessionStore.getSession(matrixClient.sessionId.value)?.let { BridgeAccess(it.homeserverUrl, matrixClient.sessionId, homeserverTokens) }
         }
@@ -167,8 +168,13 @@ class PreferencesRootPresenter(
                     TelematSettings.setPhotoGroups(matrixClient, event.option.display)
                 }
                 is PreferencesRootEvent.SetSendVoiceTranscript -> sessionCoroutineScope.launch {
+                    // The text comes from the server's speech-to-text, so it's turned on with it (the view asked).
+                    if (event.enabled) TelematSettings.setServerTranscription(matrixClient, appPreferencesStore, true)
                     appPreferencesStore.setSendVoiceTranscript(event.enabled)
                     TelematSettings.setSendVoiceTranscript(matrixClient, event.enabled)
+                }
+                is PreferencesRootEvent.SetServerTranscription -> sessionCoroutineScope.launch {
+                    TelematSettings.setServerTranscription(matrixClient, appPreferencesStore, event.enabled)
                 }
                 is PreferencesRootEvent.OnVersionInfoClick -> {
                     showDeveloperSettingsProvider.unlockDeveloperSettings(coroutineScope)
@@ -195,6 +201,7 @@ class PreferencesRootPresenter(
             messageTextSize = messageTextSize,
             photoGroups = PhotoGroupOption.of(photoGroups),
             sendVoiceTranscript = sendVoiceTranscript,
+            serverTranscription = serverTranscription,
             bridgeAccess = bridgeAccess,
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },

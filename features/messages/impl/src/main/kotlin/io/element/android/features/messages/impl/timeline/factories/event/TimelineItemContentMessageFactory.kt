@@ -40,6 +40,7 @@ import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
+import io.element.android.libraries.matrix.api.transcript.TRANSCRIPT_KEY
 import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
@@ -219,6 +220,7 @@ class TimelineItemContentMessageFactory(
                     fileExtension = fileExtensionExtractor.extractFromName(messageType.filename),
                     isGif = flags.isGif,
                     isRound = messageType.circle || flags.isRound,
+                    sharedTranscript = sharedTranscript(originalJson),
                 )
             }
             is AudioMessageType -> {
@@ -258,7 +260,8 @@ class TimelineItemContentMessageFactory(
                     mimeType = messageType.info?.mimetype ?: MimeTypes.OctetStream,
                     waveform = messageType.details?.waveform?.toImmutableList() ?: persistentListOf(),
                     formattedFileSize = fileSizeFormatter.format(messageType.info?.size ?: 0),
-                    fileExtension = fileExtensionExtractor.extractFromName(messageType.filename)
+                    fileExtension = fileExtensionExtractor.extractFromName(messageType.filename),
+                    sharedTranscript = sharedTranscript(originalJson),
                 )
             }
             is FileMessageType -> {
@@ -505,6 +508,11 @@ class TimelineItemContentMessageFactory(
     }.getOrDefault(VideoFlags())
 
     private data class VideoFlags(val isGif: Boolean = false, val isRound: Boolean = false)
+
+    /** The text a forwarded voice or video message carries with it (telemat-server docs/FORMAT.md). */
+    private fun sharedTranscript(originalJson: () -> String?): String? = runCatching {
+        originalJson()?.let(::JSONObject)?.optJSONObject("content")?.optJSONObject(TRANSCRIPT_KEY)?.optString("text")
+    }.getOrNull()?.takeIf { it.isNotBlank() }
 }
 
 @Suppress("USELESS_ELVIS")

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,16 +28,19 @@ import io.element.android.features.call.impl.data.WidgetMessage
 import io.element.android.features.call.impl.utils.ActiveCallManager
 import io.element.android.features.call.impl.utils.CallWidgetProvider
 import io.element.android.features.call.impl.utils.WidgetMessageInterceptor
+import io.element.android.features.call.impl.transcription.CallTranscriber
 import io.element.android.features.call.impl.utils.WidgetMessageSerializer
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.runCatchingUpdatingState
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.annotations.AppCoroutineScope
+import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.sync.SyncState
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetDriver
 import io.element.android.libraries.network.useragent.UserAgentProvider
+import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.services.analytics.api.ScreenTracker
 import io.element.android.services.appnavstate.api.AppForegroundStateService
 import io.element.android.services.toolbox.api.systemclock.SystemClock
@@ -45,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
@@ -65,6 +70,9 @@ class CallScreenPresenter(
     @AppCoroutineScope
     private val appCoroutineScope: CoroutineScope,
     private val widgetMessageSerializer: WidgetMessageSerializer,
+    private val appPreferencesStore: AppPreferencesStore,
+    private val homeserverTokens: HomeserverTokens,
+    private val okHttpClient: OkHttpClient,
 ) : Presenter<CallScreenState> {
     @AssistedFactory
     interface Factory {
@@ -84,6 +92,20 @@ class CallScreenPresenter(
         var webViewError by remember { mutableStateOf<String?>(null) }
         val languageTag = languageTagProvider.provideLanguageTag()
         val theme = "dark"
+        val transcribe by remember { appPreferencesStore.getServerTranscriptionFlow() }.collectAsState(false)
+        // The user's own voice turned into text, with their leave; shared in the room, the whole call posted by the
+        // last one to leave.
+        val transcriber = remember {
+            matrixClientsProvider.getOrNull(callData.sessionId)?.let { client ->
+                CallTranscriber(client, callData.roomId, homeserverTokens, okHttpClient, appCoroutineScope)
+            }
+        }
+        LaunchedEffect(transcribe, isWidgetLoaded) {
+            if (transcribe && isWidgetLoaded) transcriber?.start()
+        }
+        DisposableEffect(Unit) {
+            onDispose { transcriber?.onLeft() }
+        }
 
         DisposableEffect(Unit) {
             coroutineScope.launch {
@@ -153,6 +175,7 @@ class CallScreenPresenter(
 
         fun handleEvent(event: CallScreenEvent) {
             when (event) {
+                is CallScreenEvent.TranscriptAudio -> if (transcribe) transcriber?.onAudio(event.base64, event.start, event.end)
                 is CallScreenEvent.Hangup -> {
                     val widgetId = callWidgetDriver.value?.id
                     val interceptor = messageInterceptor.value
@@ -190,6 +213,7 @@ class CallScreenPresenter(
             webViewError = webViewError,
             userAgent = userAgent,
             isCallActive = isWidgetLoaded,
+            transcribe = transcribe,
             eventSink = ::handleEvent,
         )
     }

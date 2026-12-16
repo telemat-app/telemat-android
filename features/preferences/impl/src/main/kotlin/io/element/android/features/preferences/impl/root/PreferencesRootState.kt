@@ -28,6 +28,7 @@ data class PreferencesRootState(
     val messageTextSize: Int,
     val photoGroups: PhotoGroupOption = PhotoGroupOption.Auto,
     val sendVoiceTranscript: Boolean = false,
+    val serverTranscription: Boolean = false,
     /** For the Accounts screen to reach the bridges: null until the session is read. */
     val bridgeAccess: BridgeAccess? = null,
     val preferencesAccountState: PreferencesAccountState,

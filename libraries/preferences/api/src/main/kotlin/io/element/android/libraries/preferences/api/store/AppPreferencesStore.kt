@@ -161,10 +161,18 @@ interface AppPreferencesStore {
 
     fun getPhotoGroupDisplayFlow(): Flow<PhotoGroupDisplay>
 
-    /** Whether a voice message is followed by its text, as "Auto-transcription: …". Off by default. */
+    /** Whether a voice message is followed by its text, as "Auto-transcription: …", after the user checks it. Off by default. */
     suspend fun setSendVoiceTranscript(enabled: Boolean)
 
     fun getSendVoiceTranscriptFlow(): Flow<Boolean>
+
+    /**
+     * Whether audio may be sent to the homeserver's speech-to-text (Whisper), which works on it unencrypted: voice and
+     * video messages of encrypted rooms, and the user's own voice in calls. Off by default.
+     */
+    suspend fun setServerTranscription(enabled: Boolean)
+
+    fun getServerTranscriptionFlow(): Flow<Boolean>
 
     suspend fun reset()
 }

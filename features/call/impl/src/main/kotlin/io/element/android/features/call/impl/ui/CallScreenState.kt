@@ -15,5 +15,7 @@ data class CallScreenState(
     val webViewError: String?,
     val userAgent: String,
     val isCallActive: Boolean,
+    /** Whether the user's voice is turned into text: their "Transcribe on Telemat's server" setting. */
+    val transcribe: Boolean = false,
     val eventSink: (CallScreenEvent) -> Unit,
 )

@@ -473,9 +473,9 @@ class MessagesPresenter(
             TimelineItemAction.Transcribe -> {
                 val eventId = targetEvent.eventId ?: return@launch
                 when (val content = targetEvent.content) {
-                    is TimelineItemVoiceContent -> voiceTranscriber.transcribe(eventId, content.mediaSource, content.mimeType, content.filename)
+                    is TimelineItemVoiceContent -> voiceTranscriber.transcribeOnRequest(eventId, content.mediaSource, content.mimeType, content.filename)
                     // Video messages: the service transcribes the video's sound.
-                    is TimelineItemVideoContent -> voiceTranscriber.transcribe(eventId, content.mediaSource, content.mimeType, content.filename)
+                    is TimelineItemVideoContent -> voiceTranscriber.transcribeOnRequest(eventId, content.mediaSource, content.mimeType, content.filename)
                     else -> Unit
                 }
             }

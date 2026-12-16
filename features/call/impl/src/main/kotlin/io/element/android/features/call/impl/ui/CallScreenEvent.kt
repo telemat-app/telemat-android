@@ -14,4 +14,6 @@ sealed interface CallScreenEvent {
     data object Hangup : CallScreenEvent
     data class SetupMessageChannels(val widgetMessageInterceptor: WidgetMessageInterceptor) : CallScreenEvent
     data class OnWebViewError(val description: String?) : CallScreenEvent
+    /** An utterance of the user, from Element Call's page (call-tap.js), as base64 WAV. */
+    data class TranscriptAudio(val base64: String, val start: Long, val end: Long) : CallScreenEvent
 }
