@@ -8,6 +8,7 @@
 
 package io.element.android.features.startchat.impl.root
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +65,11 @@ fun StartChatView(
         modifier = modifier.fillMaxWidth(),
         topBar = {
             if (!state.userListState.isSearchActive) {
-                CreateRoomRootViewTopBar(onCloseClick = onCloseClick)
+                val isGroup = state.newMessage.group != null
+                CreateRoomRootViewTopBar(
+                    title = if (isGroup) "New group" else stringResource(id = CommonStrings.action_start_chat),
+                    onCloseClick = if (isGroup) ({ state.eventSink(StartChatEvent.EndGroup) }) else onCloseClick,
+                )
             }
         },
         contentWindowInsets = scaffoldScrollableContentInsets,
@@ -76,6 +81,7 @@ fun StartChatView(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val view = LocalView.current
+            BackHandler(enabled = state.newMessage.group != null) { state.eventSink(StartChatEvent.EndGroup) }
 
             // Telemat: a new message on any messenger, with the frequent people first.
             NewMessageBody(
@@ -86,6 +92,7 @@ fun StartChatView(
                         state.eventSink(StartChatEvent.StartDM(it))
                     }
                 },
+                onNewMatrixGroup = onNewRoomClick,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 CreateRoomActions(
@@ -144,10 +151,11 @@ fun StartChatView(
 
 @Composable
 private fun CreateRoomRootViewTopBar(
+    title: String,
     onCloseClick: () -> Unit,
 ) {
     TopAppBar(
-        titleStr = stringResource(id = CommonStrings.action_start_chat),
+        titleStr = title,
         navigationIcon = {
             BackButton(
                 imageVector = CompoundIcons.Close(),
@@ -213,7 +221,10 @@ private fun CreateRoomActions(
         CreateRoomActionButton(
             iconRes = CompoundDrawables.ic_compound_plus,
             text = "New group",
-            onClick = onNewRoomClick,
+            // On a messenger when one is connected; else Element's own new room, on Matrix.
+            onClick = {
+                if (state.newMessage.messengers.any { !it.isMatrix }) state.eventSink(StartChatEvent.StartGroup) else onNewRoomClick()
+            },
         )
         CreateRoomActionButton(
             iconRes = CompoundDrawables.ic_compound_list_bulleted,

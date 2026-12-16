@@ -33,6 +33,8 @@ import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
+import io.element.android.libraries.designsystem.theme.components.Button
+import io.element.android.libraries.designsystem.theme.components.Checkbox
 import io.element.android.libraries.designsystem.theme.components.ListSectionHeader
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -46,16 +48,22 @@ import io.element.android.libraries.matrix.ui.components.MatrixUserRow
  * A new message, like in Telegram but on every messenger: what to search for, the messengers to pick from, then the
  * frequent people before anything is typed, or the chats, contacts and the messenger's own search matching it.
  *
+ * @param onNewMatrixGroup a new group on Matrix, which is a room made by Element's own screens.
  * @param actions the other things to start, after the frequent people: a group, a room by its address...
  */
 @Composable
 internal fun NewMessageBody(
     state: StartChatState,
     onOpenMatrixUser: (MatrixUser) -> Unit,
+    onNewMatrixGroup: () -> Unit,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit,
 ) {
     val newMessage = state.newMessage
+    newMessage.group?.let { group ->
+        NewGroupBody(state = state, group = group, onNewMatrixGroup = onNewMatrixGroup, modifier = modifier)
+        return
+    }
     val query = state.userListState.searchQuery.text.toString().trim()
     val selected = newMessage.selected
     Column(modifier) {
@@ -120,18 +128,112 @@ internal fun NewMessageBody(
     }
 }
 
+/**
+ * A new group on a messenger, created there by its bridge: the people to add, picked from the private chats, the
+ * contacts and the messenger's search, then its name, for the messengers whose groups have one.
+ */
+@Composable
+private fun NewGroupBody(
+    state: StartChatState,
+    group: NewGroupState,
+    onNewMatrixGroup: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val type = group.type
+    Column(modifier) {
+        TextField(
+            state = state.userListState.searchQuery,
+            placeholder = "Add people from ${group.messenger.name}",
+            leadingIcon = { Icon(imageVector = CompoundIcons.Search(), contentDescription = null) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        MessengerChips(
+            messengers = state.newMessage.messengers.toList(),
+            selected = group.messenger,
+            withAll = false,
+            onSelect = { messenger ->
+                if (messenger == null || messenger.isMatrix) onNewMatrixGroup() else state.eventSink(StartChatEvent.SelectMessenger(messenger))
+            },
+        )
+        if (group.members.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                items(group.members, key = { "member:" + (it.roomId ?: it.key) }) { member ->
+                    Chip(label = member.name + "  ×", isSelected = true, onClick = { state.eventSink(StartChatEvent.ToggleMember(member)) })
+                }
+            }
+        }
+        when {
+            group.isLoadingType -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+            type == null -> Text(
+                text = "Groups can't be created on ${group.messenger.name} from Telemat.",
+                style = ElementTheme.typography.fontBodyMdRegular,
+                color = ElementTheme.colors.textSecondary,
+                modifier = Modifier.padding(16.dp),
+            )
+            else -> {
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(group.candidates, key = { "candidate:" + (it.roomId ?: it.key) }) { person ->
+                        val key = person.roomId ?: person.key
+                        val isMember = group.members.any { (it.roomId ?: it.key) == key }
+                        PersonRow(person = person, onClick = { state.eventSink(StartChatEvent.ToggleMember(person)) }) {
+                            Checkbox(checked = isMember, onCheckedChange = { state.eventSink(StartChatEvent.ToggleMember(person)) })
+                        }
+                    }
+                    if (state.newMessage.isSearching) {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            }
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (type.takesName) {
+                        TextField(
+                            state = group.name,
+                            placeholder = if (type.needsName) "Group name" else "Group name (optional)",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    group.missing?.let {
+                        Text(text = it, style = ElementTheme.typography.fontBodySmRegular, color = ElementTheme.colors.textSecondary)
+                    }
+                    Button(
+                        text = "Create on ${group.messenger.name}",
+                        onClick = { state.eventSink(StartChatEvent.CreateGroup) },
+                        enabled = group.missing == null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MessengerChips(
     messengers: List<Messenger>,
     selected: Messenger?,
     onSelect: (Messenger?) -> Unit,
+    withAll: Boolean = true,
 ) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(bottom = 8.dp),
     ) {
-        item(key = "all") { Chip(label = "All", isSelected = selected == null, onClick = { onSelect(null) }) }
+        if (withAll) item(key = "all") { Chip(label = "All", isSelected = selected == null, onClick = { onSelect(null) }) }
         items(messengers, key = { it.bridge }) { messenger ->
             Chip(label = messenger.name, isSelected = messenger == selected, onClick = { onSelect(messenger) })
         }
@@ -154,7 +256,7 @@ private fun Chip(label: String, isSelected: Boolean, onClick: () -> Unit) {
 
 /** Someone, or a chat, with the messenger it's on, so the same name on two messengers isn't mixed up. */
 @Composable
-private fun PersonRow(person: Person, onClick: () -> Unit) {
+private fun PersonRow(person: Person, onClick: () -> Unit, trailing: @Composable () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,6 +278,7 @@ private fun PersonRow(person: Person, onClick: () -> Unit) {
                 maxLines = 1,
             )
         }
+        trailing()
     }
 }
 

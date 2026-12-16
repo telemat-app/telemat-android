@@ -11,6 +11,7 @@ import androidx.compose.runtime.Immutable
 import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.accounts.BridgeApi
 import io.element.android.features.preferences.impl.accounts.BridgeContact
+import io.element.android.features.preferences.impl.accounts.BridgeGroupType
 import io.element.android.features.preferences.impl.accounts.NETWORKS
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.MatrixClient
@@ -25,6 +26,9 @@ import java.text.Normalizer
 
 // The bridges' bots, which create the rooms of the chats they bridge, e.g. @whatsappbot:server.
 private val BRIDGE_BOT = Regex("^@(telegram|whatsapp|signal|instagram|messenger)bot:")
+
+// Any bridge's bot, which is in the rooms of its chats too.
+private val ANY_BRIDGE_BOT = Regex("^@[a-z]+bot:")
 
 /** The messenger to write on: one the user has an account on, by its bridge, or Matrix itself. */
 @Immutable
@@ -41,6 +45,8 @@ data class Messenger(val bridge: String, val name: String) {
  * Someone to write to, or a chat to go back to.
  *
  * @param roomId the chat, when there's one already; else the bridge starts one with [identifier].
+ * @param participant who they are to the bridge, to add them to a new group: their ID on the messenger, or their
+ *   Matrix user of the bridge; null for a group or someone not on a messenger.
  */
 @Immutable
 data class Person(
@@ -51,6 +57,7 @@ data class Person(
     val messenger: Messenger,
     val roomId: String? = null,
     val identifier: String? = null,
+    val participant: String? = null,
 )
 
 /**
@@ -93,6 +100,16 @@ class MessengerPeople(
         }
     }
 
+    /** The kind of group the messenger can create, or null when it can't. */
+    suspend fun groupType(messenger: Messenger): BridgeGroupType? =
+        runCatching { api()?.groupType(messenger.bridge) }.getOrNull()
+
+    /** Creates a group on the messenger with [members]: the room of the group. */
+    suspend fun createGroup(messenger: Messenger, type: BridgeGroupType, members: List<Person>, name: String): Result<String> = runCatching {
+        val api = requireNotNull(api()) { "The group couldn't be created" }
+        api.createGroup(messenger.bridge, type.type, members.mapNotNull { it.participant }, name.trim().takeIf { type.takesName })
+    }
+
     private fun RoomSummary.toPerson(): Person {
         val bridge = info.creators.firstNotNullOfOrNull { BRIDGE_BOT.find(it.value)?.groupValues?.get(1) }
         val messenger = bridge?.let { b -> NETWORKS.firstOrNull { it.first == b }?.let { Messenger(it.first, it.second) } } ?: Messenger.Matrix
@@ -103,6 +120,10 @@ class MessengerPeople(
             messenger = messenger,
             roomId = roomId.value,
             detail = if (isPrivate()) null else "Group",
+            // The one other person of a private bridged chat.
+            participant = info.heroes.map { it.userId.value }.filterNot { ANY_BRIDGE_BOT.containsMatchIn(it) }
+                .singleOrNull()
+                ?.takeIf { bridge != null && isPrivate() },
         )
     }
 
@@ -116,6 +137,7 @@ class MessengerPeople(
         messenger = messenger,
         roomId = dmRoomId,
         identifier = identifiers.firstOrNull() ?: id,
+        participant = id,
     )
 }
 

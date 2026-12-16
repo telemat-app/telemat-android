@@ -22,4 +22,13 @@ sealed interface StartChatEvent {
 
     /** Starts a chat on the selected messenger with the phone number or username typed. */
     data object StartWithTyped : StartChatEvent
+
+    /** A new group on a messenger, rather than a chat with one person; or back to a chat. */
+    data object StartGroup : StartChatEvent
+    data object EndGroup : StartChatEvent
+
+    /** Adds someone to the new group, or takes them off it. */
+    data class ToggleMember(val person: Person) : StartChatEvent
+
+    data object CreateGroup : StartChatEvent
 }

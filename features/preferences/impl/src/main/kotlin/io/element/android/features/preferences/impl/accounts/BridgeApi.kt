@@ -49,6 +49,20 @@ data class BridgeContact(
     val dmRoomId: String?,
 )
 
+/**
+ * What a messenger asks of a new group: how many people besides the user, and whether it takes a name.
+ *
+ * @param type the kind of group, as the bridge names it, e.g. "group".
+ */
+data class BridgeGroupType(
+    val type: String,
+    val minPeople: Int,
+    val maxPeople: Int?,
+    val takesName: Boolean,
+    val needsName: Boolean,
+    val nameMaxLength: Int?,
+)
+
 data class BridgeLoginFlow(val id: String, val name: String, val description: String)
 
 /**
@@ -122,6 +136,33 @@ class BridgeApi(private val access: BridgeAccess) {
     /** Starts a chat on a messenger with someone, by phone number or username: the room of the chat. */
     suspend fun createDm(bridge: String, identifier: String): String? =
         call(bridge, "/v3/create_dm/${identifier.trim().encoded()}", JSONObject()).optString("dm_room_mxid").takeIf { it.isNotEmpty() }
+
+    /** The kind of group a messenger can create, or null for a bridge that can't. */
+    suspend fun groupType(bridge: String): BridgeGroupType? {
+        val types = call(bridge, "/v3/capabilities").optJSONObject("group_creation") ?: return null
+        val type = types.keys().asSequence().firstOrNull() ?: return null
+        val spec = types.getJSONObject(type)
+        val name = spec.optJSONObject("name")
+        val participants = spec.optJSONObject("participants")
+        return BridgeGroupType(
+            type = type,
+            minPeople = participants?.optInt("min_length", 1)?.coerceAtLeast(1) ?: 1,
+            maxPeople = participants?.optInt("max_length")?.takeIf { it > 0 },
+            takesName = name?.optBoolean("allowed") == true,
+            needsName = name?.optBoolean("required") == true,
+            nameMaxLength = name?.optInt("max_length")?.takeIf { it > 0 },
+        )
+    }
+
+    /**
+     * Creates a group on a messenger with these people, by their IDs on it or their Matrix users of the bridge: the room
+     * of the group.
+     */
+    suspend fun createGroup(bridge: String, type: String, participants: List<String>, name: String?): String {
+        val body = JSONObject().put("participants", JSONArray(participants))
+        if (!name.isNullOrBlank()) body.put("name", JSONObject().put("name", name))
+        return call(bridge, "/v3/create_group/${type.encoded()}", body).optString("mxid").ifEmpty { error("The group wasn't created") }
+    }
 
     private fun JSONArray?.contacts(): List<BridgeContact> = objects().map { contact ->
         val identifiers = contact.optJSONArray("identifiers")?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty()

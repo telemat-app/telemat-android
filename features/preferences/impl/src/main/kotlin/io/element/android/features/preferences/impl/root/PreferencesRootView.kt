@@ -9,6 +9,7 @@
 package io.element.android.features.preferences.impl.root
 
 import io.element.android.features.preferences.impl.accounts.AccountsDialog
+import io.element.android.features.preferences.impl.feedback.FeedbackDialog
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -119,6 +120,16 @@ fun PreferencesRootView(
             val bridgeAccess = state.bridgeAccess
             if (showAccounts && bridgeAccess != null) {
                 AccountsDialog(access = bridgeAccess, onDismiss = { showAccounts = false })
+            }
+            // Telemat: bug reports and ideas, to the people who run the server.
+            var showFeedback by rememberSaveable { mutableStateOf(false) }
+            ListItem(
+                content = { Text("Report a bug or suggest a feature") },
+                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChatProblem())),
+                onClick = { showFeedback = true },
+            )
+            if (showFeedback && bridgeAccess != null) {
+                FeedbackDialog(access = bridgeAccess, onDismiss = { showFeedback = false })
             }
             var showShareContact by rememberSaveable { mutableStateOf(false) }
             ListItem(
