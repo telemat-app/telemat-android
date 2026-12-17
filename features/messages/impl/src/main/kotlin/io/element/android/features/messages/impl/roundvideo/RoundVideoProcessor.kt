@@ -8,6 +8,9 @@
 package io.element.android.features.messages.impl.roundvideo
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.effect.Presentation
@@ -22,6 +25,7 @@ import io.element.android.libraries.di.annotations.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -62,5 +66,17 @@ class RoundVideoProcessor(
             transformer.start(item, output.path)
             continuation.invokeOnCancellation { transformer.cancel() }
         }
+    }
+
+    /** The recording's first frame, shown in the circle that says it's being sent. */
+    suspend fun firstFrame(input: File): ImageBitmap? = withContext(Dispatchers.IO) {
+        val retriever = MediaMetadataRetriever()
+        runCatching {
+            retriever.setDataSource(input.path)
+            retriever.getFrameAtTime(0)?.asImageBitmap()
+        }
+            .onFailure { Timber.w(it, "No first frame for a video message") }
+            .getOrNull()
+            .also { retriever.release() }
     }
 }

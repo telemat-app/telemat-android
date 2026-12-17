@@ -9,6 +9,7 @@
 package io.element.android.features.messages.impl.messagecomposer
 
 import androidx.compose.runtime.Stable
+import androidx.compose.ui.graphics.ImageBitmap
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.emoji.api.picker.EmojiPickerState
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
@@ -44,6 +45,14 @@ data class MessageComposerState(
     val isVoiceHold: Boolean = false,
     // The room's scheduled messages, soonest first.
     val scheduledMessages: ImmutableList<ScheduledMessage> = persistentListOf(),
+    // Recorded video messages being made ready to send, until they show in the timeline.
+    val sendingVideoMessages: ImmutableList<SendingVideoMessage> = persistentListOf(),
+)
+
+/** A recorded video message on its way to the timeline: [frame] is its first frame, once read. */
+data class SendingVideoMessage(
+    val id: Long,
+    val frame: ImageBitmap? = null,
 )
 
 sealed interface ComposerEmojiPickerState {

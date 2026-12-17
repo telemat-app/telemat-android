@@ -104,12 +104,14 @@ import io.element.android.services.analyticsproviders.api.trackers.captureIntera
 import io.element.android.wysiwyg.compose.RichTextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
 import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -125,6 +127,9 @@ import kotlinx.coroutines.withContext
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.ui.strings.CommonStrings
 import timber.log.Timber
+
+// How long the circle saying a video message is being sent stays once it's queued: until its echo is in the timeline.
+private val VIDEO_MESSAGE_ECHO_DELAY = 500.milliseconds
 
 @Suppress("LargeClass")
 @AssistedInject
@@ -249,6 +254,7 @@ class MessageComposerPresenter(
         var videoNoteDragX by remember { mutableFloatStateOf(0f) }
         var videoNoteDragY by remember { mutableFloatStateOf(0f) }
         var isVoiceHold by remember { mutableStateOf(false) }
+        val sendingVideoMessages = remember { mutableStateListOf<SendingVideoMessage>() }
         var showEmojiPicker: Boolean by remember { mutableStateOf(false) }
         // The picker presenter is composed only while the picker is visible, so recent emojis reload each time it opens.
         val emojiPickerState = if (showEmojiPicker) {
@@ -452,7 +458,7 @@ class MessageComposerPresenter(
                     showVideoMessageRecorder = false
                     videoNoteHold = null
                     val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
-                    localCoroutineScope.launch { sendVideoMessage(event.file, inReplyToEventId) }
+                    localCoroutineScope.launch { sendVideoMessage(event.file, inReplyToEventId, sendingVideoMessages) }
                 }
                 is MessageComposerEvent.ToggleTextFormatting -> {
                     showAttachmentSourcePicker = false
@@ -550,6 +556,7 @@ class MessageComposerPresenter(
             resolveAtRoomMentionDisplay = resolveAtRoomMentionDisplay,
             slashCommandAction = slashCommandAction.value,
             scheduledMessages = scheduledMessages,
+            sendingVideoMessages = sendingVideoMessages.toImmutableList(),
             eventSink = ::handleEvent,
         )
     }
@@ -835,7 +842,37 @@ class MessageComposerPresenter(
     }
 
     /** Sends a recorded video message as a circle (MSC4546), which the Telegram bridge turns into a Telegram video message. */
-    private suspend fun sendVideoMessage(file: File, inReplyToEventId: EventId?) = runCatchingExceptions {
+    private suspend fun sendVideoMessage(
+        file: File,
+        inReplyToEventId: EventId?,
+        sending: SnapshotStateList<SendingVideoMessage>,
+    ) = coroutineScope {
+        // Cropping and preparing it takes a few seconds: a circle says it's on its way, so it doesn't look deleted.
+        val placeholder = SendingVideoMessage(id = System.nanoTime())
+        sending.add(placeholder)
+        launch {
+            val frame = roundVideoProcessor.firstFrame(file) ?: return@launch
+            val index = sending.indexOfFirst { it.id == placeholder.id }
+            if (index >= 0) sending[index] = placeholder.copy(frame = frame)
+        }
+        try {
+            prepareAndSendVideoMessage(file, inReplyToEventId) {
+                // Its own echo shows in the timeline as soon as it's queued.
+                launch {
+                    delay(VIDEO_MESSAGE_ECHO_DELAY)
+                    sending.removeAll { it.id == placeholder.id }
+                }
+            }
+        } finally {
+            sending.removeAll { it.id == placeholder.id }
+        }
+    }
+
+    private suspend fun prepareAndSendVideoMessage(
+        file: File,
+        inReplyToEventId: EventId?,
+        onQueued: () -> Unit,
+    ) = runCatchingExceptions {
         val square = roundVideoProcessor.cropToSquare(file)
         file.delete()
         // Cropping already encoded it small: transcoding it again would only delay sending.
@@ -851,6 +888,7 @@ class MessageComposerPresenter(
         } else {
             null
         }
+        onQueued()
         mediaSender.sendPreProcessedMedia(circle, caption = null, formattedCaption = null, inReplyToEventId = inReplyToEventId)
             .onFailure { copy?.delete() }
             .getOrThrow()

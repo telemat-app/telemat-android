@@ -88,6 +88,7 @@ import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBan
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerView
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerViewDefaults
 import io.element.android.features.messages.impl.roundvideo.RoundVideoRecorder
+import io.element.android.features.messages.impl.roundvideo.SendingVideoMessages
 import io.element.android.features.messages.impl.timeline.FOCUS_ON_PINNED_EVENT_DEBOUNCE_DURATION_IN_MILLIS
 import io.element.android.features.messages.impl.timeline.SelectionAction
 import io.element.android.features.messages.impl.timeline.SelectionState
@@ -713,6 +714,13 @@ private fun MessagesViewContent(
                 nestedScrollConnection = scrollBehavior.nestedScrollConnection,
                 floatingDateTopOffset = topBannersHeightDp,
             )
+
+            if (state.composerState.sendingVideoMessages.isNotEmpty()) {
+                SendingVideoMessages(
+                    messages = state.composerState.sendingVideoMessages,
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
+            }
 
             if (state.timelineState.timelineMode !is Timeline.Mode.Thread) {
                 Column(
