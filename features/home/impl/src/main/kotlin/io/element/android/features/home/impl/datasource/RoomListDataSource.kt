@@ -37,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
@@ -58,6 +59,9 @@ private const val ARCHIVED_PAGE_SIZE = 1000
 
 // Large enough to hold every favourite room, so they can all be pinned above the other rooms.
 private const val PINNED_PAGE_SIZE = 1000
+
+// Telemat: how long "typing…" stays in the chat list without news from the server.
+private val TYPING_TIMEOUT = 30.seconds
 
 @Inject
 @SingleIn(SessionScope::class)
@@ -214,7 +218,7 @@ class RoomListDataSource(
         val isDm = rooms.associate { it.roomId to it.isDm }
         (roomIds - typingJobs.keys).forEach { roomId ->
             typingJobs[roomId] = sessionCoroutineScope.launch {
-                matrixClient.typingNamesFlow(roomId).collect { names ->
+                matrixClient.typingNamesFlow(roomId).collectLatest { names ->
                     val text = when {
                         names.isEmpty() -> null
                         isDm[roomId] == true -> "typing…"
@@ -223,6 +227,12 @@ class RoomListDataSource(
                         else -> "${names.size} people are typing…"
                     }
                     typingByRoom.update { if (text == null) it - roomId else it + (roomId to text) }
+                    // The "stopped typing" update can be missed, e.g. while the app was in the background and its sync
+                    // started over, which left "typing…" on for good. Apps send typing with a 30 s timeout.
+                    if (text != null) {
+                        delay(TYPING_TIMEOUT)
+                        typingByRoom.update { it - roomId }
+                    }
                 }
             }
         }
