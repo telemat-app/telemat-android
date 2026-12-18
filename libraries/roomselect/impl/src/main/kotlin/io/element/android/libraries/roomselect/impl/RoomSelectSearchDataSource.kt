@@ -13,6 +13,8 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.MatrixPatterns
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.recent.getRecentlyVisitedRoomInfoFlow
@@ -27,8 +29,10 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -48,7 +52,7 @@ private const val MAX_SUGGESTIONS_COUNT = 5
 @AssistedInject
 class RoomSelectSearchDataSource(
     @Assisted coroutineScope: CoroutineScope,
-    @Assisted client: MatrixClient,
+    @Assisted private val client: MatrixClient,
     @Assisted mode: RoomSelectMode,
     coroutineDispatchers: CoroutineDispatchers,
 ) {
@@ -101,6 +105,10 @@ class RoomSelectSearchDataSource(
         flowOf(persistentListOf())
     }
 
+    // Telemat: the chat with the person whose full Matrix ID is typed, e.g. @someone:example.org, which the search by
+    // room name doesn't find: a chat with someone is named after them.
+    private val typedUserDm = MutableStateFlow<SelectRoomInfo?>(null)
+
     /**
      * Every list the screen can display, emitted together so that the rendered state is always consistent.
      * Emitting them separately rendered a frame where a suggested room was also part of the room list.
@@ -108,11 +116,12 @@ class RoomSelectSearchDataSource(
     val rooms: Flow<RoomSelectRooms> = combine(
         roomList.summaries,
         loadedSuggestions,
-    ) { roomSummaries, suggestions ->
-        val allRooms = roomSummaries
+        typedUserDm,
+    ) { roomSummaries, suggestions, userDm ->
+        val allRooms = (listOfNotNull(userDm) + roomSummaries
             .filter { filterRoomPredicate(it.info) }
+            .map { roomSummary -> roomSummary.toSelectRoomInfo() })
             .distinctBy { it.roomId } // This should be removed once we're sure no duplicate Rooms can be received
-            .map { roomSummary -> roomSummary.toSelectRoomInfo() }
             .toImmutableList()
         val suggestedRoomIds = suggestions.mapTo(mutableSetOf()) { it.roomId }
         RoomSelectRooms(
@@ -133,6 +142,12 @@ class RoomSelectSearchDataSource(
             RoomListFilter.NormalizedMatchRoomName(searchQuery)
         }
         roomList.updateFilter(filter)
+        val userId = searchQuery.trim().takeIf { MatrixPatterns.isUserId(it) }?.let(::UserId)
+        typedUserDm.value = userId
+            ?.let { client.findDM(it).getOrNull() }
+            ?.let { client.getRoomInfoFlow(it).first().orElse(null) }
+            ?.takeIf(filterRoomPredicate)
+            ?.toSelectRoomInfo()
     }
 }
 
