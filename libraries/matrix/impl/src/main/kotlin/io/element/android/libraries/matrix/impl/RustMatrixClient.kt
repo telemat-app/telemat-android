@@ -112,6 +112,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import org.matrix.rustcomponents.sdk.TypingNotificationsListener
+import org.matrix.rustcomponents.sdk.ToDeviceMessageListener
+import org.matrix.rustcomponents.sdk.ToDeviceMessage
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -923,6 +925,27 @@ class RustMatrixClient(
             innerRoomListService.roomOrNull(roomId)?.use { room ->
                 roomInfoMapper.map(room.roomInfo())
             }
+        }
+    }
+
+    override fun ownDeviceMessagesFlow(eventType: String): Flow<String> = mxCallbackFlow {
+        innerClient.subscribeToCustomToDeviceMessages(
+            listOf(eventType),
+            object : ToDeviceMessageListener {
+                override fun onMessage(message: ToDeviceMessage) {
+                    // The claimed sender is unauthenticated: an encrypted message's attested one is what counts.
+                    if (message.encryptionInfo?.senderId == sessionId.value) trySend(message.content)
+                }
+            },
+        )
+    }
+        .buffer(Channel.UNLIMITED)
+        .flowOn(sessionDispatcher)
+
+    override suspend fun sendToOwnDevices(eventType: String, content: String): Result<Unit> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            innerClient.sendEncryptedToDeviceMessage(eventType, mapOf(sessionId.value to listOf("*")), content)
+            Unit
         }
     }
 

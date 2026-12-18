@@ -8,6 +8,9 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
+import io.element.android.libraries.matrix.api.draft.DraftSync
 import android.Manifest
 import android.annotation.SuppressLint
 import android.net.Uri
@@ -168,6 +171,7 @@ class MessageComposerPresenter(
     getRecentEmojis: GetRecentEmojis,
     private val addRecentEmoji: AddRecentEmoji,
     private val matrixClient: MatrixClient,
+    private val draftSync: DraftSync,
     private val voiceTranscriber: VoiceTranscriber,
 ) : Presenter<MessageComposerState> {
     @AssistedFactory
@@ -206,6 +210,27 @@ class MessageComposerPresenter(
             richTextEditorState.isReadyToProcessActions = true
         }
         val markdownTextEditorState = rememberMarkdownTextEditorState(initialText = null, initialFocus = false)
+
+        // Telemat: the draft kept the same on the user's other devices, the web's tabs included.
+        LaunchedEffect(Unit) {
+            if (threadRoot != null) return@LaunchedEffect
+            launch {
+                snapshotFlow { markdownTextEditorState.text.toString() }
+                    .drop(1)
+                    .collect {
+                        if (messageComposerContext.composerMode.isEditing) return@collect
+                        val text = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false).markdown
+                        draftSync.publish(room.roomId, text)
+                    }
+            }
+            draftSync.remoteDrafts(room.roomId).collect { remote ->
+                // Only over what came from there before, or nothing: not over what's being typed here.
+                val current = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false).markdown
+                if (!messageComposerContext.composerMode.isEditing && (current.isBlank() || current == remote.previousText)) {
+                    setText(remote.text, markdownTextEditorState, richTextEditorState)
+                }
+            }
+        }
 
         val scheduledMessagesService = matrixClient.scheduledMessagesService
         val allScheduledMessages by scheduledMessagesService.messages.collectAsState()

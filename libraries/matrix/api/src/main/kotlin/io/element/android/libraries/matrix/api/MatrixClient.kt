@@ -375,6 +375,12 @@ interface MatrixClient {
      */
     fun typingNamesFlow(roomId: RoomId): Flow<List<String>> = emptyFlow()
 
+    /** The content, as JSON, of the to-device messages of [eventType] sent encrypted by the user's own devices. */
+    fun ownDeviceMessagesFlow(eventType: String): Flow<String> = emptyFlow()
+
+    /** Sends a to-device message, end-to-end encrypted, to every other device of the user. */
+    suspend fun sendToOwnDevices(eventType: String, content: String): Result<Unit> = Result.success(Unit)
+
     /**
      * Whether [userId] is the logged in user, `false` for a `null` value.
      *
