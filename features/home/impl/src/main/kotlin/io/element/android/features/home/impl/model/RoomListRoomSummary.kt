@@ -45,6 +45,8 @@ data class RoomListRoomSummary(
     val isSpace: Boolean,
     val dmUserStatus: DisplayedStatus?,
     val isLowPriority: Boolean = false,
+    // Telemat: who is typing, shown in place of the last message, like Telegram.
+    val typing: String? = null,
     /** When the latest event was sent, to put the communities among the chats by recency. */
     val latestEventTimestamp: Long? = null,
 ) {

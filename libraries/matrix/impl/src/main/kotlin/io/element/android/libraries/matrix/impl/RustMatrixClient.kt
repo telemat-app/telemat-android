@@ -111,6 +111,9 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import org.matrix.rustcomponents.sdk.TypingNotificationsListener
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -922,6 +925,29 @@ class RustMatrixClient(
             }
         }
     }
+
+    override fun typingNamesFlow(roomId: RoomId): Flow<List<String>> = callbackFlow {
+        val room = innerClient.getRoom(roomId.value)
+        if (room == null) {
+            close()
+            return@callbackFlow
+        }
+        val handle = room.subscribeToTypingNotifications(object : TypingNotificationsListener {
+            override fun call(typingUserIds: List<String>) {
+                launch {
+                    send(
+                        typingUserIds
+                            .filter { it != sessionId.value }
+                            .map { userId -> runCatching { room.memberDisplayName(userId) }.getOrNull() ?: userId.removePrefix("@").substringBefore(":") }
+                    )
+                }
+            }
+        })
+        awaitClose {
+            handle.cancelAndDestroy()
+            room.destroy()
+        }
+    }.flowOn(sessionDispatcher)
 
     override fun getRoomInfoFlow(roomId: RoomId): Flow<Optional<RoomInfo>> {
         return mxCallbackFlow {

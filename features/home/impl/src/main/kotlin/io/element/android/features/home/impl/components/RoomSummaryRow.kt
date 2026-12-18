@@ -338,14 +338,14 @@ private fun MessagePreviewAndIndicatorRow(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                val messagePreview = room.latestEvent.content()
+                val messagePreview = room.typing ?: room.latestEvent.content()
                 val annotatedMessagePreview = messagePreview as? AnnotatedString ?: AnnotatedString(text = messagePreview?.toString().orEmpty())
                 Text(
                     modifier = Modifier
                         .weight(1f)
                         .clipToBounds(),
                     text = annotatedMessagePreview,
-                    color = ElementTheme.colors.roomListRoomMessage,
+                    color = if (room.typing != null) ElementTheme.colors.textActionAccent else ElementTheme.colors.roomListRoomMessage,
                     style = ElementTheme.typography.fontBodyMdRegular,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

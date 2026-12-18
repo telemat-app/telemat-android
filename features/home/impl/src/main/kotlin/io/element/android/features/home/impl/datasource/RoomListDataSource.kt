@@ -25,6 +25,8 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.roomlist.updateVisibleRange
 import io.element.android.services.analytics.api.AnalyticsService
+import io.element.android.libraries.matrix.api.MatrixClient
+import kotlinx.coroutines.flow.update
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +70,7 @@ class RoomListDataSource(
     private val sessionCoroutineScope: CoroutineScope,
     private val dateTimeObserver: DateTimeObserver,
     private val analyticsService: AnalyticsService,
+    private val matrixClient: MatrixClient,
 ) {
     init {
         observeNotificationSettings()
@@ -93,6 +96,10 @@ class RoomListDataSource(
     private val pinnedSummariesFlow = MutableStateFlow<List<RoomListRoomSummary>>(emptyList())
     private val isPinningFavorites = MutableStateFlow(false)
 
+    // Telemat: who is typing in the rooms on screen, which are the only ones followed.
+    private val typingByRoom = MutableStateFlow<Map<RoomId, String>>(emptyMap())
+    private val typingJobs = mutableMapOf<RoomId, Job>()
+
     private val lock = Mutex()
     private val diffCache = MutableListDiffCache<RoomListRoomSummary>()
     private val diffCacheUpdater = DiffCacheUpdater<RoomSummary, RoomListRoomSummary>(diffCache = diffCache, detectMoves = true) { old, new ->
@@ -106,12 +113,18 @@ class RoomListDataSource(
         _roomSummariesFlow,
         pinnedSummariesFlow,
         isPinningFavorites,
-    ) { rooms, pinnedRooms, isPinningFavorites ->
-        if (isPinningFavorites && pinnedRooms.isNotEmpty()) {
+        typingByRoom,
+    ) { rooms, pinnedRooms, isPinningFavorites, typing ->
+        val shown = if (isPinningFavorites && pinnedRooms.isNotEmpty()) {
             // A room can briefly be in both lists while the filters are being updated.
             (pinnedRooms + rooms).distinctBy { it.roomId }.toImmutableList()
         } else {
             rooms
+        }
+        if (typing.isEmpty() && shown.none { it.typing != null }) {
+            shown
+        } else {
+            shown.map { room -> if (room.typing == typing[room.roomId]) room else room.copy(typing = typing[room.roomId]) }.toImmutableList()
         }
     }
 
@@ -188,6 +201,30 @@ class RoomListDataSource(
                 currentRoomList.getOrNull(index)?.roomId
             }
             roomListService.subscribeToVisibleRooms(roomIds)
+            followTyping(roomIds.toSet(), currentRoomList)
+        }
+    }
+
+    /** Follows who is typing in [roomIds], and stops following the rooms no longer on screen. */
+    private fun followTyping(roomIds: Set<RoomId>, rooms: List<RoomListRoomSummary>) = synchronized(typingJobs) {
+        (typingJobs.keys - roomIds).forEach { roomId ->
+            typingJobs.remove(roomId)?.cancel()
+            typingByRoom.update { it - roomId }
+        }
+        val isDm = rooms.associate { it.roomId to it.isDm }
+        (roomIds - typingJobs.keys).forEach { roomId ->
+            typingJobs[roomId] = sessionCoroutineScope.launch {
+                matrixClient.typingNamesFlow(roomId).collect { names ->
+                    val text = when {
+                        names.isEmpty() -> null
+                        isDm[roomId] == true -> "typing…"
+                        names.size == 1 -> "${names[0]} is typing…"
+                        names.size == 2 -> "${names[0]} and ${names[1]} are typing…"
+                        else -> "${names.size} people are typing…"
+                    }
+                    typingByRoom.update { if (text == null) it - roomId else it + (roomId to text) }
+                }
+            }
         }
     }
 

@@ -52,6 +52,7 @@ import io.element.android.libraries.matrix.api.verification.SessionVerificationS
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.StateFlow
 import io.element.android.libraries.matrix.api.scheduled.ScheduledMessagesService
 import java.util.Optional
@@ -367,6 +368,12 @@ interface MatrixClient {
      * @param roomId the id of the room to observe.
      */
     fun getRoomInfoFlow(roomId: RoomId): Flow<Optional<RoomInfo>>
+
+    /**
+     * The names of the people typing in a room, never the current user, for the room list: unlike a joined room's
+     * typing flow, it doesn't start the room's timeline.
+     */
+    fun typingNamesFlow(roomId: RoomId): Flow<List<String>> = emptyFlow()
 
     /**
      * Whether [userId] is the logged in user, `false` for a `null` value.
