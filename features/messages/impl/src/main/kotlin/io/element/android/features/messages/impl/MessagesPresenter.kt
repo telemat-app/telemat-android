@@ -291,6 +291,13 @@ class MessagesPresenter(
                         redactEventAction = redactEventAction,
                     )
                 }
+                is MessagesEvent.EditAndSendTranscript -> localCoroutineScope.launch {
+                    timelineController.invokeOnCurrentTimeline {
+                        val replyToDetails = loadReplyDetails(event.eventId).map(permalinkParser)
+                        composerState.eventSink(MessageComposerEvent.SetMode(MessageComposerMode.Reply(replyToDetails, hideImage = false)))
+                        composerState.eventSink(MessageComposerEvent.InsertText(event.text))
+                    }
+                }
                 is MessagesEvent.ConfirmSelectionAction -> {
                     val selection = timelineState.selectionState as? SelectionState.Active
                     if (selection != null) {

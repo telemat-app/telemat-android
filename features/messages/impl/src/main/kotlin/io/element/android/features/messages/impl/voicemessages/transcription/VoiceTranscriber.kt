@@ -59,6 +59,9 @@ sealed interface TranscriptDraft {
 /** The transcriptions of the room's voice messages, for the timeline to show under them. */
 val LocalVoiceTranscriptions = staticCompositionLocalOf<StateFlow<Map<EventId, Transcription>>?> { null }
 
+/** Puts a transcription into the composer, as a reply to its voice or video message, to correct and send it. */
+val LocalEditAndSendTranscript = staticCompositionLocalOf<((EventId, String) -> Unit)?> { null }
+
 /** The transcriber of the room, for the timeline to transcribe voice messages as they're shown. */
 val LocalVoiceTranscriber = staticCompositionLocalOf<VoiceTranscriber?> { null }
 

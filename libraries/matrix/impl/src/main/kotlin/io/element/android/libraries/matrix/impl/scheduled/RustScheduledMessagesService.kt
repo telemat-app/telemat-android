@@ -19,16 +19,19 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.matrix.rustcomponents.sdk.Client
 import org.matrix.rustcomponents.sdk.DelayedEventUpdateAction
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
  * Schedules through the SDK, which encrypts in encrypted rooms. The SDK has no call listing the delayed events, so
- * they are read from the homeserver's MSC4140 endpoint.
+ * they are read from the homeserver's MSC4140 endpoint. One scheduled in an encrypted chat is encrypted, and the SDK
+ * can't decrypt it, so the texts of those scheduled here are kept in [textsFile], to show and change them.
  */
 class RustScheduledMessagesService(
     private val client: Client,
     private val sessionDispatcher: CoroutineDispatcher,
+    private val textsFile: File,
 ) : ScheduledMessagesService {
     private val _messages = MutableStateFlow<List<ScheduledMessage>>(emptyList())
     override val messages: StateFlow<List<ScheduledMessage>> = _messages.asStateFlow()
@@ -55,7 +58,13 @@ class RustScheduledMessagesService(
                 result = list()
             }
             val json = result.second ?: error("Listing delayed events failed: HTTP ${result.first}")
-            _messages.value = parse(json)
+            val texts = readTexts()
+            val messages = parse(json).map { it.copy(body = it.body ?: texts.optString(it.delayId).takeIf { b -> b.isNotEmpty() }) }
+            // The texts of those sent or cancelled since are no longer needed.
+            val kept = JSONObject()
+            messages.forEach { m -> texts.optString(m.delayId).takeIf { it.isNotEmpty() }?.let { kept.put(m.delayId, it) } }
+            if (kept.length() != texts.length()) writeTexts(kept)
+            _messages.value = messages
         }
     }
 
@@ -69,18 +78,31 @@ class RustScheduledMessagesService(
                     content.put("format", "org.matrix.custom.html").put("formatted_body", htmlBody)
                 }
                 val room = client.getRoom(roomId.value) ?: error("Not a joined room: $roomId")
-                room.use {
+                val delayId = room.use {
                     it.sendDelayedEvent(
                         eventType = "m.room.message",
                         content = content.toString(),
                         delayMs = (sendAtMillis - System.currentTimeMillis()).coerceAtLeast(1_000L).toULong(),
                     )
                 }
-                Unit
+                writeTexts(readTexts().put(delayId, body))
             }
         }.onSuccess { refresh() }
 
+    override suspend fun replace(delayId: String, body: String, sendAtMillis: Long): Result<Unit> {
+        val old = _messages.value.firstOrNull { it.delayId == delayId }
+            ?: return Result.failure(IllegalStateException("Not a scheduled message: $delayId"))
+        return schedule(old.roomId, body, null, sendAtMillis).mapCatching { cancel(delayId).getOrThrow() }
+    }
+
     override suspend fun cancel(delayId: String): Result<Unit> = update(delayId, DelayedEventUpdateAction.CANCEL)
+
+    private fun readTexts(): JSONObject =
+        runCatching { JSONObject(textsFile.readText()) }.getOrElse { JSONObject() }
+
+    private fun writeTexts(texts: JSONObject) {
+        runCatching { textsFile.writeText(texts.toString()) }
+    }
 
     override suspend fun sendNow(delayId: String): Result<Unit> = update(delayId, DelayedEventUpdateAction.SEND)
 

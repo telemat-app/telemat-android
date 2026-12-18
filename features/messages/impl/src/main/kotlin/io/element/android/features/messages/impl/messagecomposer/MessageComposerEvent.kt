@@ -22,6 +22,7 @@ sealed interface MessageComposerEvent {
     data class ScheduleMessage(val sendAtMillis: Long) : MessageComposerEvent
     data class CancelScheduledMessage(val delayId: String) : MessageComposerEvent
     data class SendScheduledMessageNow(val delayId: String) : MessageComposerEvent
+    data class EditScheduledMessage(val delayId: String, val body: String, val sendAtMillis: Long) : MessageComposerEvent
     data class SendUri(val uri: Uri) : MessageComposerEvent
     data object CloseSpecialMode : MessageComposerEvent
     data class SetMode(val composerMode: MessageComposerMode) : MessageComposerEvent
@@ -31,6 +32,9 @@ sealed interface MessageComposerEvent {
     data object DismissEmojiPicker : MessageComposerEvent
     data object DeleteBackward : MessageComposerEvent
     data class InsertEmoji(val emoji: String) : MessageComposerEvent
+
+    /** Text into the composer where the cursor is, e.g. a transcription to correct and send. */
+    data class InsertText(val text: String) : MessageComposerEvent
     sealed interface PickAttachmentSource : MessageComposerEvent {
         data object FromGallery : PickAttachmentSource
 

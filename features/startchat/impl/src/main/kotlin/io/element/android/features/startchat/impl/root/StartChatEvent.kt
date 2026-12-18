@@ -31,4 +31,7 @@ sealed interface StartChatEvent {
     data class ToggleMember(val person: Person) : StartChatEvent
 
     data object CreateGroup : StartChatEvent
+
+    /** The user's own chat, like Telegram's "Saved messages". */
+    data object OpenSavedMessages : StartChatEvent
 }

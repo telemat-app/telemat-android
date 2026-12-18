@@ -50,7 +50,7 @@ class StartChatPresenter(
     userListDataStore: UserListDataStore,
     private val startDMAction: StartDMAction,
     private val buildMeta: BuildMeta,
-    client: MatrixClient,
+    private val client: MatrixClient,
     sessionStore: SessionStore,
     homeserverTokens: HomeserverTokens,
 ) : Presenter<StartChatState> {
@@ -167,9 +167,18 @@ class StartChatPresenter(
             )
         }
 
+        fun openSavedMessages() = localCoroutineScope.launch {
+            openingState.value = AsyncAction.Loading
+            openingState.value = client.openSavedMessages().fold(
+                onSuccess = { AsyncAction.Success(it) },
+                onFailure = { AsyncAction.Failure(it) },
+            )
+        }
+
         fun handleEvent(event: StartChatEvent) {
             when (event) {
-                is StartChatEvent.StartDM -> localCoroutineScope.launch {
+                // A chat with oneself is the saved messages.
+                is StartChatEvent.StartDM -> if (event.matrixUser.userId == client.sessionId) openSavedMessages() else localCoroutineScope.launch {
                     startDMAction.execute(
                         matrixUser = event.matrixUser,
                         createIfDmDoesNotExist = startDmActionState.value is AsyncAction.Confirming,
@@ -204,6 +213,7 @@ class StartChatPresenter(
                     }
                 }
                 StartChatEvent.CreateGroup -> createGroup()
+                StartChatEvent.OpenSavedMessages -> openSavedMessages()
                 StartChatEvent.StartWithTyped -> selected?.let { messenger ->
                     open(Person(key = query, name = query, detail = null, avatarUrl = null, messenger = messenger, identifier = query))
                 }

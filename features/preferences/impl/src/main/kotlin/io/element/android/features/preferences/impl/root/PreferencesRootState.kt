@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.root
 
+import io.element.android.features.preferences.impl.TelematSettings
 import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -29,6 +30,7 @@ data class PreferencesRootState(
     val photoGroups: PhotoGroupOption = PhotoGroupOption.Auto,
     val sendVoiceTranscript: Boolean = false,
     val serverTranscription: Boolean = false,
+    val transcriptionLanguages: TelematSettings.Languages = TelematSettings.Languages(),
     /** For the Accounts screen to reach the bridges: null until the session is read. */
     val bridgeAccess: BridgeAccess? = null,
     val preferencesAccountState: PreferencesAccountState,

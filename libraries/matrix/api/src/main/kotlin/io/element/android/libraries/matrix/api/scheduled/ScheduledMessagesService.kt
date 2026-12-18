@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * A message the homeserver sends later, like Telegram's scheduled messages ([MSC4140] delayed events).
  *
- * @param body the text, or null for a message scheduled encrypted.
+ * @param body the text, or null for one scheduled encrypted on another device, whose text this one can't read.
  * @param sendAtMillis when the homeserver sends it.
  *
  * [MSC4140]: https://github.com/matrix-org/matrix-spec-proposals/pull/4140
@@ -34,6 +34,12 @@ interface ScheduledMessagesService {
 
     /** Has the homeserver send a text message at [sendAtMillis]; encrypted now when the room is. */
     suspend fun schedule(roomId: RoomId, body: String, htmlBody: String?, sendAtMillis: Long): Result<Unit>
+
+    /**
+     * Changes a scheduled message's text or time. The homeserver can't change one, so a new one is scheduled, then
+     * the old one cancelled: the message is never lost, at worst it's there twice.
+     */
+    suspend fun replace(delayId: String, body: String, sendAtMillis: Long): Result<Unit>
 
     suspend fun cancel(delayId: String): Result<Unit>
 

@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -157,6 +158,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableSet
 import io.element.android.features.messages.impl.messagecomposer.ScheduledMessagesBar
+import io.element.android.features.messages.impl.voicemessages.transcription.LocalEditAndSendTranscript
 import timber.log.Timber
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -696,24 +698,28 @@ private fun MessagesViewContent(
             // date badge offset so the badge sits below whichever banners are currently showing.
             var topBannersHeightDp by remember { mutableStateOf(0.dp) }
 
-            TimelineView(
-                state = state.timelineState,
-                timelineProtectionState = state.timelineProtectionState,
-                onUserDataClick = onUserDataClick,
-                onLinkClick = { link -> onLinkClick(link, false) },
-                onContentClick = onContentClick,
-                onGalleryItemClick = onGalleryItemClick,
-                onMessageLongClick = onMessageLongClick,
-                onSwipeToReply = onSwipeToReply,
-                onReactionClick = onReactionClick,
-                onReactionLongClick = onReactionLongClick,
-                onMoreReactionsClick = onMoreReactionsClick,
-                onReadReceiptClick = onReadReceiptClick,
-                onJoinCallClick = onJoinCallClick,
-                forceJumpToBottomVisibility = forceJumpToBottomVisibility,
-                nestedScrollConnection = scrollBehavior.nestedScrollConnection,
-                floatingDateTopOffset = topBannersHeightDp,
-            )
+            CompositionLocalProvider(
+                LocalEditAndSendTranscript provides { eventId, text -> state.eventSink(MessagesEvent.EditAndSendTranscript(eventId, text)) },
+            ) {
+                TimelineView(
+                    state = state.timelineState,
+                    timelineProtectionState = state.timelineProtectionState,
+                    onUserDataClick = onUserDataClick,
+                    onLinkClick = { link -> onLinkClick(link, false) },
+                    onContentClick = onContentClick,
+                    onGalleryItemClick = onGalleryItemClick,
+                    onMessageLongClick = onMessageLongClick,
+                    onSwipeToReply = onSwipeToReply,
+                    onReactionClick = onReactionClick,
+                    onReactionLongClick = onReactionLongClick,
+                    onMoreReactionsClick = onMoreReactionsClick,
+                    onReadReceiptClick = onReadReceiptClick,
+                    onJoinCallClick = onJoinCallClick,
+                    forceJumpToBottomVisibility = forceJumpToBottomVisibility,
+                    nestedScrollConnection = scrollBehavior.nestedScrollConnection,
+                    floatingDateTopOffset = topBannersHeightDp,
+                )
+            }
 
             if (state.composerState.sendingVideoMessages.isNotEmpty()) {
                 SendingVideoMessages(
@@ -802,6 +808,9 @@ private fun MessagesViewComposerBottomSheetContents(
                         messages = state.composerState.scheduledMessages,
                         onSendNow = { state.composerState.eventSink(MessageComposerEvent.SendScheduledMessageNow(it)) },
                         onCancel = { state.composerState.eventSink(MessageComposerEvent.CancelScheduledMessage(it)) },
+                        onEdit = { delayId, body, sendAt ->
+                            state.composerState.eventSink(MessageComposerEvent.EditScheduledMessage(delayId, body, sendAt))
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     MessageComposerView(

@@ -17,9 +17,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.compound.theme.Theme
 import io.element.android.compound.theme.mapToTheme
@@ -85,6 +87,8 @@ class PreferencesRootPresenter(
         val photoGroups by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
         val sendVoiceTranscript by remember { appPreferencesStore.getSendVoiceTranscriptFlow() }.collectAsState(false)
         val serverTranscription by remember { appPreferencesStore.getServerTranscriptionFlow() }.collectAsState(false)
+        var transcriptionLanguages by remember { mutableStateOf(TelematSettings.Languages()) }
+        LaunchedEffect(Unit) { transcriptionLanguages = TelematSettings.languages(matrixClient) }
         val bridgeAccess by produceState<BridgeAccess?>(null) {
             value = sessionStore.getSession(matrixClient.sessionId.value)?.let { BridgeAccess(it.homeserverUrl, matrixClient.sessionId, homeserverTokens) }
         }
@@ -173,6 +177,10 @@ class PreferencesRootPresenter(
                     appPreferencesStore.setSendVoiceTranscript(event.enabled)
                     TelematSettings.setSendVoiceTranscript(matrixClient, event.enabled)
                 }
+                is PreferencesRootEvent.SetTranscriptionLanguages -> {
+                    transcriptionLanguages = event.languages
+                    sessionCoroutineScope.launch { TelematSettings.setLanguages(matrixClient, event.languages) }
+                }
                 is PreferencesRootEvent.SetServerTranscription -> sessionCoroutineScope.launch {
                     TelematSettings.setServerTranscription(matrixClient, appPreferencesStore, event.enabled)
                 }
@@ -202,6 +210,7 @@ class PreferencesRootPresenter(
             photoGroups = PhotoGroupOption.of(photoGroups),
             sendVoiceTranscript = sendVoiceTranscript,
             serverTranscription = serverTranscription,
+            transcriptionLanguages = transcriptionLanguages,
             bridgeAccess = bridgeAccess,
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },

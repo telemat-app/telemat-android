@@ -8,6 +8,8 @@
 
 package io.element.android.features.preferences.impl.root
 
+import io.element.android.features.preferences.impl.TelematSettings
+
 import android.net.Uri
 
 sealed interface PreferencesRootEvent {
@@ -17,5 +19,6 @@ sealed interface PreferencesRootEvent {
     data class SetPhotoGroups(val option: PhotoGroupOption) : PreferencesRootEvent
     data class SetSendVoiceTranscript(val enabled: Boolean) : PreferencesRootEvent
     data class SetServerTranscription(val enabled: Boolean) : PreferencesRootEvent
+    data class SetTranscriptionLanguages(val languages: TelematSettings.Languages) : PreferencesRootEvent
     data class RecoverWhatsAppMedia(val folder: Uri) : PreferencesRootEvent
 }

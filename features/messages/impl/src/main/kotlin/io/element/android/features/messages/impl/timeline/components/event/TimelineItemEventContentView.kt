@@ -227,6 +227,7 @@ fun TimelineItemEventContentView(
                             // A video message has no bubble: its text gets one, with room below for the timestamp.
                             VoiceTranscriptionView(
                                 transcription = transcription,
+                                eventId = eventId,
                                 modifier = Modifier
                                     .padding(top = 6.dp, bottom = 28.dp)
                                     .background(ElementTheme.colors.bgSubtleSecondary, RoundedCornerShape(12.dp))
@@ -282,7 +283,7 @@ fun TimelineItemEventContentView(
                             contentValidationValue = overallValidationState,
                         )
                         if (transcription != null) {
-                            VoiceTranscriptionView(transcription)
+                            VoiceTranscriptionView(transcription, eventId)
                         }
                     }
                 }

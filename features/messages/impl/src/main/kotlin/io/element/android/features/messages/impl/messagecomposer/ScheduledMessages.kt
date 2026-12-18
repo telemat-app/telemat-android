@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.mutableLongStateOf
+import io.element.android.libraries.designsystem.theme.components.TextField
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -171,10 +175,22 @@ internal fun ScheduledMessagesBar(
     messages: ImmutableList<ScheduledMessage>,
     onSendNow: (String) -> Unit,
     onCancel: (String) -> Unit,
+    onEdit: (delayId: String, body: String, sendAtMillis: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (messages.isEmpty()) return
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<ScheduledMessage?>(null) }
+    editing?.let { message ->
+        EditScheduledMessageDialog(
+            message = message,
+            onSave = { body, sendAt ->
+                editing = null
+                onEdit(message.delayId, body, sendAt)
+            },
+            onDismiss = { editing = null },
+        )
+    }
     Column(
         modifier = modifier
             .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -229,8 +245,73 @@ internal fun ScheduledMessagesBar(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    if (message.body != null) TextButton(text = "Edit", onClick = { editing = message })
                     TextButton(text = "Send now", onClick = { onSendNow(message.delayId) })
                     TextButton(text = "Cancel", destructive = true, onClick = { onCancel(message.delayId) })
+                }
+            }
+        }
+    }
+}
+
+/** Changes a scheduled message's text, and its time with the same sheet it was scheduled with. */
+@Composable
+private fun EditScheduledMessageDialog(
+    message: ScheduledMessage,
+    onSave: (body: String, sendAtMillis: Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val text = rememberTextFieldState(message.body.orEmpty())
+    var sendAt by remember { mutableLongStateOf(message.sendAtMillis) }
+    var pickTime by remember { mutableStateOf(false) }
+    if (pickTime) {
+        ScheduleMessageSheet(
+            onSchedule = {
+                sendAt = it
+                pickTime = false
+            },
+            onDismiss = { pickTime = false },
+        )
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(28.dp)) {
+            Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(text = "Edit scheduled message", style = ElementTheme.typography.fontHeadingSmMedium)
+                TextField(
+                    state = text,
+                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 8),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { pickTime = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = CompoundIcons.Time(),
+                        contentDescription = null,
+                        tint = ElementTheme.colors.iconSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Sends ${formatSendAt(sendAt)}",
+                        style = ElementTheme.typography.fontBodyMdRegular,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp),
+                    )
+                    Text(text = "Change", style = ElementTheme.typography.fontBodyMdMedium, color = ElementTheme.colors.textActionAccent)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(text = "Cancel", onClick = onDismiss)
+                    val body = text.text.toString().trim()
+                    TextButton(
+                        text = "Save",
+                        enabled = body.isNotEmpty() && (body != message.body || sendAt != message.sendAtMillis),
+                        onClick = { onSave(body, sendAt) },
+                    )
                 }
             }
         }

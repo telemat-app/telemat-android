@@ -11,6 +11,8 @@ package io.element.android.features.preferences.impl.root
 import io.element.android.features.preferences.impl.accounts.AccountsDialog
 import io.element.android.features.preferences.impl.feedback.FeedbackDialog
 import io.element.android.features.preferences.impl.transcription.ServerTranscriptionDialog
+import io.element.android.features.preferences.impl.transcription.TranscriptionLanguagesDialog
+import io.element.android.features.preferences.impl.transcription.summary
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -318,6 +320,23 @@ private fun AppSettingsSection(
                 if (event.enabled && !state.serverTranscription) askServerTranscription = event else state.eventSink(event)
             },
         )
+        var editLanguages by remember { mutableStateOf(false) }
+        ListItem(
+            content = { Text("Transcription languages") },
+            supportingContent = { Text(state.transcriptionLanguages.summary()) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Translate())),
+            onClick = { editLanguages = true },
+        )
+        if (editLanguages) {
+            TranscriptionLanguagesDialog(
+                languages = state.transcriptionLanguages,
+                onSave = {
+                    editLanguages = false
+                    state.eventSink(PreferencesRootEvent.SetTranscriptionLanguages(it))
+                },
+                onDismiss = { editLanguages = false },
+            )
+        }
         askServerTranscription?.let { event ->
             ServerTranscriptionDialog(
                 onConfirm = {

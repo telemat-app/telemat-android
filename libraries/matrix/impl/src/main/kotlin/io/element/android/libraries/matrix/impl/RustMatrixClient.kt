@@ -240,6 +240,7 @@ class RustMatrixClient(
     override val scheduledMessagesService = RustScheduledMessagesService(
         client = innerClient,
         sessionDispatcher = sessionDispatcher,
+        textsFile = File(sessionPaths.fileDirectory, "scheduled_texts.json"),
     )
 
     private val roomSyncSubscriber: RoomSyncSubscriber = RoomSyncSubscriber(innerRoomListService, dispatchers)

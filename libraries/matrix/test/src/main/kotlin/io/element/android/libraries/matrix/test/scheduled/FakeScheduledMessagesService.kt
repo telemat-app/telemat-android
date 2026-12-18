@@ -22,6 +22,12 @@ class FakeScheduledMessagesService(
         return Result.success(Unit)
     }
 
+    override suspend fun replace(delayId: String, body: String, sendAtMillis: Long): Result<Unit> {
+        val old = messages.value.firstOrNull { it.delayId == delayId } ?: return Result.failure(IllegalStateException("No $delayId"))
+        cancel(delayId)
+        return schedule(old.roomId, body, null, sendAtMillis)
+    }
+
     override suspend fun cancel(delayId: String): Result<Unit> {
         messages.value = messages.value.filterNot { it.delayId == delayId }
         return Result.success(Unit)

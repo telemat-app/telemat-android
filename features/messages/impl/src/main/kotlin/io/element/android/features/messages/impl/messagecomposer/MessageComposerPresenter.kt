@@ -334,6 +334,13 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.CancelScheduledMessage -> sessionCoroutineScope.launch {
                     scheduledMessagesService.cancel(event.delayId).onFailure { Timber.e(it, "Failed to cancel a scheduled message") }
                 }
+                is MessageComposerEvent.EditScheduledMessage -> sessionCoroutineScope.launch {
+                    scheduledMessagesService.replace(event.delayId, event.body, event.sendAtMillis)
+                        .onFailure {
+                            Timber.e(it, "Failed to change a scheduled message")
+                            snackbarDispatcher.post(SnackbarMessage(CommonStrings.error_unknown))
+                        }
+                }
                 is MessageComposerEvent.SendScheduledMessageNow -> sessionCoroutineScope.launch {
                     scheduledMessagesService.sendNow(event.delayId).onFailure { Timber.e(it, "Failed to send a scheduled message") }
                 }
@@ -369,6 +376,10 @@ class MessageComposerPresenter(
                 MessageComposerEvent.OpenEmojiPicker -> showEmojiPicker = true
                 MessageComposerEvent.DismissEmojiPicker -> showEmojiPicker = false
                 MessageComposerEvent.DeleteBackward -> markdownTextEditorState.deleteBackward()
+                is MessageComposerEvent.InsertText -> {
+                    markdownTextEditorState.insertText(event.text)
+                    markdownTextEditorState.requestFocusAction()
+                }
                 is MessageComposerEvent.InsertEmoji -> {
                     markdownTextEditorState.insertText(event.emoji)
                     sessionCoroutineScope.launch(dispatchers.io) {

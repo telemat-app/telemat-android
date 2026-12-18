@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
@@ -87,6 +88,9 @@ internal fun NewMessageBody(
         )
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             if (query.isEmpty()) {
+                item {
+                    ActionRow(text = SAVED_MESSAGES_NAME, icon = CompoundIcons.Save(), onClick = { state.eventSink(StartChatEvent.OpenSavedMessages) })
+                }
                 if (newMessage.frequent.isNotEmpty()) {
                     item { ListSectionHeader(title = "Frequent", hasDivider = false) }
                     items(newMessage.frequent, key = { "frequent:" + it.key }) { person ->
@@ -283,7 +287,7 @@ private fun PersonRow(person: Person, onClick: () -> Unit, trailing: @Composable
 }
 
 @Composable
-private fun ActionRow(text: String, onClick: () -> Unit) {
+private fun ActionRow(text: String, onClick: () -> Unit, icon: ImageVector = CompoundIcons.Plus()) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -299,7 +303,7 @@ private fun ActionRow(text: String, onClick: () -> Unit) {
                 .background(ElementTheme.colors.bgSubtleSecondary),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(imageVector = CompoundIcons.Plus(), contentDescription = null, tint = ElementTheme.colors.iconPrimary)
+            Icon(imageVector = icon, contentDescription = null, tint = ElementTheme.colors.iconPrimary)
         }
         Text(text = text, style = ElementTheme.typography.fontBodyLgMedium, color = ElementTheme.colors.textPrimary)
     }
