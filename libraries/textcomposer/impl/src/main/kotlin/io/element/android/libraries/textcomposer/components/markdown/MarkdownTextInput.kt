@@ -128,6 +128,8 @@ fun MarkdownTextInput(
                     )
                 }
                 state.requestFocusAction = { this.requestFocus() }
+                // Telemat: Telegram's formatting in the menu of selected text.
+                customSelectionActionModeCallback = FormattingActionMode(this)
             }
         },
         update = { editText ->

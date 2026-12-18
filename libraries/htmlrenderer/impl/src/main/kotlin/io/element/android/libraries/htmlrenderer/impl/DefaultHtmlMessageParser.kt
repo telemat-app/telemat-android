@@ -8,8 +8,11 @@
 package io.element.android.libraries.htmlrenderer.impl
 
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -156,8 +159,18 @@ class DefaultHtmlMessageParser(
                 TAG_CODE -> appendInlineCode(element)
                 TAG_A -> appendLink(element)
                 TAG_MX_REPLY -> Unit
+                // Telemat: a spoiler, like Telegram's, hidden under a bar until pressed.
+                TAG_SPAN -> if (element.hasAttr(ATTR_SPOILER)) appendSpoiler(element) else appendChildren(element)
                 // Unknown inline wrapper: keep its text so nothing is dropped.
                 else -> appendChildren(element)
+            }
+        }
+
+        private fun appendSpoiler(element: Element) {
+            val start = builder.length
+            appendChildren(element)
+            if (builder.length > start) {
+                builder.addLink(LinkAnnotation.Clickable(tag = ATTR_SPOILER, styles = SpoilerLinkStyles, linkInteractionListener = null), start, builder.length)
             }
         }
 
@@ -268,5 +281,12 @@ private const val TAG_STRIKE = "strike"
 private const val TAG_CODE = "code"
 private const val TAG_A = "a"
 private const val TAG_MX_REPLY = "mx-reply"
+private const val TAG_SPAN = "span"
+private const val ATTR_SPOILER = "data-mx-spoiler"
+
+private val SpoilerLinkStyles = TextLinkStyles(
+    style = SpanStyle(color = Color.Transparent, background = Color(0xFF8D97A5)),
+    pressedStyle = SpanStyle(color = Color.Unspecified, background = Color(0x338D97A5)),
+)
 
 private const val MENTION_ID_PREFIX = "mention_"

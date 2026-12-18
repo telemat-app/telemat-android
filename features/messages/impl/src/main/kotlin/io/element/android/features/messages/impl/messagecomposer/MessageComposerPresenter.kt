@@ -653,7 +653,7 @@ class MessageComposerPresenter(
         markdownTextEditorState: MarkdownTextEditorState,
         richTextEditorState: RichTextEditorState,
     ) = launch {
-        val message = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false)
+        val message = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false).telematFormatted()
         if (message.markdown.isBlank()) return@launch
         matrixClient.scheduledMessagesService.schedule(room.roomId, message.markdown, message.html, sendAtMillis)
             .onSuccess {
@@ -670,7 +670,7 @@ class MessageComposerPresenter(
         richTextEditorState: RichTextEditorState,
         slashCommandAction: MutableState<AsyncAction<Unit>>,
     ) = launch {
-        val message = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = true)
+        val message = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = true).telematFormatted()
         val capturedMode = messageComposerContext.composerMode
 
         val slashCommand = if (capturedMode is MessageComposerMode.Normal) {

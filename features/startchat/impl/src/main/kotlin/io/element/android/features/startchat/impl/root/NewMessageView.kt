@@ -99,6 +99,11 @@ internal fun NewMessageBody(
                 }
                 item { actions() }
             } else {
+                if (newMessage.matchesSavedMessages) {
+                    item {
+                        ActionRow(text = SAVED_MESSAGES_NAME, icon = CompoundIcons.Save(), onClick = { state.eventSink(StartChatEvent.OpenSavedMessages) })
+                    }
+                }
                 items(newMessage.results, key = { "result:" + it.key }) { person ->
                     PersonRow(person = person, onClick = { state.eventSink(StartChatEvent.OpenPerson(person)) })
                 }

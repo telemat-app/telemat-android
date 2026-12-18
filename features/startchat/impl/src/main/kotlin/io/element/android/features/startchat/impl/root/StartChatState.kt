@@ -43,6 +43,8 @@ data class NewMessageState(
     val canStartWithTyped: Boolean = false,
     val opening: AsyncAction<RoomId> = AsyncAction.Uninitialized,
     val group: NewGroupState? = null,
+    // The search matches the user themselves, whose chat is the saved messages.
+    val matchesSavedMessages: Boolean = false,
 )
 
 /**

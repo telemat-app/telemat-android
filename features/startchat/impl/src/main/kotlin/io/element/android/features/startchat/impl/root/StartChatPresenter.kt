@@ -231,6 +231,10 @@ class StartChatPresenter(
                 results = results,
                 isSearching = isSearching,
                 canStartWithTyped = query.isNotEmpty() && selected?.isMatrix == false,
+                matchesSavedMessages = query.isNotEmpty() && (selected == null || selected?.isMatrix == true) && (
+                    matchesQuery(SAVED_MESSAGES_NAME, query) ||
+                        client.sessionId.value.contains(query.removePrefix("@"), ignoreCase = true)
+                    ),
                 opening = openingState.value,
                 group = group,
             ),
