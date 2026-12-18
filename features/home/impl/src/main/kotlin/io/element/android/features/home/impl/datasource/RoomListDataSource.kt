@@ -47,7 +47,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val PAGE_SIZE = 20
 private const val EXTENDED_VISIBILITY_RANGE_SIZE = 40
@@ -60,8 +63,10 @@ private const val ARCHIVED_PAGE_SIZE = 1000
 // Large enough to hold every favourite room, so they can all be pinned above the other rooms.
 private const val PINNED_PAGE_SIZE = 1000
 
-// Telemat: how long "typing…" stays in the chat list without news from the server.
+// Telemat: how long "typing…" stays in the chat list without news from the server, and at least how long where the
+// server repeats "typing" while someone types.
 private val TYPING_TIMEOUT = 30.seconds
+private val TYPING_REPEAT_TIMEOUT_MIN = 8.seconds
 
 @Inject
 @SingleIn(SessionScope::class)
@@ -218,6 +223,9 @@ class RoomListDataSource(
         val isDm = rooms.associate { it.roomId to it.isDm }
         (roomIds - typingJobs.keys).forEach { roomId ->
             typingJobs[roomId] = sessionCoroutineScope.launch {
+                // When the last "typing" for the room came, and how often it has come again while someone kept typing.
+                var lastTypingAt: TimeMark? = null
+                var repeatInterval: Duration? = null
                 matrixClient.typingNamesFlow(roomId).collectLatest { names ->
                     val text = when {
                         names.isEmpty() -> null
@@ -228,9 +236,15 @@ class RoomListDataSource(
                     }
                     typingByRoom.update { if (text == null) it - roomId else it + (roomId to text) }
                     // The "stopped typing" update can be missed, e.g. while the app was in the background and its sync
-                    // started over, which left "typing…" on for good. Apps send typing with a 30 s timeout.
-                    if (text != null) {
-                        delay(TYPING_TIMEOUT)
+                    // started over, which left "typing…" on for good. Where the server passes on "typing" again while
+                    // someone keeps typing (ours does, see typing_repeat.py), "typing…" goes out a little after the
+                    // repeats stop, like on Telegram; elsewhere after the 30 s timeout apps send typing with.
+                    if (text == null) {
+                        lastTypingAt = null
+                    } else {
+                        lastTypingAt?.elapsedNow()?.takeIf { it < TYPING_TIMEOUT }?.let { repeatInterval = it }
+                        lastTypingAt = TimeSource.Monotonic.markNow()
+                        delay(repeatInterval?.let { (it * 2.5).coerceIn(TYPING_REPEAT_TIMEOUT_MIN, TYPING_TIMEOUT) } ?: TYPING_TIMEOUT)
                         typingByRoom.update { it - roomId }
                     }
                 }
