@@ -29,6 +29,9 @@ data class TimelineItemLocationContent(
     val description: String? = null,
     val assetType: AssetType? = null,
     val mode: Mode,
+    // Telemat: the app a live location bridged from a messenger can only be followed in, e.g. "WhatsApp": the bridges
+    // send only where it started.
+    val nativeApp: String? = null,
 ) : TimelineItemEventContent {
     val location = when (mode) {
         is Mode.Live -> mode.lastKnownLocation

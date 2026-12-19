@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButtonDefaults
@@ -58,11 +59,51 @@ fun TimelineItemLocationView(
             contentDescription = content.description
         )
 
+        if (content.nativeApp != null) {
+            BridgedLiveLocationOverlay(
+                app = content.nativeApp,
+                modifier = Modifier.align(Alignment.BottomStart)
+            )
+        }
         if (content.mode is TimelineItemLocationContent.Mode.Live) {
             LiveLocationOverlay(
                 mode = content.mode,
                 onStopClick = onStopLiveLocationClick,
                 modifier = Modifier.align(Alignment.BottomStart)
+            )
+        }
+    }
+}
+
+/** Telemat: a live location from a messenger, which only its app follows: tapping it opens the chat there. */
+@Composable
+private fun BridgedLiveLocationOverlay(
+    app: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ElementTheme.colors.bgCanvasDefault.copy(alpha = 0.9f))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = CompoundIcons.LocationPinSolid(),
+            contentDescription = null,
+            tint = ElementTheme.colors.iconAccentPrimary,
+            modifier = Modifier.size(20.dp)
+        )
+        Column(modifier = Modifier.padding(start = 8.dp)) {
+            Text(
+                text = stringResource(CommonStrings.common_live_location),
+                style = ElementTheme.typography.fontBodySmMedium,
+                color = ElementTheme.colors.textPrimary,
+            )
+            Text(
+                text = if (app.isEmpty()) "Where it started · tap to follow it in the messenger's app" else "Where it started · tap to follow it in $app",
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
             )
         }
     }

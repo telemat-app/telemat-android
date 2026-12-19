@@ -188,7 +188,8 @@ class TimelineItemContentMessageFactory(
                         senderId = senderId,
                         senderProfile = senderProfile,
                         assetType = messageType.assetType,
-                        mode = TimelineItemLocationContent.Mode.Static(location = location)
+                        mode = TimelineItemLocationContent.Mode.Static(location = location),
+                        nativeApp = bridgedLiveLocationApp(messageType),
                     )
                 }
             }
@@ -524,3 +525,17 @@ private fun String.withLinks(): CharSequence? {
 
 /** The `info` key that marks a video as a video message ("circle"), shared with mautrix-telegram. */
 const val ROUND_VIDEO_KEY = "fi.mau.telegram.round_message"
+
+/**
+ * Telemat: the messenger a bridged live location comes from, or null for any other location. The bridges start it with
+ * "Live location: …" (WhatsApp) or "Live Location (see your Telegram client for live updates): …" (Telegram).
+ */
+private fun bridgedLiveLocationApp(messageType: LocationMessageType): String? {
+    val text = listOfNotNull(messageType.description, messageType.body)
+    if (text.none { it.startsWith("Live location", ignoreCase = true) }) return null
+    return when {
+        text.any { it.contains("Telegram") } -> "Telegram"
+        text.any { it.contains("WhatsApp") } -> "WhatsApp"
+        else -> ""
+    }
+}

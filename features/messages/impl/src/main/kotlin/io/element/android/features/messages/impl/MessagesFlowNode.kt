@@ -39,6 +39,8 @@ import io.element.android.features.forward.api.ForwardEntryPoint
 import io.element.android.features.knockrequests.api.list.KnockRequestsListEntryPoint
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.location.api.RenderingMapsNotSupportedDialog
+import io.element.android.features.messages.impl.nativechat.NativeChats
+import io.element.android.libraries.designsystem.components.dialogs.ErrorDialog
 import io.element.android.features.location.api.ShareLocationEntryPoint
 import io.element.android.features.location.api.ShowLocationEntryPoint
 import io.element.android.features.location.api.ShowLocationMode
@@ -124,6 +126,7 @@ import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
@@ -146,6 +149,7 @@ class MessagesFlowNode(
     private val analyticsService: AnalyticsService,
     private val locationService: LocationService,
     private val room: BaseRoom,
+    private val nativeChats: NativeChats,
     private val roomMemberProfilesCache: RoomMemberProfilesCache,
     private val roomNamesCache: RoomNamesCache,
     private val mentionSpanUpdater: MentionSpanUpdater,
@@ -234,6 +238,8 @@ class MessagesFlowNode(
     private val asyncIndicatorState = AsyncIndicatorState()
 
     private var displayVulkanNotSupportedError by mutableStateOf(false)
+    // Telemat: the app a live location can only be followed in, when it couldn't be opened.
+    private var liveLocationOnlyIn by mutableStateOf<String?>(null)
 
     override fun onBuilt() {
         super.onBuilt()
@@ -749,6 +755,15 @@ class MessagesFlowNode(
         event: TimelineItem.Event,
         canUseOverlay: Boolean,
     ): Boolean {
+        // Telemat: a live location from a messenger can only be followed in its app: the chat is opened there.
+        val liveLocationApp = (event.content as? TimelineItemLocationContent)?.nativeApp
+        if (liveLocationApp != null) {
+            lifecycleScope.launch {
+                val members = room.getMembers(limit = 10).getOrNull().orEmpty().map { it.userId.value }
+                if (!nativeChats.open(room.info(), members)) liveLocationOnlyIn = liveLocationApp
+            }
+            return true
+        }
         val navTarget = when (event.content) {
             is TimelineItemImageContent -> {
                 buildMediaViewerNavTarget(
@@ -999,6 +1014,14 @@ class MessagesFlowNode(
 
         if (displayVulkanNotSupportedError) {
             RenderingMapsNotSupportedDialog { displayVulkanNotSupportedError = false }
+        }
+        liveLocationOnlyIn?.let { app ->
+            ErrorDialog(
+                title = "Live location",
+                content = "This live location can only be followed in ${app.ifEmpty { "the messenger's app" }}, where it was shared. " +
+                    "The map shows where it started.",
+                onSubmit = { liveLocationOnlyIn = null },
+            )
         }
 
         // The State instances are passed as is, so the provided value stays the same when the display names change
