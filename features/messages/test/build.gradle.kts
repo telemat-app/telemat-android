@@ -29,6 +29,7 @@ dependencies {
     implementation(projects.tests.testutils)
     implementation(projects.libraries.mediaupload.api)
     implementation(projects.libraries.preferences.test)
+    implementation(projects.libraries.sessionStorage.api)
     implementation(projects.libraries.sessionStorage.test)
     implementation(platform(libs.network.okhttp.bom))
     implementation(libs.network.okhttp.okhttp)

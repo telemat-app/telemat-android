@@ -66,6 +66,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
 import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.matrix.test.FakeHomeserverTokens
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -845,6 +846,7 @@ class DefaultVoiceMessageComposerPresenterTest {
                 sessionStore = InMemorySessionStore(),
                 mediaLoader = FakeMatrixMediaLoader(),
                 dispatchers = testCoroutineDispatchers(),
+                homeserverTokens = FakeHomeserverTokens(),
                 room = FakeJoinedRoom(),
                 client = FakeMatrixClient(),
                 appPreferencesStore = InMemoryAppPreferencesStore(),
