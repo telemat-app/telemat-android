@@ -10,25 +10,32 @@ package io.element.android.features.location.api
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
 import coil3.Extras
 import coil3.asImage
@@ -38,17 +45,24 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
+import io.element.android.features.location.api.internal.MapSnapshots
+import io.element.android.features.location.api.internal.MapTilerTileServerStyleUriBuilder
+import io.element.android.features.location.api.internal.OpenFreeMap
 import io.element.android.features.location.api.internal.StaticMapPlaceholder
 import io.element.android.features.location.api.internal.centerBottomEdge
 import io.element.android.features.location.api.internal.rememberStaticMapBuilder
+import io.element.android.libraries.androidutils.system.DeviceHasVulkanSupport
 import io.element.android.libraries.designsystem.components.LocationPin
 import io.element.android.libraries.designsystem.components.PinVariant
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.CommonDrawables
 
 /**
  * Shows a static map image downloaded via a third party service's static maps API.
+ *
+ * Telemat: with OpenFreeMap, which has no such API, the image is drawn on the device.
  *
  * Handles 5 distinct cases:
  * 1. Stale location (pinVariant is StaleLocation) - shows stale map with stale pin, no fetching
@@ -96,6 +110,14 @@ fun StaticMapView(
                     onLoadMapClick = {}
                 )
             }
+            mapTilerConfig != null && OpenFreeMap.isUsedBy(mapTilerConfig) && !LocalInspectionMode.current -> DrawnMapContent(
+                mapTilerConfig = mapTilerConfig,
+                location = location,
+                zoom = zoom,
+                pinVariant = pinVariant,
+                contentDescription = contentDescription,
+                darkMode = darkMode,
+            )
             // Cases 4 & 5: Non-null location - fetch map
             else -> LoadableMapContent(
                 mapTilerConfig = mapTilerConfig,
@@ -204,6 +226,69 @@ private fun BoxWithConstraintsScope.LoadableMapContent(
                 onLoadMapClick = { retryHash++ }
             )
         }
+    }
+}
+
+/** Cases 4 & 5 with a map image drawn on the device. */
+@Composable
+private fun BoxWithConstraintsScope.DrawnMapContent(
+    mapTilerConfig: MapTilerConfig,
+    location: Location,
+    zoom: Double,
+    pinVariant: PinVariant,
+    contentDescription: String?,
+    darkMode: Boolean,
+) {
+    val context = LocalContext.current
+    val canDraw = remember(context) { DeviceHasVulkanSupport(context)() }
+    val density = LocalDensity.current.density
+    val request = remember(mapTilerConfig, location.lat, location.lon, zoom, darkMode, maxWidth, maxHeight, density) {
+        MapSnapshots.Request(
+            styleUrl = MapTilerTileServerStyleUriBuilder().build(mapTilerConfig, darkMode),
+            location = location,
+            zoom = zoom,
+            size = DpSize(maxWidth, maxHeight),
+            density = density,
+        )
+    }
+    var image by remember(request) { mutableStateOf(MapSnapshots.cached(request)) }
+    var hasFailed by remember(request) { mutableStateOf(false) }
+    var retryCount by remember(request) { mutableIntStateOf(0) }
+    LaunchedEffect(request, retryCount) {
+        if (!canDraw || image != null || constraints.isZero) return@LaunchedEffect
+        hasFailed = false
+        MapSnapshots.draw(request)
+            .onSuccess { image = it }
+            .onFailure { hasFailed = true }
+    }
+
+    val bitmap = image
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(width = maxWidth, height = maxHeight),
+            contentScale = ContentScale.Crop,
+        )
+        Text(
+            text = OpenFreeMap.CREDITS,
+            color = if (darkMode) Color.White else Color.Black,
+            style = ElementTheme.typography.fontBodyXsRegular.copy(fontSize = 8.sp, lineHeight = 10.sp),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .background((if (darkMode) Color.Black else Color.White).copy(alpha = 0.6f))
+                .padding(horizontal = 4.dp, vertical = 1.dp),
+        )
+        LocationPin(variant = pinVariant, modifier = Modifier.centerBottomEdge(this))
+    } else {
+        StaticMapPlaceholder(
+            painter = painterResource(R.drawable.blurred_map),
+            canReload = hasFailed,
+            contentDescription = contentDescription,
+            width = maxWidth,
+            height = maxHeight,
+            onLoadMapClick = { retryCount++ },
+        )
     }
 }
 

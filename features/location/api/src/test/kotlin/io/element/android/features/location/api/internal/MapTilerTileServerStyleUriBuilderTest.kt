@@ -73,4 +73,12 @@ class MapTilerTileServerStyleUriBuilderTest {
             )
         ).isEqualTo("https://custom.url/maps/light/style.json?key=")
     }
+
+    @Test
+    fun `OpenFreeMap styles are requested without a key`() {
+        assertThat(builder.build(mapTilerConfig = OpenFreeMap.config, darkMode = false))
+            .isEqualTo("https://tiles.openfreemap.org/styles/liberty")
+        assertThat(builder.build(mapTilerConfig = OpenFreeMap.config, darkMode = true))
+            .isEqualTo("https://tiles.openfreemap.org/styles/dark")
+    }
 }

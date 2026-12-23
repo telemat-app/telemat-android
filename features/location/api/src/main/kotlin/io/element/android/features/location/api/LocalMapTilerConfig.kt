@@ -9,6 +9,7 @@ package io.element.android.features.location.api
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
+import io.element.android.features.location.api.internal.OpenFreeMap
 
 /**
  * Provides the [MapTilerConfig] for the MapLibre maps, or null if no map provider is configured.
@@ -16,12 +17,12 @@ import io.element.android.features.enterprise.api.remoteconfig.MapTilerConfig
 val LocalMapTilerConfig = staticCompositionLocalOf { buildTimeMapTilerConfig() }
 
 /**
- * The [MapTilerConfig] defined at build time, or null if no MapTiler API key has been provided.
+ * The [MapTilerConfig] defined at build time, or the one for OpenFreeMap if no MapTiler API key has been provided.
  */
 fun buildTimeMapTilerConfig(): MapTilerConfig? {
     // BuildConfig fields are null when not provided at build time.
     val apiKey: String? = BuildConfig.MAPTILER_API_KEY
-    if (apiKey.isNullOrEmpty()) return null
+    if (apiKey.isNullOrEmpty()) return OpenFreeMap.config
     return MapTilerConfig(
         apiKey = apiKey,
         lightStyleId = BuildConfig.MAPTILER_LIGHT_MAP_ID,

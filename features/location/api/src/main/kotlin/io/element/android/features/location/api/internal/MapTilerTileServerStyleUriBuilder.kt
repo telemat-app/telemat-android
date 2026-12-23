@@ -23,6 +23,8 @@ internal class MapTilerTileServerStyleUriBuilder : TileServerStyleUriBuilder {
         } else {
             mapTilerConfig.lightMapIdOrDefault()
         }
+        // Telemat: OpenFreeMap serves the style at this address itself, without a key.
+        if (OpenFreeMap.isUsedBy(mapTilerConfig)) return "$baseUrl/$mapId"
         return "$baseUrl/$mapId/style.json?key=${mapTilerConfig.apiKey}"
     }
 }
