@@ -33,6 +33,8 @@ data class PreferencesRootState(
     val transcriptionLanguages: TelematSettings.Languages = TelematSettings.Languages(),
     /** For the Accounts screen to reach the bridges: null until the session is read. */
     val bridgeAccess: BridgeAccess? = null,
+    /** Whether the user is an admin of the homeserver, who can make invite links to it. */
+    val canInviteToServer: Boolean = false,
     val preferencesAccountState: PreferencesAccountState,
     val availableThemeOptions: ImmutableList<ThemeOption>,
     val userStatusState: UserStatusState?,

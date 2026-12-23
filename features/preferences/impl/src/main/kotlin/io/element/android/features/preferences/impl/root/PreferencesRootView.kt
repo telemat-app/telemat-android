@@ -10,6 +10,7 @@ package io.element.android.features.preferences.impl.root
 
 import io.element.android.features.preferences.impl.accounts.AccountsDialog
 import io.element.android.features.preferences.impl.feedback.FeedbackDialog
+import io.element.android.features.preferences.impl.invite.InviteDialog
 import io.element.android.features.preferences.impl.transcription.ServerTranscriptionDialog
 import io.element.android.features.preferences.impl.transcription.TranscriptionLanguagesDialog
 import io.element.android.features.preferences.impl.transcription.summary
@@ -134,6 +135,19 @@ fun PreferencesRootView(
             )
             if (showFeedback && bridgeAccess != null) {
                 FeedbackDialog(access = bridgeAccess, onDismiss = { showFeedback = false })
+            }
+            // Telemat: for the server's admins, a link to make an account on it.
+            if (state.canInviteToServer && bridgeAccess != null) {
+                var showInvite by rememberSaveable { mutableStateOf(false) }
+                ListItem(
+                    content = { Text("Invite to Telemat") },
+                    supportingContent = { Text("A link to make an account on this server") },
+                    leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserAdd())),
+                    onClick = { showInvite = true },
+                )
+                if (showInvite) {
+                    InviteDialog(access = bridgeAccess, onDismiss = { showInvite = false })
+                }
             }
             var showShareContact by rememberSaveable { mutableStateOf(false) }
             ListItem(

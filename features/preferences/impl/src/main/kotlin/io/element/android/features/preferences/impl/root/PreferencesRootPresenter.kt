@@ -10,6 +10,7 @@ package io.element.android.features.preferences.impl.root
 
 import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.TelematSettings
+import io.element.android.features.preferences.impl.invite.canInviteToServer
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
@@ -91,6 +92,9 @@ class PreferencesRootPresenter(
         LaunchedEffect(Unit) { transcriptionLanguages = TelematSettings.languages(matrixClient) }
         val bridgeAccess by produceState<BridgeAccess?>(null) {
             value = sessionStore.getSession(matrixClient.sessionId.value)?.let { BridgeAccess(it.homeserverUrl, matrixClient.sessionId, homeserverTokens) }
+        }
+        val canInviteToServer by produceState(false, bridgeAccess) {
+            value = bridgeAccess?.let { canInviteToServer(it) } ?: false
         }
         LaunchedEffect(Unit) {
             // The settings may have been changed on another device or in the web app.
@@ -212,6 +216,7 @@ class PreferencesRootPresenter(
             serverTranscription = serverTranscription,
             transcriptionLanguages = transcriptionLanguages,
             bridgeAccess = bridgeAccess,
+            canInviteToServer = canInviteToServer,
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },
             isMultiAccountEnabled = isMultiAccountEnabled,
