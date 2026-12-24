@@ -134,12 +134,14 @@ val LocalInboxListHeader = staticCompositionLocalOf<(@Composable () -> Unit)?> {
 /**
  * @param unreadChats the number of chats with unread notifications in this inbox, archived chats left out.
  * @param label the name shown on the tab of a [Inbox.Space].
+ * @param accountNumber the number of an [Inbox.Account] among its messenger's, also on the badges of its chats.
  */
 @Immutable
 data class InboxSummary(
     val inbox: Inbox,
     val unreadChats: Int,
     val label: String? = null,
+    val accountNumber: Int = 0,
 )
 
 /**

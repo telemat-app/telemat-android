@@ -155,10 +155,10 @@ internal fun InboxAccounts(
         item(key = "all") {
             AccountChip(label = stringResource(R.string.screen_roomlist_inbox_all), isSelected = state.selected == network, onClick = { onSelectInbox(network) })
         }
-        state.accounts.forEachIndexed { index, summary ->
+        state.accounts.forEach { summary ->
             item(key = summary.inbox.key) {
                 AccountChip(
-                    label = "${index + 1} · ${summary.label.orEmpty()}",
+                    label = "${summary.accountNumber} · ${summary.label.orEmpty()}",
                     unread = summary.unreadChats,
                     isSelected = state.selected == summary.inbox,
                     onClick = { onSelectInbox(summary.inbox) },

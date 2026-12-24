@@ -333,6 +333,7 @@ class InboxDataSource(
                         inbox = Inbox.Account(network, account.spaceId.value),
                         unreadChats = chatRooms.countUnread { it in account.roomIds },
                         label = handles[account.spaceId] ?: account.name.ifEmpty { "Account ${index + 1}" },
+                        accountNumber = index + 1,
                     )
                 }
             },

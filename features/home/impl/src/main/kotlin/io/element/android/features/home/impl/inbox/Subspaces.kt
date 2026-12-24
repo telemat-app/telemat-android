@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,21 +121,53 @@ private fun SubspaceRow(
     }
 }
 
-/** The subspaces of the tab as filters, like WhatsApp communities: picking one leaves only its chats in the list. */
+/**
+ * The subspaces of the tab as filters, like WhatsApp communities: picking one leaves only its chats in the list. There
+ * can be many, so they're folded into a chip of their own; the picked one stays in sight.
+ */
 @Composable
 fun SubspaceFilters(
     state: InboxState,
     onSelectSubspace: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (isExpanded) state.subspaces else state.subspaces.filter { it.roomId == state.selectedSubspaceId }
     LazyRow(modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(state.subspaces, key = { it.roomId }) { group ->
+        item(key = "communities") {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ElementTheme.colors.bgSubtleSecondary)
+                    .clickable { isExpanded = !isExpanded }
+                    .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "Communities",
+                    style = ElementTheme.typography.fontBodyMdMedium,
+                    color = ElementTheme.colors.textPrimary,
+                    maxLines = 1,
+                )
+                Icon(
+                    imageVector = CompoundIcons.ChevronRight(),
+                    contentDescription = null,
+                    tint = ElementTheme.colors.iconSecondary,
+                    modifier = Modifier.size(20.dp).rotate(if (isExpanded) 180f else 0f),
+                )
+            }
+        }
+        items(shown, key = { it.roomId }) { group ->
             val isSelected = group.roomId == state.selectedSubspaceId
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (isSelected) ElementTheme.colors.bgActionPrimaryRest else ElementTheme.colors.bgSubtleSecondary)
-                    .clickable { onSelectSubspace(if (isSelected) null else group.roomId) }
+                    .clickable {
+                        onSelectSubspace(if (isSelected) null else group.roomId)
+                        isExpanded = false
+                    }
                     .padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

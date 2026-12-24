@@ -11,6 +11,7 @@
     <string name="screen_roomlist_sync_connecting">Connecting…</string>
     <string name="screen_roomlist_sync_offline">Waiting for network…</string>
     <string name="screen_roomlist_sync_last_message">Last message %1$s</string>
+    <string name="screen_roomlist_a11y_scroll_to_top">Scroll to the top</string>
     <string name="screen_roomlist_update_app">Update app</string>
     <string name="screen_roomlist_whats_new">What\'s new</string>
     <string name="screen_roomlist_whats_new_ok">Got it</string>
@@ -22,4 +23,11 @@
     <string name="screen_search_show_all_inboxes">Show %1$d from all inboxes</string>
     <string name="screen_roomlist_sync_refreshing">Updating…</string>
     <string name="screen_roomlist_sync_up_to_date">Up to date</string>
+    <string name="screen_roomlist_empty_archive">No archived chats</string>
+    <string name="screen_roomlist_empty_community">No chats</string>
+    <string name="screen_roomlist_empty_in">In %1$s</string>
+    <string name="screen_roomlist_empty_in_archive">In the archive</string>
+    <string name="screen_roomlist_empty_show_all">Show all chats</string>
+    <string name="screen_roomlist_empty_show_all_archived">Show all archived chats</string>
+    <string name="screen_roomlist_empty_back_to_chats">Back to the chats</string>
 </resources>

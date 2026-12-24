@@ -50,6 +50,7 @@ import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.contentType
 import io.element.android.features.home.impl.filters.RoomListFilter
 import io.element.android.features.home.impl.filters.RoomListFiltersEmptyStateResources
+import io.element.android.features.home.impl.filters.RoomListFiltersEvent
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.filters.selection.FilterSelectionState
@@ -68,6 +69,7 @@ import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.utils.OnVisibleRangeChangeEffect
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsEvent
 import io.element.android.libraries.push.api.battery.BatteryOptimizationEvent
@@ -88,6 +90,8 @@ fun RoomListContentView(
     onCreateRoomClick: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    isShowingArchive: Boolean = false,
+    selectedCommunity: String? = null,
 ) {
     when (contentState) {
         is RoomListContentState.Skeleton -> {
@@ -120,6 +124,8 @@ fun RoomListContentView(
                 onRoomClick = onRoomClick,
                 lazyListState = lazyListState,
                 contentPadding = contentPadding,
+                isShowingArchive = isShowingArchive,
+                selectedCommunity = selectedCommunity,
             )
         }
     }
@@ -210,16 +216,33 @@ private fun RoomsView(
     onRoomClick: (RoomListRoomSummary) -> Unit,
     contentPadding: PaddingValues,
     lazyListState: LazyListState,
+    isShowingArchive: Boolean,
+    selectedCommunity: String?,
     modifier: Modifier = Modifier,
 ) {
     val isSpaceFilterSelected = spaceFiltersState is SpaceFiltersState.Selected
     val hasAnyFilterSelected = filtersState.hasAnyFilterSelected || isSpaceFilterSelected
-    if (state.summaries.isEmpty() && hasAnyFilterSelected) {
-        EmptyViewForFilterStates(
-            selectedFilters = filtersState.selectedFilters(),
-            isSpaceFilterSelected = isSpaceFilterSelected,
-            modifier = modifier.fillMaxSize()
-        )
+    val isNarrowed = hasAnyFilterSelected || isShowingArchive || selectedCommunity != null
+    if (state.summaries.isEmpty() && isNarrowed && LocalInlineSubspaces.current?.groups.isNullOrEmpty()) {
+        Column(modifier.fillMaxSize()) {
+            // The accounts stay, as one of them can be why there's nothing.
+            LocalInboxListHeader.current?.invoke()
+            EmptyViewForFilterStates(
+                selectedFilters = filtersState.selectedFilters(),
+                isSpaceFilterSelected = isSpaceFilterSelected,
+                isShowingArchive = isShowingArchive,
+                selectedCommunity = selectedCommunity,
+                onShowAllClick = {
+                    if (hasAnyFilterSelected || selectedCommunity != null) {
+                        filtersState.eventSink(RoomListFiltersEvent.ClearSelectedFilters)
+                        eventSink(RoomListEvent.SelectSubspace(null))
+                    } else {
+                        eventSink(RoomListEvent.ShowArchive(false))
+                    }
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        }
     } else {
         RoomsViewList(
             state = state,
@@ -429,14 +452,35 @@ private fun RoomListBannerView(
 private fun EmptyViewForFilterStates(
     selectedFilters: ImmutableList<RoomListFilter>,
     isSpaceFilterSelected: Boolean,
+    isShowingArchive: Boolean,
+    selectedCommunity: String?,
+    onShowAllClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val emptyStateResources = RoomListFiltersEmptyStateResources.fromSelectedFilters(selectedFilters, isSpaceFilterSelected) ?: return
+    val emptyStateResources = RoomListFiltersEmptyStateResources.fromSelectedFilters(selectedFilters, isSpaceFilterSelected)
+    // Which chats there are none of, and where.
+    val title = when {
+        emptyStateResources != null -> stringResource(emptyStateResources.title)
+        isShowingArchive -> stringResource(R.string.screen_roomlist_empty_archive)
+        else -> stringResource(R.string.screen_roomlist_empty_community)
+    }
+    val scope = when {
+        selectedCommunity != null -> stringResource(R.string.screen_roomlist_empty_in, selectedCommunity)
+        isShowingArchive && emptyStateResources != null -> stringResource(R.string.screen_roomlist_empty_in_archive)
+        else -> null
+    }
+    val showAll = when {
+        emptyStateResources == null && selectedCommunity == null -> R.string.screen_roomlist_empty_back_to_chats
+        isShowingArchive -> R.string.screen_roomlist_empty_show_all_archived
+        else -> R.string.screen_roomlist_empty_show_all
+    }
     EmptyScaffold(
-        title = stringResource(emptyStateResources.title),
-        subtitle = stringResource(emptyStateResources.subtitle),
+        title = title,
+        subtitle = scope,
         modifier = modifier,
         bottomPart = {
+            Spacer(modifier = Modifier.height(16.dp))
+            TextButton(text = stringResource(showAll), onClick = onShowAllClick)
             // Keep a spacer so that the content is not too low on the screen
             Spacer(modifier = Modifier.height(32.dp))
         }
@@ -446,7 +490,7 @@ private fun EmptyViewForFilterStates(
 @Composable
 private fun EmptyScaffold(
     title: String?,
-    subtitle: String,
+    subtitle: String?,
     modifier: Modifier = Modifier,
     bottomPart: @Composable ColumnScope.() -> Unit,
 ) {
@@ -464,12 +508,14 @@ private fun EmptyScaffold(
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
-        Text(
-            text = subtitle,
-            style = ElementTheme.typography.fontBodyLgRegular,
-            color = ElementTheme.colors.textSecondary,
-            textAlign = TextAlign.Center,
-        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = ElementTheme.typography.fontBodyLgRegular,
+                color = ElementTheme.colors.textSecondary,
+                textAlign = TextAlign.Center,
+            )
+        }
         bottomPart()
     }
 }

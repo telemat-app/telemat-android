@@ -197,19 +197,7 @@ fun HomeTopBar(
             },
             actions = {
                 if (selectedNavigationItem == HomeNavigationBarItem.Chats && inboxState != null) {
-                    IconButton(
-                        onClick = { showFilters = !showFilters },
-                        colors = if (isFiltering) {
-                            IconButtonDefaults.iconButtonColors(
-                                containerColor = ElementTheme.colors.bgActionPrimaryRest,
-                                contentColor = ElementTheme.colors.iconOnSolidPrimary,
-                            )
-                        } else {
-                            IconButtonDefaults.iconButtonColors()
-                        },
-                    ) {
-                        Icon(imageVector = CompoundIcons.Filter(), contentDescription = stringResource(R.string.screen_roomlist_filters))
-                    }
+                    FiltersButton(isFiltering = isFiltering, onClick = { showFilters = !showFilters })
                 }
                 if (selectedNavigationItem == HomeNavigationBarItem.Chats && onOpenAccounts != null) {
                     // The messengers' accounts, a tap away: with a dot when one of them needs the user.
@@ -540,6 +528,24 @@ private fun StatusEmoji(
                 )
             }
         }
+    }
+}
+
+/** Opens the chat list's filters; filled while one is picked. */
+@Composable
+internal fun FiltersButton(isFiltering: Boolean, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        colors = if (isFiltering) {
+            IconButtonDefaults.iconButtonColors(
+                containerColor = ElementTheme.colors.bgActionPrimaryRest,
+                contentColor = ElementTheme.colors.iconOnSolidPrimary,
+            )
+        } else {
+            IconButtonDefaults.iconButtonColors()
+        },
+    ) {
+        Icon(imageVector = CompoundIcons.Filter(), contentDescription = stringResource(R.string.screen_roomlist_filters))
     }
 }
 

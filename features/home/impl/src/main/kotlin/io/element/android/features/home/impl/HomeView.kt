@@ -8,17 +8,10 @@
 
 package io.element.android.features.home.impl
 
-import io.element.android.features.home.impl.inbox.LocalRoomInboxes
-import io.element.android.features.home.impl.inbox.Inbox
-import io.element.android.features.preferences.impl.accounts.AccountsDialog
-import io.element.android.features.home.impl.inbox.InboxAccounts
-import io.element.android.features.home.impl.inbox.InboxPage
-import io.element.android.features.home.impl.inbox.InboxSwipe
-import io.element.android.features.home.impl.inbox.LocalInboxListHeader
-import io.element.android.features.home.impl.inbox.InlineSubspaces
-import io.element.android.features.home.impl.inbox.LocalInlineSubspaces
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,17 +26,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FabPosition
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -59,22 +56,35 @@ import io.element.android.features.home.impl.components.HomeTopBar
 import io.element.android.features.home.impl.components.MultiAccountAnnouncementBottomSheet
 import io.element.android.features.home.impl.components.RoomListContentView
 import io.element.android.features.home.impl.components.RoomListMenuAction
+import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.home.impl.inbox.InboxAccounts
+import io.element.android.features.home.impl.inbox.InboxPage
+import io.element.android.features.home.impl.inbox.InboxSwipe
+import io.element.android.features.home.impl.inbox.InlineSubspaces
+import io.element.android.features.home.impl.inbox.LocalInboxListHeader
+import io.element.android.features.home.impl.inbox.LocalInlineSubspaces
+import io.element.android.features.home.impl.inbox.LocalRoomInboxes
+import io.element.android.features.home.impl.inbox.SubspaceFilters
+import io.element.android.features.home.impl.inbox.title
+import io.element.android.features.home.impl.components.FiltersButton
+import io.element.android.features.home.impl.filters.RoomListFiltersView
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContextMenu
 import io.element.android.features.home.impl.roomlist.RoomListDeclineInviteMenu
-import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.search.GlobalSearchEvent
 import io.element.android.features.home.impl.search.GlobalSearchView
-import io.element.android.features.home.impl.search.SearchInboxes
 import io.element.android.features.home.impl.search.RoomListSearchView
+import io.element.android.features.home.impl.search.SearchInboxes
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersEvent
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersView
 import io.element.android.features.home.impl.spaces.HomeSpacesView
 import io.element.android.features.home.impl.update.UpdateAppButton
 import io.element.android.features.home.impl.update.WhatsNewBottomSheet
+import io.element.android.features.preferences.impl.accounts.AccountsDialog
 import io.element.android.libraries.androidutils.throttler.FirstThrottler
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -256,18 +266,38 @@ private fun HomeScaffold(
         }
     }
     val roomsLazyListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val spacesLazyListState = rememberLazyListState()
 
     Scaffold(
         modifier = modifier,
         topBar = {
             if (state.currentHomeNavigationBarItem == HomeNavigationBarItem.Chats && roomListState.isShowingArchive) {
-                TopAppBar(
-                    titleStr = stringResource(R.string.screen_roomlist_archived_chats),
-                    navigationIcon = {
-                        BackButton(onClick = { roomListState.eventSink(RoomListEvent.ShowArchive(false)) })
-                    },
-                )
+                Column {
+                    var showFilters by rememberSaveable { mutableStateOf(false) }
+                    val isFiltering = roomListState.filtersState.hasAnyFilterSelected || roomListState.inboxState?.selectedSubspaceId != null
+                    val tab = roomListState.inboxState?.let { inboxState -> inboxState.inboxes.find { it.inbox == inboxState.selectedTab } }
+                    TopAppBar(
+                        // Whose archive it is, as the tabs aren't there.
+                        titleStr = stringResource(R.string.screen_roomlist_archived_chats) +
+                            tab?.takeIf { it.inbox != Inbox.All }?.let { " · " + (it.label ?: it.inbox.title()) }.orEmpty(),
+                        navigationIcon = {
+                            BackButton(onClick = { roomListState.eventSink(RoomListEvent.ShowArchive(false)) })
+                        },
+                        actions = { FiltersButton(isFiltering = isFiltering, onClick = { showFilters = !showFilters }) },
+                    )
+                    // The same filters as outside the archive, and the communities with archived chats.
+                    if (showFilters || isFiltering) {
+                        RoomListFiltersView(state = roomListState.filtersState, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    roomListState.inboxState?.takeIf { it.subspaces.isNotEmpty() && (showFilters || isFiltering) }?.let { inboxState ->
+                        SubspaceFilters(
+                            state = inboxState,
+                            onSelectSubspace = { roomId -> roomListState.eventSink(RoomListEvent.SelectSubspace(roomId)) },
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                }
             } else HomeTopBar(
                 selectedNavigationItem = state.currentHomeNavigationBarItem,
                 currentUserAndNeighbors = state.currentUserAndNeighbors,
@@ -316,6 +346,27 @@ private fun HomeScaffold(
                 if (availableUpdate != null) {
                     UpdateAppButton(release = availableUpdate, modifier = Modifier.padding(bottom = 12.dp))
                 }
+                val isScrolledDown by remember {
+                    derivedStateOf { roomsLazyListState.firstVisibleItemIndex > SCROLL_TO_TOP_MIN_INDEX }
+                }
+                AnimatedVisibility(
+                    visible = isScrolledDown && state.currentHomeNavigationBarItem == HomeNavigationBarItem.Chats,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    ScrollToTopButton(
+                        onClick = {
+                            coroutineScope.launch {
+                                // From far down, only the last screen is animated.
+                                roomsLazyListState.scrollToItem(SCROLL_TO_TOP_MIN_INDEX)
+                                roomsLazyListState.animateScrollToItem(0)
+                                scrollBehavior.state.heightOffset = 0f
+                            }
+                        },
+                        // Centered on the button below.
+                        modifier = Modifier.padding(end = 8.dp, bottom = 12.dp),
+                    )
+                }
                 HomeFloatingActionButton(onStartChatClick, CommonStrings.action_create_room)
             }
         },
@@ -345,7 +396,7 @@ private fun HomeScaffold(
                         LocalRoomInboxes provides roomListState.inboxState?.takeIf { it.selected == Inbox.All || it.accounts.isNotEmpty() }?.roomInboxes,
                         // A messenger with several accounts, like two Instagram profiles: all of them, or one.
                         LocalInboxListHeader provides roomListState.inboxState
-                            ?.takeIf { it.accounts.isNotEmpty() && !roomListState.isShowingArchive }
+                            ?.takeIf { it.accounts.isNotEmpty() }
                             ?.let { inboxState ->
                                 {
                                     InboxAccounts(
@@ -355,10 +406,10 @@ private fun HomeScaffold(
                                     )
                                 }
                             },
-                        // The tab's communities among its chats, each unfolding to its own; not when filtered to one, whose
-                        // chats are then the list.
+                        // The tab's communities among its chats, each unfolding to its own; not when filtered, as the list
+                        // then has their chats itself.
                         LocalInlineSubspaces provides roomListState.inboxState
-                            ?.takeIf { it.subspaces.isNotEmpty() && it.selectedSubspaceId == null && !roomListState.isShowingArchive }
+                            ?.takeIf { it.subspaces.isNotEmpty() && it.selectedSubspaceId == null && !roomListState.filtersState.hasAnyFilterSelected }
                             ?.let { InlineSubspaces(it.subspaces, ::onRoomClick, roomListState.eventSink) },
                     ) {
                         InboxSwipe(
@@ -393,6 +444,10 @@ private fun HomeScaffold(
                                 onRoomClick = ::onRoomClick,
                                 onCreateRoomClick = onStartChatClick,
                                 contentPadding = lazyColumnContentPadding + contentPadding,
+                                isShowingArchive = roomListState.isShowingArchive,
+                                selectedCommunity = roomListState.inboxState
+                                    ?.let { inboxState -> inboxState.subspaces.find { it.roomId == inboxState.selectedSubspaceId } }
+                                    ?.name,
                             )
                         }
                         SpaceFiltersView(roomListState.spaceFiltersState)
@@ -422,6 +477,25 @@ private fun HomeScaffold(
 }
 
 @Composable
+private fun ScrollToTopButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SmallFloatingActionButton(
+        onClick = onClick,
+        shape = CircleShape,
+        containerColor = ElementTheme.colors.bgCanvasDefault,
+        contentColor = ElementTheme.colors.iconSecondary,
+        modifier = modifier,
+    ) {
+        Icon(
+            imageVector = CompoundIcons.ChevronUp(),
+            contentDescription = stringResource(R.string.screen_roomlist_a11y_scroll_to_top),
+        )
+    }
+}
+
+@Composable
 private fun HomeFloatingActionButton(
     onClick: () -> Unit,
     contentDescription: Int,
@@ -434,6 +508,9 @@ private fun HomeFloatingActionButton(
         )
     }
 }
+
+/** About a screen of chats. */
+private const val SCROLL_TO_TOP_MIN_INDEX = 10
 
 internal fun RoomListRoomSummary.contentType() = displayType.ordinal
 

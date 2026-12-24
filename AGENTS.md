@@ -4,6 +4,12 @@
 
 ---
 
+## Telemat
+
+This is Telemat's fork. Its interface keeps to the principles shared with the web app: read
+[telemat-principles.md](https://github.com/telemat-app/telemat-web/blob/telemat/docs/telemat-principles.md) before changing
+how something is navigated, filtered, counted or waited for.
+
 ## Strong Conventions
 
 PRs must meet these rules.

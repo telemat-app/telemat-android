@@ -30,6 +30,7 @@ import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.datasource.InboxDataSource
 import io.element.android.features.home.impl.datasource.Inboxes
 import io.element.android.features.home.impl.datasource.RoomListDataSource
+import io.element.android.features.home.impl.filters.RoomListFiltersEvent
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
 import io.element.android.features.home.impl.datasource.BridgeAccounts
@@ -162,6 +163,9 @@ class RoomListPresenter(
         val inboxFilter = if (selectedSubspace != null) {
             val chatRoomIds = (inboxes.filters[Inbox.All] as? RoomListFilter.Identifiers)?.values?.toSet()
             RoomListFilter.Identifiers(selectedSubspace.roomIds.filter { chatRoomIds == null || it in chatRoomIds }.sortedBy { it.value })
+        } else if (filtersState.hasAnyFilterSelected) {
+            // Filtered, the chats of the tab's communities are in the list themselves, as they're filtered one by one.
+            withSubspaces(inboxes, selectedInbox)
         } else {
             inboxes.filters[selectedInbox]
         }
@@ -283,7 +287,13 @@ class RoomListPresenter(
                 }
                 is RoomListEvent.ShowDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Shown(event.roomSummary)
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
-                is RoomListEvent.ShowArchive -> isShowingArchive = event.show
+                is RoomListEvent.ShowArchive -> {
+                    isShowingArchive = event.show
+                    // The archive has its own communities to pick from.
+                    selectedSubspaceId = null
+                    // It's opened from the whole list, and going back leads there.
+                    filtersState.eventSink(RoomListFiltersEvent.ClearSelectedFilters)
+                }
                 is RoomListEvent.SelectInbox -> {
                     // A subspace filter is of its tab.
                     if (Inbox.fromKey(selectedInboxKey).let { it != event.inbox && it.tabOf() != event.inbox.tabOf() }) selectedSubspaceId = null
@@ -306,16 +316,12 @@ class RoomListPresenter(
             spaceFiltersState.selectedFilter() == null
 
         LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), isShowingArchive, isPinFavoritesEnabled, inboxFilter) {
-            val allFilters = if (isShowingArchive) {
-                // Like in Telegram, the archive is a plain list of every archived chat of the inbox.
-                RoomListFilter.All(listOfNotNull(inboxFilter) + RoomListFilter.LowPriority)
-            } else {
-                val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
-                val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
-                RoomListFilter.All(
-                    selectedFilters + listOfNotNull(selectedSpaceFilter, inboxFilter) + RoomListFilter.NonLowPriority
-                )
-            }
+            val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
+            val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
+            val allFilters = RoomListFilter.All(
+                selectedFilters + listOfNotNull(selectedSpaceFilter, inboxFilter) +
+                    if (isShowingArchive) RoomListFilter.LowPriority else RoomListFilter.NonLowPriority
+            )
             roomListDataSource.updateFilter(allFilters, pinFavorites = isPlainChatList && isPinFavoritesEnabled)
             appliedInbox = selectedInbox
         }
@@ -328,25 +334,55 @@ class RoomListPresenter(
             .takeIf { isPlainChatList && tabIndex >= 0 }
             .orEmpty()
         val pinFavorites = isPinFavoritesEnabled
-        val pages by produceState(emptyMap<Inbox, InboxPage>(), pageInboxes, inboxes, pinFavorites) {
+        // The accounts with chats, and those with archived ones: only they are offered. Null until it's known.
+        val accountsWithChats by produceState<Pair<Set<Inbox>, Set<Inbox>>?>(null, inboxes) {
+            val accounts = inboxes.accounts.values.flatten().map { it.inbox }
+            if (accounts.isEmpty()) return@produceState
+            inboxDataSource.allRoomsFlow.collectLatest { rooms ->
+                value = withContext(Dispatchers.Default) {
+                    val (archived, others) = rooms.partition { it.info.isLowPriority }
+                    fun List<RoomSummary>.accounts(): Set<Inbox> {
+                        val roomIds = map { it.roomId }.toSet()
+                        return accounts.filter { account -> withSubspaces(inboxes, account)?.values.orEmpty().any { it in roomIds } }.toSet()
+                    }
+                    others.accounts() to archived.accounts()
+                }
+            }
+        }
+        fun offeredAccounts(network: String): ImmutableList<InboxSummary> {
+            val offered = accountsWithChats?.let { if (isShowingArchive) it.second else it.first }
+            return inboxes.accounts[network].orEmpty()
+                .filter { offered == null || it.inbox in offered || it.inbox == selectedInbox }
+                // Unread chats are counted outside the archive.
+                .map { if (isShowingArchive) it.copy(unreadChats = 0) else it }
+                .takeIf { it.size > 1 || selectedInbox is Inbox.Account }
+                .orEmpty()
+                .toImmutableList()
+        }
+        val pages by produceState(emptyMap<Inbox, InboxPage>(), pageInboxes, inboxes, pinFavorites, accountsWithChats) {
             inboxDataSource.allRoomsFlow.collectLatest { rooms ->
                 value = withContext(Dispatchers.Default) {
                     pageInboxes.associateWith { inbox ->
-                        val accounts = (inbox as? Inbox.Network)?.let { inboxes.accounts[it.name] }.orEmpty().toImmutableList()
-                        inboxPage(rooms, inboxes.filters[inbox], pinFavorites, accounts)
+                        val accounts = (inbox as? Inbox.Network)?.let { offeredAccounts(it.name) } ?: persistentListOf()
+                        inboxPage(rooms, inboxes.filters[inbox], withSubspaces(inboxes, inbox), pinFavorites, accounts)
                             .copy(subspaces = subspaceGroups(rooms, inboxes.subspaces[inbox].orEmpty()))
                     }
                 }
             }
         }
-        val subspaceGroups by produceState<ImmutableList<SubspaceGroup>>(persistentListOf(), selectedInbox, inboxes) {
+        // The tab's subspaces with their chats, and with their archived ones.
+        val subspaceGroups by produceState(
+            Pair<ImmutableList<SubspaceGroup>, ImmutableList<SubspaceGroup>>(persistentListOf(), persistentListOf()),
+            selectedInbox,
+            inboxes,
+        ) {
             val subspaces = inboxes.subspaces[selectedInbox].orEmpty()
             if (subspaces.isEmpty()) {
-                value = persistentListOf()
+                value = persistentListOf<SubspaceGroup>() to persistentListOf()
                 return@produceState
             }
             inboxDataSource.allRoomsFlow.collectLatest { rooms ->
-                value = withContext(Dispatchers.Default) { subspaceGroups(rooms, subspaces) }
+                value = withContext(Dispatchers.Default) { subspaceGroups(rooms, subspaces) to subspaceGroups(rooms, subspaces, archived = true) }
             }
         }
         val inboxRoomIds = remember(inboxFilter) { (inboxFilter as? RoomListFilter.Identifiers)?.values?.toSet() }
@@ -395,9 +431,9 @@ class RoomListPresenter(
                     inboxes = summaries.toImmutableList(),
                     selected = selectedInbox,
                     roomInboxes = inboxes.roomInboxes,
-                    accounts = network?.let { inboxes.accounts[it] }.orEmpty().toImmutableList(),
+                    accounts = network?.let { offeredAccounts(it) } ?: persistentListOf(),
                     pages = pages.filterKeys { it != selectedInbox }.toImmutableMap(),
-                    subspaces = subspaceGroups,
+                    subspaces = if (isShowingArchive) subspaceGroups.second else subspaceGroups.first,
                     selectedSubspaceId = selectedSubspace?.roomId?.value,
                 )
             },
@@ -526,11 +562,15 @@ class RoomListPresenter(
     private fun inboxPage(
         rooms: List<RoomSummary>,
         filter: RoomListFilter?,
+        filterWithSubspaces: RoomListFilter.Identifiers?,
         pinFavorites: Boolean,
         accounts: ImmutableList<InboxSummary>,
     ): InboxPage {
         val ids = (filter as? RoomListFilter.Identifiers)?.values?.toSet()
-        val (archived, inInbox) = rooms.filter { ids == null || it.roomId in ids }.partition { it.info.isLowPriority }
+        val inInbox = rooms.filter { !it.info.isLowPriority && (ids == null || it.roomId in ids) }
+        // Those of its communities too, as the archive has them.
+        val idsWithSubspaces = filterWithSubspaces?.values?.toSet()
+        val archived = rooms.filter { it.info.isLowPriority && (idsWithSubspaces == null || it.roomId in idsWithSubspaces) }
         val ordered = if (pinFavorites) inInbox.sortedByDescending { it.info.isFavorite } else inInbox
         return InboxPage(
             rooms = ordered.take(INBOX_PAGE_SIZE).map(roomListDataSource::toListSummary).toImmutableList(),
@@ -539,10 +579,22 @@ class RoomListPresenter(
         )
     }
 
-    /** The subspaces of a tab with their chats, like the list orders them, the archived ones left out. */
-    private fun subspaceGroups(rooms: List<RoomSummary>, subspaces: List<Subspace>): ImmutableList<SubspaceGroup> =
+    /** Every chat of an inbox, also those its list has under its communities; null when it has no filter. */
+    private fun withSubspaces(inboxes: Inboxes, inbox: Inbox): RoomListFilter.Identifiers? {
+        val own = inboxes.filters[inbox] as? RoomListFilter.Identifiers ?: return null
+        val chats = (inboxes.filters[Inbox.All] as? RoomListFilter.Identifiers)?.values?.toSet()
+        val inSubspaces = inboxes.subspaces[inbox].orEmpty().flatMap { it.roomIds }.filter { chats == null || it in chats }
+        return RoomListFilter.Identifiers((own.values + inSubspaces).distinct().sortedBy { it.value })
+    }
+
+    /** The subspaces of a tab with their chats, like the list orders them: the archived ones left out, or only those. */
+    private fun subspaceGroups(
+        rooms: List<RoomSummary>,
+        subspaces: List<Subspace>,
+        archived: Boolean = false,
+    ): ImmutableList<SubspaceGroup> =
         subspaces.map { subspace ->
-            val inIt = rooms.filter { it.roomId in subspace.roomIds && !it.info.isSpace && !it.info.isLowPriority }
+            val inIt = rooms.filter { it.roomId in subspace.roomIds && !it.info.isSpace && it.info.isLowPriority == archived }
             SubspaceGroup(
                 roomId = subspace.roomId.value,
                 name = subspace.name,
