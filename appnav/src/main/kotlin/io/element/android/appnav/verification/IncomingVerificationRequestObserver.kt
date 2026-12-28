@@ -23,6 +23,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.time.Duration.Companion.minutes
 
+/** How long a verification request is valid for, according to the Matrix specification. */
+internal val VERIFICATION_REQUEST_LIFETIME = 10.minutes
+
 data class IncomingVerificationRequestData(
     val sessionId: SessionId,
     val verificationRequest: VerificationRequest.Incoming,
@@ -38,7 +41,7 @@ class IncomingVerificationRequestObserver(
 ) {
     /**
      * Emits the incoming verification requests once the app is in foreground.
-     * Requests received while the app is in background for too long are discarded.
+     * Requests which expired while the app was in background are discarded.
      */
     fun incomingVerificationRequests(): Flow<IncomingVerificationRequestData> = channelFlow {
         launch {
@@ -55,13 +58,11 @@ class IncomingVerificationRequestObserver(
                             override fun onIncomingSessionRequest(verificationRequest: VerificationRequest.Incoming) {
                                 launch {
                                     // Wait until the app is in foreground to display the incoming verification request
-                                    // TODO there should also be a timeout for > 10 minutes elapsed since the request was created,
-                                    //  but the SDK doesn't expose that info yet
-                                    val isInForeground = withTimeoutOrNull(2.minutes) {
+                                    val isInForeground = withTimeoutOrNull(VERIFICATION_REQUEST_LIFETIME) {
                                         appForegroundStateService.isInForeground.first { it }
                                     }
                                     if (isInForeground == null) {
-                                        Timber.w("Incoming verification request ${verificationRequest.details.flowId} discarded due to timeout.")
+                                        Timber.w("Incoming verification request ${verificationRequest.details.flowId} dropped: the app wasn't opened in time")
                                     } else {
                                         send(IncomingVerificationRequestData(sessionId, verificationRequest))
                                     }

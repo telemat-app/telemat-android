@@ -9,6 +9,8 @@
 package io.element.android.features.verifysession.impl.incoming
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.verifysession.api.VerificationHandshake
+import io.element.android.features.verifysession.impl.FakeVerificationHandshake
 import io.element.android.features.verifysession.impl.ui.aEmojisSessionVerificationData
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
@@ -395,6 +397,7 @@ internal fun TestScope.createPresenter(
     service: SessionVerificationService = FakeSessionVerificationService(),
     dateFormatter: DateFormatter = FakeDateFormatter(),
     sessionStore: SessionStore = InMemorySessionStore(),
+    verificationHandshake: VerificationHandshake = FakeVerificationHandshake(),
 ) = IncomingVerificationPresenter(
     verificationRequest = verificationRequest,
     navigator = navigator,
@@ -404,4 +407,5 @@ internal fun TestScope.createPresenter(
     stateMachine = IncomingVerificationStateMachine(service),
     dateFormatter = dateFormatter,
     sessionCoroutineScope = backgroundScope,
+    verificationHandshake = verificationHandshake,
 )

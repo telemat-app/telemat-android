@@ -17,5 +17,6 @@ class FakeFfiSessionVerificationController(
     private val destroyResult: () -> Unit = {},
 ) : SessionVerificationController(NoHandle) {
     override fun setDelegate(delegate: SessionVerificationControllerDelegate?) = setDelegateResult(delegate)
+    override suspend fun acknowledgeVerificationRequest(senderId: String, flowId: String) = Unit
     override fun destroy() = destroyResult()
 }

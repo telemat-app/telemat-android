@@ -10,6 +10,7 @@ package io.element.android.features.verifysession.impl.outgoing
 
 sealed interface OutgoingVerificationViewEvent {
     data object RequestVerification : OutgoingVerificationViewEvent
+    data object SendAgain : OutgoingVerificationViewEvent
     data object StartSasVerification : OutgoingVerificationViewEvent
     data object ConfirmVerification : OutgoingVerificationViewEvent
     data object DeclineVerification : OutgoingVerificationViewEvent

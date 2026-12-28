@@ -9,6 +9,7 @@
 package io.element.android.libraries.matrix.api.verification
 
 import androidx.compose.runtime.Immutable
+import io.element.android.libraries.matrix.api.core.FlowId
 import io.element.android.libraries.matrix.api.core.UserId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +41,22 @@ interface SessionVerificationService {
      * Request verification of the current session.
      */
     suspend fun requestDeviceVerification()
+
+    /**
+     * The flow of the request to verify the current session, once it's sent and until it's over, or `null`.
+     */
+    val deviceVerificationFlowId: StateFlow<FlowId?>
+
+    /**
+     * Replace the unanswered request to verify the current session with a new one, without [verificationFlowState] noticing.
+     * Does nothing if the request was answered.
+     */
+    suspend fun resendDeviceVerification()
+
+    /**
+     * The name of the current session, as the user's other sessions see it.
+     */
+    suspend fun ownDeviceName(): String?
 
     /**
      * Request verification of the user with the given [userId].
@@ -76,7 +93,8 @@ interface SessionVerificationService {
     suspend fun reset(cancelAnyPendingVerificationAttempt: Boolean)
 
     /**
-     * Register a listener to be notified of incoming session verification requests.
+     * Register a listener to be notified of incoming session verification requests, including the ones still valid which were
+     * received earlier and not acknowledged.
      *
      * @param listener the listener to notify, or `null` to stop being notified.
      */

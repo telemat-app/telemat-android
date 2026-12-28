@@ -36,7 +36,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class IncomingVerificationRequestObserverTest {
@@ -115,7 +114,7 @@ class IncomingVerificationRequestObserverTest {
             runCurrent()
             val request = anIncomingVerificationRequest()
             sessionVerificationService1.listener!!.onIncomingSessionRequest(request)
-            advanceTimeBy(30.seconds)
+            advanceTimeBy(9.minutes)
             expectNoEvents()
             appForegroundStateService.givenIsInForeground(true)
             assertThat(awaitItem()).isEqualTo(IncomingVerificationRequestData(A_SESSION_ID, request))
@@ -134,7 +133,7 @@ class IncomingVerificationRequestObserverTest {
             matrixSessionCache.getOrRestore(A_SESSION_ID)
             runCurrent()
             sessionVerificationService1.listener!!.onIncomingSessionRequest(anIncomingVerificationRequest())
-            advanceTimeBy(3.minutes)
+            advanceTimeBy(11.minutes)
             appForegroundStateService.givenIsInForeground(true)
             runCurrent()
             expectNoEvents()

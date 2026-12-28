@@ -10,6 +10,7 @@ package io.element.android.libraries.matrix.impl.verification
 
 import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.core.extensions.runCatchingExceptions
+import io.element.android.libraries.matrix.api.core.FlowId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.verification.SessionVerificationData
 import io.element.android.libraries.matrix.api.verification.SessionVerificationService
@@ -45,10 +46,15 @@ import org.matrix.rustcomponents.sdk.VerificationState
 import org.matrix.rustcomponents.sdk.VerificationStateListener
 import org.matrix.rustcomponents.sdk.use
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import org.matrix.rustcomponents.sdk.SessionVerificationData as RustSessionVerificationData
 import org.matrix.rustcomponents.sdk.SessionVerificationRequestDetails as RustSessionVerificationRequestDetails
+
+/** How long a verification request is valid for, according to the Matrix specification. */
+private val VERIFICATION_REQUEST_LIFETIME = 10.minutes
 
 class RustSessionVerificationService(
     private val client: Client,
@@ -111,10 +117,24 @@ class RustSessionVerificationService(
     }
 
     override fun didReceiveVerificationRequest(details: RustSessionVerificationRequestDetails) {
-        listener?.onIncomingSessionRequest(details.toVerificationRequest(UserId(client.userId())))
+        val request = details.toVerificationRequest(UserId(client.userId()))
+        unacknowledgedRequests[request] = System.currentTimeMillis()
+        val listener = listener
+        Timber.i("Incoming verification request ${request.details.flowId}, ${if (listener == null) "kept until there's a listener" else "passed on"}")
+        listener?.onIncomingSessionRequest(request)
     }
 
+    // The requests which weren't displayed yet, with the time they came: a new listener is told about them.
+    private val unacknowledgedRequests = ConcurrentHashMap<VerificationRequest.Incoming, Long>()
+
+    @Volatile
     private var listener: SessionVerificationServiceListener? = null
+
+    private val _deviceVerificationFlowId = MutableStateFlow<FlowId?>(null)
+    override val deviceVerificationFlowId: StateFlow<FlowId?> = _deviceVerificationFlowId.asStateFlow()
+
+    // So that a request can't be sent again while it's being cancelled, or the other way round.
+    private val outgoingRequestMutex = Mutex()
 
     private val initializationMutex = Mutex()
     private val isDestroyed = AtomicBoolean(false)
@@ -126,12 +146,45 @@ class RustSessionVerificationService(
 
     override fun setListener(listener: SessionVerificationServiceListener?) {
         this.listener = listener
+        if (listener == null) return
+        val oldest = System.currentTimeMillis() - VERIFICATION_REQUEST_LIFETIME.inWholeMilliseconds
+        unacknowledgedRequests.forEach { (request, receivedAt) ->
+            if (receivedAt < oldest) {
+                Timber.w("Incoming verification request ${request.details.flowId} dropped: it expired before it could be displayed")
+                unacknowledgedRequests.remove(request)
+            } else {
+                Timber.i("Incoming verification request ${request.details.flowId}, received earlier, passed on")
+                listener.onIncomingSessionRequest(request)
+            }
+        }
     }
 
     override suspend fun requestDeviceVerification() = tryOrFail {
         ensureEncryptionIsInitialized()
-        verificationController.requestDeviceVerification()
-        currentVerificationRequest = VerificationRequest.Outgoing.CurrentSession
+        outgoingRequestMutex.withLock {
+            _deviceVerificationFlowId.value = null
+            verificationController.requestDeviceVerification()
+            currentVerificationRequest = VerificationRequest.Outgoing.CurrentSession
+            _deviceVerificationFlowId.value = verificationController.ongoingFlowId()?.let(::FlowId)
+        }
+    }
+
+    override suspend fun resendDeviceVerification() = tryOrFail {
+        outgoingRequestMutex.withLock {
+            // Nothing to replace when it was cancelled in the meantime
+            val previous = _deviceVerificationFlowId.value ?: return@withLock
+            if (verificationController.resendDeviceVerificationRequest()) {
+                _deviceVerificationFlowId.value = verificationController.ongoingFlowId()?.let(::FlowId)
+                Timber.i("Verification request $previous replaced by ${_deviceVerificationFlowId.value}")
+            }
+        }
+    }
+
+    override suspend fun ownDeviceName(): String? = tryOrNull {
+        withContext(sessionDispatcher) {
+            ensureEncryptionIsInitialized()
+            verificationController.ownDeviceDisplayName()
+        }
     }
 
     override suspend fun requestUserVerification(userId: UserId) = tryOrFail {
@@ -141,7 +194,10 @@ class RustSessionVerificationService(
     }
 
     override suspend fun cancelVerification() = tryOrFail {
-        verificationController.cancelVerification()
+        outgoingRequestMutex.withLock {
+            _deviceVerificationFlowId.value = null
+            verificationController.cancelVerification()
+        }
         // We need to manually set the state to canceled, as the Rust SDK doesn't always call `didCancel` when it should
         didCancel()
     }
@@ -155,6 +211,7 @@ class RustSessionVerificationService(
     }
 
     override suspend fun acknowledgeVerificationRequest(verificationRequest: VerificationRequest.Incoming) = tryOrFail {
+        unacknowledgedRequests.remove(verificationRequest)
         ensureEncryptionIsInitialized()
         verificationController.acknowledgeVerificationRequest(
             senderId = verificationRequest.details.senderProfile.userId.value,
@@ -188,6 +245,7 @@ class RustSessionVerificationService(
     }
 
     override fun didCancel() {
+        _deviceVerificationFlowId.value = null
         _verificationFlowState.value = VerificationFlowState.DidCancel
     }
 
@@ -240,9 +298,12 @@ class RustSessionVerificationService(
 
     override suspend fun reset(cancelAnyPendingVerificationAttempt: Boolean) {
         currentVerificationRequest = null
-        if (canVerify.value && cancelAnyPendingVerificationAttempt) {
-            // Cancel any pending verification attempt
-            tryOrNull { withContext(sessionDispatcher) { verificationController.cancelVerification() } }
+        outgoingRequestMutex.withLock {
+            _deviceVerificationFlowId.value = null
+            if (canVerify.value && cancelAnyPendingVerificationAttempt) {
+                // Cancel any pending verification attempt
+                tryOrNull { withContext(sessionDispatcher) { verificationController.cancelVerification() } }
+            }
         }
         _verificationFlowState.value = VerificationFlowState.Initial
     }

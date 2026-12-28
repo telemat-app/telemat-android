@@ -22,6 +22,7 @@ import com.freeletics.flowredux.compose.rememberStateAndDispatch
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.verifysession.api.VerificationHandshake
 import io.element.android.features.verifysession.impl.incoming.IncomingVerificationState.Step
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.dateformatter.api.DateFormatter
@@ -55,6 +56,7 @@ class IncomingVerificationPresenter(
     private val sessionStore: SessionStore,
     private val stateMachine: IncomingVerificationStateMachine,
     private val dateFormatter: DateFormatter,
+    private val verificationHandshake: VerificationHandshake,
 ) : Presenter<IncomingVerificationState> {
     @AssistedFactory
     fun interface Factory {
@@ -82,6 +84,9 @@ class IncomingVerificationPresenter(
 
                 // Acknowledge the request right now
                 sessionVerificationService.acknowledgeVerificationRequest(verificationRequest)
+                if (verificationRequest is VerificationRequest.Incoming.OtherSession) {
+                    verificationHandshake.onShown(verificationRequest.details.flowId)
+                }
             }
 
             onDispose {

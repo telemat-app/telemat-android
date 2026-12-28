@@ -50,6 +50,7 @@ import io.element.android.appnav.verification.IncomingVerificationRequestData
 import io.element.android.appnav.verification.IncomingVerificationRequestObserver
 import io.element.android.appnav.verification.OtherSessionIncomingVerificationNode
 import io.element.android.appnav.verification.OtherSessionVerificationNode
+import io.element.android.appnav.verification.VERIFICATION_REQUEST_LIFETIME
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.login.api.LoginParams
 import io.element.android.features.login.api.accesscontrol.AccountProviderAccessControl
@@ -99,7 +100,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.parcelize.Parcelize
 import timber.log.Timber
-import kotlin.time.Duration.Companion.seconds
 
 @ContributesNode(AppScope::class)
 @AssistedInject
@@ -282,13 +282,13 @@ class RootFlowNode(
 
     private fun onIncomingVerificationRequest(data: IncomingVerificationRequestData) = lifecycleScope.launch {
         // Wait for a logged in flow to be displayed
-        val currentSessionId = withTimeoutOrNull(5.seconds) {
+        val currentSessionId = withTimeoutOrNull(VERIFICATION_REQUEST_LIFETIME) {
             backstack.elements.map { elements ->
                 elements.firstNotNullOfOrNull { (it.key.navTarget as? NavTarget.LoggedInFlow)?.sessionId }
             }.filterNotNull().first()
         }
         if (currentSessionId == null) {
-            Timber.w("Incoming verification request ${data.verificationRequest.details.flowId} discarded, no logged in flow.")
+            Timber.w("Incoming verification request ${data.verificationRequest.details.flowId} dropped: no logged in flow")
             return@launch
         }
         if (currentSessionId == data.sessionId) {
@@ -299,7 +299,11 @@ class RootFlowNode(
                 .onIncomingVerificationRequest(data.verificationRequest)
         } else {
             // Display the request on top of the current session, without switching session
-            backstack.push(NavTarget.OtherAccountIncomingVerificationRequest(data.sessionId, data.verificationRequest))
+            val navTarget = NavTarget.OtherAccountIncomingVerificationRequest(data.sessionId, data.verificationRequest)
+            // It may already be displayed, as a request is passed on again after the activity is recreated
+            if (backstack.elements.value.none { it.key.navTarget == navTarget }) {
+                backstack.push(navTarget)
+            }
         }
     }
 
@@ -504,7 +508,8 @@ class RootFlowNode(
                 )
                 val callback = object : OtherSessionIncomingVerificationNode.Callback {
                     override fun onDone() {
-                        backstack.pop()
+                        // Not `pop()`: a newer request can be on top of it
+                        backstack.removeLast(navTarget)
                     }
                 }
                 createNode<OtherSessionIncomingVerificationNode>(buildContext, plugins = listOf(inputs, callback))

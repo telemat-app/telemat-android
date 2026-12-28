@@ -9,6 +9,7 @@
 package io.element.android.features.verifysession.impl.outgoing
 
 import androidx.compose.runtime.Stable
+import io.element.android.features.verifysession.api.VerificationHandshake
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.api.verification.SessionVerificationData
 import io.element.android.libraries.matrix.api.verification.VerificationRequest
@@ -16,6 +17,8 @@ import io.element.android.libraries.matrix.api.verification.VerificationRequest
 data class OutgoingVerificationState(
     val step: Step,
     val request: VerificationRequest.Outgoing,
+    /** Whether the other devices display the request, while it's waiting for one of them. */
+    val handshakeStatus: VerificationHandshake.Status?,
     val eventSink: (OutgoingVerificationViewEvent) -> Unit,
 ) {
     @Stable

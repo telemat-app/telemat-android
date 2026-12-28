@@ -9,6 +9,7 @@
 package io.element.android.features.verifysession.impl.outgoing
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import io.element.android.features.verifysession.api.VerificationHandshake
 import io.element.android.features.verifysession.impl.outgoing.OutgoingVerificationState.Step
 import io.element.android.features.verifysession.impl.ui.aDecimalsSessionVerificationData
 import io.element.android.features.verifysession.impl.ui.aEmojisSessionVerificationData
@@ -69,6 +70,14 @@ open class OutgoingVerificationStatePreviewParam : PreviewParameterProvider<Outg
             anOutgoingVerificationState(
                 step = Step.Exit
             ),
+            anOutgoingVerificationState(
+                step = Step.AwaitingOtherDeviceResponse,
+                handshakeStatus = VerificationHandshake.Status(shownOn = listOf("Pixel 9"), noAnswer = false),
+            ),
+            anOutgoingVerificationState(
+                step = Step.AwaitingOtherDeviceResponse,
+                handshakeStatus = VerificationHandshake.Status(shownOn = emptyList(), noAnswer = true),
+            ),
             // Add other state here
         )
 }
@@ -79,9 +88,11 @@ internal fun anOutgoingSessionVerificationRequest() = VerificationRequest.Outgoi
 internal fun anOutgoingVerificationState(
     step: Step = Step.Initial,
     request: VerificationRequest.Outgoing = anOutgoingSessionVerificationRequest(),
+    handshakeStatus: VerificationHandshake.Status? = null,
     eventSink: (OutgoingVerificationViewEvent) -> Unit = {},
 ) = OutgoingVerificationState(
     step = step,
     request = request,
+    handshakeStatus = handshakeStatus,
     eventSink = eventSink,
 )

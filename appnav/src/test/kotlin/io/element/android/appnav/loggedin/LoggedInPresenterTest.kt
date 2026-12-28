@@ -16,8 +16,12 @@ import im.vector.app.features.analytics.plan.CryptoSessionStateChange
 import im.vector.app.features.analytics.plan.UserProperties
 import io.element.android.features.networkmonitor.api.NetworkStatus
 import io.element.android.features.networkmonitor.test.FakeNetworkMonitor
+import io.element.android.features.verifysession.api.VerificationHandshake
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.FlowId
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.draft.DraftSync
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
@@ -51,6 +55,8 @@ import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -146,6 +152,8 @@ class LoggedInPresenterTest {
             networkMonitor = networkMonitor,
             localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(),
             permissionsPresenterFactory = FakePermissionsPresenterFactory(),
+            draftSync = FakeDraftSync(),
+            verificationHandshake = FakeVerificationHandshake(),
         ).test {
             encryptionService.emitRecoveryState(RecoveryState.UNKNOWN)
             encryptionService.emitRecoveryState(RecoveryState.INCOMPLETE)
@@ -387,6 +395,21 @@ class LoggedInPresenterTest {
             networkMonitor = networkMonitor,
             localNetworkPermissionAdvisor = FakeLocalNetworkPermissionAdvisor(),
             permissionsPresenterFactory = FakePermissionsPresenterFactory(),
+            draftSync = FakeDraftSync(),
+            verificationHandshake = FakeVerificationHandshake(),
         )
     }
+}
+
+private class FakeDraftSync : DraftSync {
+    override fun start() = Unit
+    override fun noteText(roomId: RoomId, text: String) = Unit
+    override fun publish(roomId: RoomId, text: String) = Unit
+    override fun remoteDrafts(roomId: RoomId): Flow<DraftSync.RemoteDraft> = emptyFlow()
+}
+
+private class FakeVerificationHandshake : VerificationHandshake {
+    override fun start() = Unit
+    override fun onShown(flowId: FlowId) = Unit
+    override fun outgoingStatus(): Flow<VerificationHandshake.Status> = emptyFlow()
 }

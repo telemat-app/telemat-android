@@ -32,6 +32,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.verifysession.api.VerificationHandshake
 import io.element.android.features.verifysession.impl.R
 import io.element.android.features.verifysession.impl.outgoing.OutgoingVerificationState.Step
 import io.element.android.features.verifysession.impl.ui.VerificationBottomMenu
@@ -104,7 +105,7 @@ fun OutgoingVerificationView(
                 )
             },
             header = {
-                OutgoingVerificationHeader(step = step, request = state.request)
+                OutgoingVerificationHeader(step = step, request = state.request, handshakeStatus = state.handshakeStatus)
             },
             footer = {
                 OutgoingVerificationBottomMenu(
@@ -125,7 +126,11 @@ fun OutgoingVerificationView(
 }
 
 @Composable
-private fun OutgoingVerificationHeader(step: Step, request: VerificationRequest.Outgoing) {
+private fun OutgoingVerificationHeader(
+    step: Step,
+    request: VerificationRequest.Outgoing,
+    handshakeStatus: VerificationHandshake.Status?,
+) {
     val iconStyle = when (step) {
         Step.Loading -> error("Should not happen")
         Step.AwaitingOtherDeviceResponse,
@@ -200,7 +205,15 @@ private fun OutgoingVerificationHeader(step: Step, request: VerificationRequest.
             .focusable(),
         iconStyle = iconStyle,
         title = stringResource(id = titleTextId),
-        subTitle = stringResource(id = subtitleTextId),
+        subTitle = when {
+            handshakeStatus == null || step !is Step.AwaitingOtherDeviceResponse -> stringResource(id = subtitleTextId)
+            handshakeStatus.shownOn.isNotEmpty() -> stringResource(
+                id = R.string.screen_session_verification_shown_on,
+                handshakeStatus.shownOn.joinToString(),
+            )
+            handshakeStatus.noAnswer -> stringResource(id = R.string.screen_session_verification_no_answer)
+            else -> stringResource(id = subtitleTextId)
+        },
     )
 }
 
@@ -267,7 +280,16 @@ private fun OutgoingVerificationBottomMenu(
                     showProgress = isWaiting,
                     onClick = { eventSink(OutgoingVerificationViewEvent.RequestVerification) },
                 )
-                InvisibleButton()
+                val handshakeStatus = state.handshakeStatus
+                if (isWaiting && handshakeStatus != null && (handshakeStatus.noAnswer || handshakeStatus.shownOn.isNotEmpty())) {
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(R.string.screen_session_verification_send_again),
+                        onClick = { eventSink(OutgoingVerificationViewEvent.SendAgain) },
+                    )
+                } else {
+                    InvisibleButton()
+                }
             }
         }
         is Step.Canceled -> {

@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.matrix.test.verification
 
+import io.element.android.libraries.matrix.api.core.FlowId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.verification.SessionVerificationService
 import io.element.android.libraries.matrix.api.verification.SessionVerificationServiceListener
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 class FakeSessionVerificationService(
     initialSessionVerifiedStatus: SessionVerifiedStatus = SessionVerifiedStatus.Unknown,
     private val requestDeviceVerificationLambda: () -> Unit = { lambdaError() },
+    private val resendDeviceVerificationLambda: () -> Unit = { lambdaError() },
+    private val ownDeviceNameLambda: () -> String? = { null },
     private val requestUserVerificationLambda: (UserId) -> Unit = { lambdaError() },
     private val cancelVerificationLambda: () -> Unit = { lambdaError() },
     private val approveVerificationLambda: () -> Unit = { lambdaError() },
@@ -42,6 +45,16 @@ class FakeSessionVerificationService(
 
     override suspend fun requestDeviceVerification() = simulateLongTask {
         requestDeviceVerificationLambda()
+    }
+
+    override val deviceVerificationFlowId = MutableStateFlow<FlowId?>(null)
+
+    override suspend fun resendDeviceVerification() = simulateLongTask {
+        resendDeviceVerificationLambda()
+    }
+
+    override suspend fun ownDeviceName(): String? = simulateLongTask {
+        ownDeviceNameLambda()
     }
 
     override suspend fun requestUserVerification(userId: UserId) = simulateLongTask {

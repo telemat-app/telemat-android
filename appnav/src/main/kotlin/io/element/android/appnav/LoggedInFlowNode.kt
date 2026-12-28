@@ -36,7 +36,6 @@ import com.bumble.appyx.navmodel.backstack.operation.Push
 import com.bumble.appyx.navmodel.backstack.operation.pop
 import com.bumble.appyx.navmodel.backstack.operation.push
 import com.bumble.appyx.navmodel.backstack.operation.replace
-import com.bumble.appyx.navmodel.backstack.operation.singleTop
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
@@ -46,6 +45,7 @@ import io.element.android.appnav.loggedin.SendQueues
 import io.element.android.appnav.room.RoomFlowNode
 import io.element.android.appnav.room.RoomNavigationTarget
 import io.element.android.appnav.room.joined.JoinedRoomLoadedFlowNode
+import io.element.android.appnav.verification.VERIFICATION_REQUEST_LIFETIME
 import io.element.android.compound.colors.SemanticColorsLightDark
 import io.element.android.features.callnative.api.NativeCallHost
 import io.element.android.features.createroom.api.CreateRoomEntryPoint
@@ -107,13 +107,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.parcelize.Parcelize
 import timber.log.Timber
 import java.util.Optional
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import im.vector.app.features.analytics.plan.JoinedRoom as JoinedRoomAnalyticsEvent
 
 // The maximum number of room nodes that should be kept in the backstack at the same time.
@@ -186,13 +185,23 @@ class LoggedInFlowNode(
         lifecycleScope.launch {
             // Wait for the RoomList UI to be ready so the incoming verification screen can be displayed on top of it
             // Otherwise, the RoomList UI may be incorrectly displayed on top
-            withTimeout(5.seconds) {
+            val home = withTimeoutOrNull(VERIFICATION_REQUEST_LIFETIME) {
                 backstack.elements.first { elements ->
                     elements.any { it.key.navTarget == NavTarget.Home }
                 }
             }
+            if (home == null) {
+                Timber.w("Incoming verification request ${verificationRequest.details.flowId} dropped: the home screen wasn't ready in time")
+                return@launch
+            }
 
-            backstack.singleTop(NavTarget.IncomingVerificationRequest(verificationRequest))
+            val navTarget = NavTarget.IncomingVerificationRequest(verificationRequest)
+            val displayed = backstack.elements.value.map { it.key.navTarget }.filterIsInstance<NavTarget.IncomingVerificationRequest>()
+            // It may already be displayed, as a request is passed on again after the activity is recreated
+            if (navTarget in displayed) return@launch
+            backstack.push(navTarget)
+            // A new request cancels the previous ones
+            displayed.forEach { backstack.removeLast(it) }
         }
     }
 
@@ -602,7 +611,8 @@ class LoggedInFlowNode(
                     params = IncomingVerificationEntryPoint.Params(navTarget.data),
                     callback = object : IncomingVerificationEntryPoint.Callback {
                         override fun onDone() {
-                            backstack.pop()
+                            // Not `pop()`: a newer request can be on top of it
+                            backstack.removeLast(navTarget)
                         }
                     },
                 )

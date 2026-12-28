@@ -15,11 +15,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import com.freeletics.flowredux.compose.rememberStateAndDispatch
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.verifysession.api.VerificationHandshake
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
@@ -31,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import io.element.android.features.verifysession.impl.outgoing.OutgoingVerificationStateMachine.Event as StateMachineEvent
 import io.element.android.features.verifysession.impl.outgoing.OutgoingVerificationStateMachine.State as StateMachineState
@@ -41,6 +46,7 @@ class OutgoingVerificationPresenter(
     @Assisted private val verificationRequest: VerificationRequest.Outgoing,
     private val sessionVerificationService: SessionVerificationService,
     encryptionService: EncryptionService,
+    private val verificationHandshake: VerificationHandshake,
 ) : Presenter<OutgoingVerificationState> {
     @AssistedFactory
     fun interface Factory {
@@ -57,6 +63,7 @@ class OutgoingVerificationPresenter(
 
     @Composable
     override fun present(): OutgoingVerificationState {
+        val coroutineScope = rememberCoroutineScope()
         val stateAndDispatch = stateMachine.rememberStateAndDispatch()
 
         val sessionVerifiedStatus by sessionVerificationService.sessionVerifiedStatus.collectAsState()
@@ -85,6 +92,20 @@ class OutgoingVerificationPresenter(
             }
         }
 
+        val isWaitingForOtherDevice by remember {
+            derivedStateOf {
+                verificationRequest is VerificationRequest.Outgoing.CurrentSession &&
+                    stateAndDispatch.state.value is StateMachineState.RequestingVerification
+            }
+        }
+        var handshakeStatus by remember { mutableStateOf<VerificationHandshake.Status?>(null) }
+        LaunchedEffect(isWaitingForOtherDevice) {
+            handshakeStatus = null
+            if (isWaitingForOtherDevice) {
+                verificationHandshake.outgoingStatus().collect { handshakeStatus = it }
+            }
+        }
+
         // Start this after observing state machine
         LaunchedEffect(Unit) {
             // Force reset, just in case the service was left in a broken state
@@ -96,6 +117,10 @@ class OutgoingVerificationPresenter(
         fun handleEvent(event: OutgoingVerificationViewEvent) {
             Timber.d("Verification user action: ${event::class.simpleName}")
             val stateMachineEvent = when (event) {
+                OutgoingVerificationViewEvent.SendAgain -> {
+                    coroutineScope.launch { sessionVerificationService.resendDeviceVerification() }
+                    return
+                }
                 // Just relay the event to the state machine
                 OutgoingVerificationViewEvent.RequestVerification -> StateMachineEvent.RequestVerification(verificationRequest)
                 OutgoingVerificationViewEvent.StartSasVerification -> StateMachineEvent.StartSasVerification
@@ -109,6 +134,7 @@ class OutgoingVerificationPresenter(
         return OutgoingVerificationState(
             step = step,
             request = verificationRequest,
+            handshakeStatus = handshakeStatus,
             eventSink = ::handleEvent,
         )
     }

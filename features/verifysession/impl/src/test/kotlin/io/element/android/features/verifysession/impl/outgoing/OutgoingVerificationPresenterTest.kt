@@ -10,6 +10,8 @@ package io.element.android.features.verifysession.impl.outgoing
 
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.verifysession.api.VerificationHandshake
+import io.element.android.features.verifysession.impl.FakeVerificationHandshake
 import io.element.android.features.verifysession.impl.outgoing.OutgoingVerificationState.Step
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.api.core.UserId
@@ -24,6 +26,7 @@ import io.element.android.libraries.matrix.api.verification.VerificationRequest
 import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.matrix.test.verification.FakeSessionVerificationService
 import io.element.android.tests.testutils.WarmUpRule
+import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
@@ -35,6 +38,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @ExperimentalCoroutinesApi
 class OutgoingVerificationPresenterTest {
@@ -357,6 +361,34 @@ class OutgoingVerificationPresenterTest {
     }
 
     @Test
+    fun `present - the state says where the request is shown, and it can be sent again`() = runTest {
+        val resendLambda = lambdaRecorder<Unit> { }
+        val service = FakeSessionVerificationService(
+            initialSessionVerifiedStatus = SessionVerifiedStatus.NotVerified,
+            requestDeviceVerificationLambda = { },
+            resendDeviceVerificationLambda = resendLambda,
+            resetLambda = { },
+        )
+        val handshake = FakeVerificationHandshake()
+        createOutgoingVerificationPresenter(service = service, verificationHandshake = handshake).test {
+            val initialState = awaitItem()
+            assertThat(initialState.handshakeStatus).isNull()
+            initialState.eventSink(OutgoingVerificationViewEvent.RequestVerification)
+            assertThat(awaitItem().step).isEqualTo(Step.AwaitingOtherDeviceResponse)
+            val status = VerificationHandshake.Status(shownOn = listOf("Pixel"), noAnswer = false)
+            handshake.status.emit(status)
+            val shownState = awaitItem()
+            assertThat(shownState.handshakeStatus).isEqualTo(status)
+            shownState.eventSink(OutgoingVerificationViewEvent.SendAgain)
+            advanceTimeBy(1.seconds)
+            resendLambda.assertions().isCalledOnce()
+            assertThat(shownState.step).isEqualTo(Step.AwaitingOtherDeviceResponse)
+            service.emitVerificationFlowState(VerificationFlowState.DidAcceptVerificationRequest)
+            assertThat(consumeItemsUntilPredicate { it.handshakeStatus == null }.last().step).isEqualTo(Step.Ready)
+        }
+    }
+
+    @Test
     fun `present - When verification is not needed, the flow is skipped`() = runTest {
         val service = FakeSessionVerificationService(
             resetLambda = { },
@@ -435,11 +467,13 @@ internal fun createOutgoingVerificationPresenter(
     verificationRequest: VerificationRequest.Outgoing = anOutgoingSessionVerificationRequest(),
     encryptionService: EncryptionService = FakeEncryptionService(),
     showDeviceVerifiedScreen: Boolean = false,
+    verificationHandshake: VerificationHandshake = FakeVerificationHandshake(),
 ): OutgoingVerificationPresenter {
     return OutgoingVerificationPresenter(
         showDeviceVerifiedScreen = showDeviceVerifiedScreen,
         verificationRequest = verificationRequest,
         sessionVerificationService = service,
         encryptionService = encryptionService,
+        verificationHandshake = verificationHandshake,
     )
 }
