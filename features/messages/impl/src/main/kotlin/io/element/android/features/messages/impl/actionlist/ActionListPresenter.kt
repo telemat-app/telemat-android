@@ -46,6 +46,7 @@ import io.element.android.features.messages.impl.timeline.model.event.canBeCopie
 import io.element.android.features.messages.impl.timeline.model.event.canBeForwarded
 import io.element.android.features.messages.impl.timeline.model.event.canReact
 import io.element.android.features.messages.impl.timeline.model.event.captionOrNull
+import io.element.android.features.messages.impl.voicemessages.save.originalExtension
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
@@ -238,6 +239,12 @@ class DefaultActionListPresenter(
             val isVideoMessage = (timelineItem.content as? TimelineItemVideoContent)?.isRound == true
             if (timelineItem.isRemote && (timelineItem.content is TimelineItemVoiceContent || isVideoMessage)) {
                 add(TimelineItemAction.Transcribe)
+            }
+            if (timelineItem.isRemote && timelineItem.content is TimelineItemVoiceContent) {
+                add(TimelineItemAction.SaveVoiceAsMp3)
+                if (timelineItem.content.originalExtension() != "mp3") {
+                    add(TimelineItemAction.SaveVoiceOriginal)
+                }
             }
             if (timelineItem.content.canBeCopied()) {
                 add(TimelineItemAction.CopyText)

@@ -71,6 +71,7 @@ import io.element.android.features.messages.impl.timeline.model.event.htmlCaptio
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.selectedEventIdsInTimelineOrder
 import io.element.android.features.messages.impl.voicemessages.composer.DefaultVoiceMessageComposerPresenter
+import io.element.android.features.messages.impl.voicemessages.save.VoiceMessageSaver
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.features.roommembermoderation.api.RoomMemberModerationEvent
@@ -155,6 +156,7 @@ class MessagesPresenter(
     private val markAsFullyRead: MarkAsFullyRead,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     private val voiceTranscriber: VoiceTranscriber,
+    private val voiceMessageSaver: VoiceMessageSaver,
     private val notificationSettingsService: NotificationSettingsService,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) : Presenter<MessagesState> {
@@ -486,10 +488,22 @@ class MessagesPresenter(
                     else -> Unit
                 }
             }
+            TimelineItemAction.SaveVoiceAsMp3 -> handleSaveVoice(targetEvent, asMp3 = true)
+            TimelineItemAction.SaveVoiceOriginal -> handleSaveVoice(targetEvent, asMp3 = false)
             TimelineItemAction.ViewInTimeline -> Unit
             TimelineItemAction.RetrySending -> handleRetrySending(targetEvent)
             TimelineItemAction.AbortSending -> handleActionAbortSend(targetEvent)
         }
+    }
+
+    // In the session's scope: leaving the chat doesn't stop it.
+    private fun handleSaveVoice(targetEvent: TimelineItem.Event, asMp3: Boolean) = sessionCoroutineScope.launch {
+        val content = targetEvent.content as? TimelineItemVoiceContent ?: return@launch
+        val message = voiceMessageSaver.save(targetEvent, content, asMp3).fold(
+            onSuccess = { R.string.screen_room_timeline_save_voice_done },
+            onFailure = { R.string.screen_room_timeline_save_voice_failed },
+        )
+        snackbarDispatcher.post(SnackbarMessage(message))
     }
 
     private suspend fun handleRetrySending(targetEvent: TimelineItem.Event) {

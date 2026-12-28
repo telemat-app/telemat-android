@@ -38,6 +38,8 @@ enum class TimelineItemAction(
     Pin(CommonStrings.action_pin, CompoundDrawables.ic_compound_pin),
     Unpin(CommonStrings.action_unpin, CompoundDrawables.ic_compound_unpin),
     Transcribe(R.string.screen_room_timeline_transcribe, CompoundDrawables.ic_compound_text_formatting),
+    SaveVoiceAsMp3(R.string.screen_room_timeline_save_voice_mp3, CompoundDrawables.ic_compound_download),
+    SaveVoiceOriginal(R.string.screen_room_timeline_save_voice_original, CompoundDrawables.ic_compound_download),
 
     // Note: these actions are not used in UI for now
     RetrySending(CommonStrings.action_retry, CompoundDrawables.ic_compound_send_solid),

@@ -13,6 +13,9 @@
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }
 
+# The MP3 encoder: its desktop wrapper isn't used
+-dontwarn javax.sound.sampled.**
+
 # TagSoup, coming from the RTE library
 -keep class org.ccil.cowan.tagsoup.** { *; }
 

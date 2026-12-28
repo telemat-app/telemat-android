@@ -40,4 +40,8 @@
     <string name="screen_room_voice_transcript_title">Send its text too?</string>
     <string name="screen_room_voice_transcript_content">Sent after the voice message as "Auto-transcription: …", so people on other messengers can read it. Fix it if needed.</string>
     <string name="screen_room_voice_transcript_failed">Couldn\'t transcribe it: %1$s</string>
+    <string name="screen_room_timeline_save_voice_mp3">Save as MP3</string>
+    <string name="screen_room_timeline_save_voice_original">Save original file</string>
+    <string name="screen_room_timeline_save_voice_done">Saved to Downloads</string>
+    <string name="screen_room_timeline_save_voice_failed">Couldn\'t save this voice message</string>
 </resources>
