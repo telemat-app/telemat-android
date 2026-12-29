@@ -488,8 +488,9 @@ class MessagesPresenter(
                     else -> Unit
                 }
             }
-            TimelineItemAction.SaveVoiceAsMp3 -> handleSaveVoice(targetEvent, asMp3 = true)
-            TimelineItemAction.SaveVoiceOriginal -> handleSaveVoice(targetEvent, asMp3 = false)
+            TimelineItemAction.SaveVoiceAsMp3 -> handleSaveMessage(targetEvent, asMp3 = true)
+            TimelineItemAction.SaveVoiceOriginal,
+            TimelineItemAction.SaveVideoMessage -> handleSaveMessage(targetEvent, asMp3 = false)
             TimelineItemAction.ViewInTimeline -> Unit
             TimelineItemAction.RetrySending -> handleRetrySending(targetEvent)
             TimelineItemAction.AbortSending -> handleActionAbortSend(targetEvent)
@@ -497,9 +498,12 @@ class MessagesPresenter(
     }
 
     // In the session's scope: leaving the chat doesn't stop it.
-    private fun handleSaveVoice(targetEvent: TimelineItem.Event, asMp3: Boolean) = sessionCoroutineScope.launch {
-        val content = targetEvent.content as? TimelineItemVoiceContent ?: return@launch
-        val message = voiceMessageSaver.save(targetEvent, content, asMp3).fold(
+    private fun handleSaveMessage(targetEvent: TimelineItem.Event, asMp3: Boolean) = sessionCoroutineScope.launch {
+        val message = when (val content = targetEvent.content) {
+            is TimelineItemVoiceContent -> voiceMessageSaver.saveVoice(targetEvent, content, asMp3)
+            is TimelineItemVideoContent -> voiceMessageSaver.saveVideo(targetEvent, content)
+            else -> return@launch
+        }.fold(
             onSuccess = { R.string.screen_room_timeline_save_voice_done },
             onFailure = { R.string.screen_room_timeline_save_voice_failed },
         )

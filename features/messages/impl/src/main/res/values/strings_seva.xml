@@ -43,5 +43,6 @@
     <string name="screen_room_timeline_save_voice_mp3">Save as MP3</string>
     <string name="screen_room_timeline_save_voice_original">Save original file</string>
     <string name="screen_room_timeline_save_voice_done">Saved to Downloads</string>
-    <string name="screen_room_timeline_save_voice_failed">Couldn\'t save this voice message</string>
+    <string name="screen_room_timeline_save_voice_failed">Couldn\'t save this message</string>
+    <string name="screen_room_timeline_save_video">Save video</string>
 </resources>

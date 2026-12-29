@@ -21,6 +21,7 @@ class TimelineItemActionComparator : Comparator<TimelineItemAction> {
         TimelineItemAction.Forward,
         TimelineItemAction.SaveVoiceAsMp3,
         TimelineItemAction.SaveVoiceOriginal,
+        TimelineItemAction.SaveVideoMessage,
         TimelineItemAction.Edit,
         TimelineItemAction.EditPoll,
         TimelineItemAction.AddCaption,

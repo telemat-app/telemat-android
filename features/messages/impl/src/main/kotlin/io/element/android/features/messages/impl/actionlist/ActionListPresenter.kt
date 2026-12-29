@@ -246,6 +246,9 @@ class DefaultActionListPresenter(
                     add(TimelineItemAction.SaveVoiceOriginal)
                 }
             }
+            if (timelineItem.isRemote && isVideoMessage) {
+                add(TimelineItemAction.SaveVideoMessage)
+            }
             if (timelineItem.content.canBeCopied()) {
                 add(TimelineItemAction.CopyText)
             } else if (timelineItem.content.captionOrNull().isNullOrBlank().not()) {
