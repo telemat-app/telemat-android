@@ -316,6 +316,20 @@ private fun RowScope.RoomListMenuItems(
             expanded = showMenu,
             onDismissRequest = { showMenu = false }
         ) {
+            DropdownMenuItem(
+                onClick = {
+                    showMenu = false
+                    onMenuActionClick(RoomListMenuAction.ScheduledMessages)
+                },
+                text = { Text("Scheduled messages") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = CompoundIcons.Time(),
+                        tint = ElementTheme.colors.iconSecondary,
+                        contentDescription = null,
+                    )
+                }
+            )
             if (RoomListConfig.SHOW_INVITE_MENU_ITEM) {
                 DropdownMenuItem(
                     onClick = {

@@ -22,6 +22,7 @@ import dev.zacsweers.metro.Inject
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.roomlist.RoomListState
+import io.element.android.features.home.impl.scheduled.ScheduledSummary
 import io.element.android.features.home.impl.spaces.HomeSpacesState
 import io.element.android.features.home.impl.update.AppUpdateChecker
 import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
@@ -34,13 +35,17 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.indicator.api.IndicatorService
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
 import io.element.android.libraries.sessionstorage.api.SessionStore
+import java.util.Optional
+import kotlin.jvm.optionals.getOrNull
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import io.element.android.features.preferences.impl.TelematSettings
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 @Inject
@@ -120,6 +125,11 @@ class HomePresenter(
             TelematSettings.pull(client, appPreferencesStore)
         }
         val appUpdates by appUpdateChecker.updatesFlow.collectAsState()
+        val scheduledMessages = rememberScheduledMessages(client.scheduledMessagesService)
+        val nextScheduled = scheduledMessages.firstOrNull()
+        val nextScheduledRoom by remember(nextScheduled?.roomId) {
+            nextScheduled?.let { client.getRoomInfoFlow(it.roomId) } ?: flowOf(Optional.empty())
+        }.collectAsState(Optional.empty())
         // Avatar indicator
         val showAvatarIndicator by indicatorService.showRoomListTopBarIndicator()
 
@@ -153,6 +163,13 @@ class HomePresenter(
             totalUnreadCount = (totalUnreadCount - roomListState.archivedNotificationCount).coerceAtLeast(0),
             eventSink = ::handleEvent,
             appUpdates = appUpdates,
+            scheduled = nextScheduled?.let {
+                ScheduledSummary(
+                    count = scheduledMessages.size,
+                    nextAtMillis = it.sendAtMillis,
+                    nextRoomName = nextScheduledRoom.getOrNull()?.name,
+                )
+            },
         )
     }
 }

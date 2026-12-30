@@ -21,7 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -33,12 +35,14 @@ import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.roomlist.ArchivedChat
 import io.element.android.features.home.impl.roomlist.ArchivedChatsSummary
+import io.element.android.features.home.impl.scheduled.ScheduledSummary
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.matrix.ui.scheduled.formatSendAt
 import kotlinx.collections.immutable.persistentListOf
 
 /**
@@ -50,6 +54,53 @@ internal fun ArchivedChatsRow(
     summary: ArchivedChatsSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    // Like Telegram: the names of unread chats stand out.
+    val unreadColor = ElementTheme.colors.textPrimary
+    ListTopRow(
+        icon = CompoundIcons.ExportArchive(),
+        title = stringResource(R.string.screen_roomlist_archived_chats),
+        subtitle = buildAnnotatedString {
+            summary.chats.forEachIndexed { index, chat ->
+                if (index > 0) append(", ")
+                if (chat.isUnread) {
+                    withStyle(SpanStyle(color = unreadColor, fontWeight = FontWeight.SemiBold)) { append(chat.name) }
+                } else {
+                    append(chat.name)
+                }
+            }
+        },
+        count = summary.unreadCount,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/** The "Scheduled messages" entry at the top of the room list, while there are any: when the next is sent, and where. */
+@Composable
+internal fun ScheduledMessagesRow(
+    summary: ScheduledSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ListTopRow(
+        icon = CompoundIcons.Time(),
+        title = "Scheduled messages",
+        subtitle = AnnotatedString(listOfNotNull(formatSendAt(summary.nextAtMillis), summary.nextRoomName).joinToString(": ")),
+        count = summary.count,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun ListTopRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: AnnotatedString,
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier,
 ) {
     Row(
         modifier = modifier
@@ -67,41 +118,30 @@ internal fun ArchivedChatsRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = CompoundIcons.ExportArchive(),
+                imageVector = icon,
                 contentDescription = null,
                 tint = ElementTheme.colors.iconSecondary,
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.screen_roomlist_archived_chats),
+                text = title,
                 style = ElementTheme.typography.fontBodyLgMedium,
                 color = ElementTheme.colors.textPrimary,
                 maxLines = 1,
             )
-            // Like Telegram: the names of unread chats stand out.
-            val unreadColor = ElementTheme.colors.textPrimary
             Text(
-                text = buildAnnotatedString {
-                    summary.chats.forEachIndexed { index, chat ->
-                        if (index > 0) append(", ")
-                        if (chat.isUnread) {
-                            withStyle(SpanStyle(color = unreadColor, fontWeight = FontWeight.SemiBold)) { append(chat.name) }
-                        } else {
-                            append(chat.name)
-                        }
-                    }
-                },
+                text = subtitle,
                 style = ElementTheme.typography.fontBodyMdRegular,
                 color = ElementTheme.colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (summary.unreadCount > 0) {
-            // Grey, like Telegram: archived chats should not compete for attention.
+        if (count > 0) {
+            // Grey, like Telegram: these should not compete for attention.
             UnreadIndicatorAtom(
-                count = summary.unreadCount.toLong(),
+                count = count.toLong(),
                 color = ElementTheme.colors.iconQuaternary,
             )
         }
@@ -120,6 +160,15 @@ internal fun ArchivedChatsRowPreview() = ElementPreview {
             ),
             unreadCount = 3,
         ),
+        onClick = {},
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun ScheduledMessagesRowPreview() = ElementPreview {
+    ScheduledMessagesRow(
+        summary = ScheduledSummary(count = 4, nextAtMillis = 0, nextRoomName = "Alice"),
         onClick = {},
     )
 }

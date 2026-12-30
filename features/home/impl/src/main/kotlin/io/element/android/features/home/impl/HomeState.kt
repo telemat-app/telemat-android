@@ -9,6 +9,7 @@
 package io.element.android.features.home.impl
 
 import io.element.android.features.home.impl.roomlist.RoomListState
+import io.element.android.features.home.impl.scheduled.ScheduledSummary
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spaces.HomeSpacesState
 import io.element.android.features.home.impl.update.AppUpdates
@@ -33,6 +34,8 @@ data class HomeState(
     val totalUnreadCount: Long,
     val eventSink: (HomeEvent) -> Unit,
     val appUpdates: AppUpdates = AppUpdates(),
+    /** The user's scheduled messages in every chat; null when there are none. */
+    val scheduled: ScheduledSummary? = null,
 ) {
     val isBackHandlerEnabled = currentHomeNavigationBarItem != HomeNavigationBarItem.Chats ||
         roomListState.spaceFiltersState is SpaceFiltersState.Selected ||

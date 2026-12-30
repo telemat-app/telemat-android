@@ -61,6 +61,7 @@ import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContentStatePreviewParam
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.toRoomListBanner
+import io.element.android.features.home.impl.scheduled.LocalScheduledRow
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.anUnselectedSpaceFiltersState
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -227,6 +228,7 @@ private fun RoomsView(
         Column(modifier.fillMaxSize()) {
             // The accounts stay, as one of them can be why there's nothing.
             LocalInboxListHeader.current?.invoke()
+            LocalScheduledRow.current?.invoke()
             EmptyViewForFilterStates(
                 selectedFilters = filtersState.selectedFilters(),
                 isSpaceFilterSelected = isSpaceFilterSelected,
@@ -333,6 +335,10 @@ private fun RoomsViewList(
                     )
                 }
                 // Kept in the banner slot, so that the rooms keep the same index in the list.
+                LocalScheduledRow.current?.let { row ->
+                    row()
+                    HorizontalDivider(modifier = Modifier.padding(start = roomDividerStartPadding))
+                }
                 state.archivedChats?.let { archivedChats ->
                     ArchivedChatsRow(
                         summary = archivedChats,

@@ -26,15 +26,19 @@ import java.net.URL
 /**
  * Schedules through the SDK, which encrypts in encrypted rooms. The SDK has no call listing the delayed events, so
  * they are read from the homeserver's MSC4140 endpoint. One scheduled in an encrypted chat is encrypted, and the SDK
- * can't decrypt it, so the texts of those scheduled here are kept in [textsFile], to show and change them.
+ * can't decrypt it, so the contents of those scheduled here are kept in [contentsFile], to show and change them.
  */
 class RustScheduledMessagesService(
     private val client: Client,
     private val sessionDispatcher: CoroutineDispatcher,
-    private val textsFile: File,
+    private val contentsFile: File,
 ) : ScheduledMessagesService {
     private val _messages = MutableStateFlow<List<ScheduledMessage>>(emptyList())
     override val messages: StateFlow<List<ScheduledMessage>> = _messages.asStateFlow()
+
+    /** What each message of the last [refresh] sends, where this device can read it. */
+    @Volatile
+    private var contents: Map<String, JSONObject> = emptyMap()
 
     override suspend fun refresh(): Result<Unit> = withContext(sessionDispatcher) {
         runCatchingExceptions {
@@ -58,25 +62,29 @@ class RustScheduledMessagesService(
                 result = list()
             }
             val json = result.second ?: error("Listing delayed events failed: HTTP ${result.first}")
-            val texts = readTexts()
-            val messages = parse(json).map { it.copy(body = it.body ?: texts.optString(it.delayId).takeIf { b -> b.isNotEmpty() }) }
-            // The texts of those sent or cancelled since are no longer needed.
-            val kept = JSONObject()
-            messages.forEach { m -> texts.optString(m.delayId).takeIf { it.isNotEmpty() }?.let { kept.put(m.delayId, it) } }
-            if (kept.length() != texts.length()) writeTexts(kept)
-            _messages.value = messages
+            val stored = readContents()
+            val messages = parse(json)
+            contents = (parseContents(json) + stored).filterKeys { id -> messages.any { it.delayId == id } }
+            // The contents of those sent or cancelled since are no longer needed.
+            val kept = stored.filterKeys { it in contents }
+            if (kept.size != stored.size) writeContents(kept)
+            _messages.value = messages.map { it.copy(body = it.body ?: contents[it.delayId]?.bodyOrNull()) }
         }
     }
 
-    override suspend fun schedule(roomId: RoomId, body: String, htmlBody: String?, sendAtMillis: Long): Result<Unit> =
+    override suspend fun schedule(roomId: RoomId, body: String, htmlBody: String?, sendAtMillis: Long): Result<Unit> {
+        val content = JSONObject()
+            .put("msgtype", "m.text")
+            .put("body", body)
+        if (htmlBody != null) {
+            content.put("format", "org.matrix.custom.html").put("formatted_body", htmlBody)
+        }
+        return schedule(roomId, content, sendAtMillis)
+    }
+
+    private suspend fun schedule(roomId: RoomId, content: JSONObject, sendAtMillis: Long): Result<Unit> =
         withContext(sessionDispatcher) {
             runCatchingExceptions {
-                val content = JSONObject()
-                    .put("msgtype", "m.text")
-                    .put("body", body)
-                if (htmlBody != null) {
-                    content.put("format", "org.matrix.custom.html").put("formatted_body", htmlBody)
-                }
                 val room = client.getRoom(roomId.value) ?: error("Not a joined room: $roomId")
                 val delayId = room.use {
                     it.sendDelayedEvent(
@@ -85,23 +93,23 @@ class RustScheduledMessagesService(
                         delayMs = (sendAtMillis - System.currentTimeMillis()).coerceAtLeast(1_000L).toULong(),
                     )
                 }
-                writeTexts(readTexts().put(delayId, body))
+                writeContents(readContents() + (delayId to content))
             }
         }.onSuccess { refresh() }
 
     override suspend fun replace(delayId: String, body: String, sendAtMillis: Long): Result<Unit> {
         val old = _messages.value.firstOrNull { it.delayId == delayId }
             ?: return Result.failure(IllegalStateException("Not a scheduled message: $delayId"))
-        return schedule(old.roomId, body, null, sendAtMillis).mapCatching { cancel(delayId).getOrThrow() }
+        val content = contents[delayId]?.withBody(body) ?: JSONObject().put("msgtype", "m.text").put("body", body)
+        return schedule(old.roomId, content, sendAtMillis).mapCatching { cancel(delayId).getOrThrow() }
     }
 
     override suspend fun cancel(delayId: String): Result<Unit> = update(delayId, DelayedEventUpdateAction.CANCEL)
 
-    private fun readTexts(): JSONObject =
-        runCatching { JSONObject(textsFile.readText()) }.getOrElse { JSONObject() }
+    private fun readContents(): Map<String, JSONObject> = runCatching { parseStored(JSONObject(contentsFile.readText())) }.getOrElse { emptyMap() }
 
-    private fun writeTexts(texts: JSONObject) {
-        runCatching { textsFile.writeText(texts.toString()) }
+    private fun writeContents(contents: Map<String, JSONObject>) {
+        runCatching { contentsFile.writeText(JSONObject(contents).toString()) }
     }
 
     override suspend fun sendNow(delayId: String): Result<Unit> = update(delayId, DelayedEventUpdateAction.SEND)
@@ -114,9 +122,7 @@ class RustScheduledMessagesService(
     companion object {
         /** Synapse lists `delayed_events` with `delay` and `running_since`; newer MSC4140 `scheduled` with `delay_ms`. */
         internal fun parse(json: JSONObject): List<ScheduledMessage> {
-            val items = json.optJSONArray("delayed_events") ?: json.optJSONArray("scheduled") ?: return emptyList()
-            return (0 until items.length()).mapNotNull { i ->
-                val item = items.getJSONObject(i)
+            return items(json).mapNotNull { item ->
                 val type = item.optString("type")
                 if (item.has("state_key") || (type != "m.room.message" && type != "m.room.encrypted")) return@mapNotNull null
                 val since = item.optLong("running_since", item.optLong("delayed_since_ts"))
@@ -124,10 +130,36 @@ class RustScheduledMessagesService(
                 ScheduledMessage(
                     delayId = item.getString("delay_id"),
                     roomId = RoomId(item.getString("room_id")),
-                    body = item.optJSONObject("content")?.optString("body")?.takeIf { it.isNotEmpty() },
+                    body = item.optJSONObject("content")?.bodyOrNull(),
                     sendAtMillis = since + delay,
                 )
             }.sortedBy { it.sendAtMillis }
+        }
+
+        /** The contents of those listed that aren't encrypted, by delay ID. */
+        internal fun parseContents(json: JSONObject): Map<String, JSONObject> = items(json).mapNotNull { item ->
+            item.optJSONObject("content")?.takeIf { it.bodyOrNull() != null }?.let { item.getString("delay_id") to it }
+        }.toMap()
+
+        /** The contents kept on this device; versions before 2026-12-30 kept only the texts. */
+        internal fun parseStored(json: JSONObject): Map<String, JSONObject> = json.keys().asSequence().associateWith { id ->
+            json.optJSONObject(id) ?: JSONObject().put("msgtype", "m.text").put("body", json.getString(id))
+        }
+
+        /** The same message with another text; with the same one its formatting stays too. */
+        internal fun JSONObject.withBody(body: String): JSONObject {
+            if (body == bodyOrNull()) return this
+            return JSONObject(toString()).put("body", body).apply {
+                remove("format")
+                remove("formatted_body")
+            }
+        }
+
+        private fun JSONObject.bodyOrNull(): String? = optString("body").takeIf { it.isNotEmpty() }
+
+        private fun items(json: JSONObject): List<JSONObject> {
+            val items = json.optJSONArray("delayed_events") ?: json.optJSONArray("scheduled") ?: return emptyList()
+            return (0 until items.length()).map { items.getJSONObject(it) }
         }
     }
 }

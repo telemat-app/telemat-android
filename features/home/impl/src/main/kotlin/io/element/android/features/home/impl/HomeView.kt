@@ -56,6 +56,7 @@ import io.element.android.features.home.impl.components.HomeTopBar
 import io.element.android.features.home.impl.components.MultiAccountAnnouncementBottomSheet
 import io.element.android.features.home.impl.components.RoomListContentView
 import io.element.android.features.home.impl.components.RoomListMenuAction
+import io.element.android.features.home.impl.components.ScheduledMessagesRow
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxAccounts
 import io.element.android.features.home.impl.inbox.InboxPage
@@ -74,6 +75,7 @@ import io.element.android.features.home.impl.roomlist.RoomListContextMenu
 import io.element.android.features.home.impl.roomlist.RoomListDeclineInviteMenu
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.RoomListState
+import io.element.android.features.home.impl.scheduled.LocalScheduledRow
 import io.element.android.features.home.impl.search.GlobalSearchEvent
 import io.element.android.features.home.impl.search.GlobalSearchView
 import io.element.android.features.home.impl.search.RoomListSearchView
@@ -405,6 +407,11 @@ private fun HomeScaffold(
                                         modifier = Modifier.padding(vertical = 8.dp),
                                     )
                                 }
+                            },
+                        LocalScheduledRow provides state.scheduled
+                            ?.takeIf { !roomListState.isShowingArchive }
+                            ?.let { scheduled ->
+                                { ScheduledMessagesRow(summary = scheduled, onClick = { onMenuActionClick(RoomListMenuAction.ScheduledMessages) }) }
                             },
                         // The tab's communities among its chats, each unfolding to its own; not when filtered, as the list
                         // then has their chats itself.

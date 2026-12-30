@@ -36,6 +36,7 @@ import io.element.android.features.home.api.HomeEntryPoint
 import io.element.android.features.home.impl.components.RoomListMenuAction
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.roomlist.RoomListEvent
+import io.element.android.features.home.impl.scheduled.ScheduledMessagesView
 import io.element.android.features.invite.api.InviteData
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteView
 import io.element.android.features.invite.api.declineandblock.DeclineInviteAndBlockEntryPoint
@@ -103,6 +104,8 @@ class HomeFlowNode(
         lifecycle.subscribe(
             onResume = {
                 analyticsService.screen(MobileScreen(screenName = MobileScreen.ScreenName.Home))
+                // Some may have been scheduled or cancelled on another device meanwhile.
+                sessionCoroutineScope.launch { matrixClient.scheduledMessagesService.refresh() }
             }
         )
         whenChildAttached {
@@ -126,6 +129,9 @@ class HomeFlowNode(
         data object Root : NavTarget
 
         @Parcelize
+        data object ScheduledMessages : NavTarget
+
+        @Parcelize
         data class ReportRoom(val roomId: RoomId) : NavTarget
 
         @Parcelize
@@ -145,6 +151,9 @@ class HomeFlowNode(
 
     private fun onMenuActionClick(activity: Activity, roomListMenuAction: RoomListMenuAction) {
         when (roomListMenuAction) {
+            RoomListMenuAction.ScheduledMessages -> {
+                backstack.push(NavTarget.ScheduledMessages)
+            }
             RoomListMenuAction.InviteFriends -> {
                 inviteFriendsUseCase.execute(activity)
             }
@@ -251,6 +260,20 @@ class HomeFlowNode(
         }
     }
 
+    private fun scheduledMessagesNode(buildContext: BuildContext): Node = node(buildContext) { modifier ->
+        ScheduledMessagesView(
+            client = matrixClient,
+            onRoomClick = { roomId ->
+                sessionCoroutineScope.launch {
+                    val joinedRoom = runCatchingExceptions { matrixClient.getJoinedRoom(roomId) }.getOrNull()
+                    callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = joinedRoom)
+                }
+            },
+            onBackClick = { backstack.pop() },
+            modifier = modifier,
+        )
+    }
+
     @Composable
     override fun View(modifier: Modifier) {
         BackstackView()
@@ -286,6 +309,7 @@ class HomeFlowNode(
                     listType = ChangeRoomMemberRolesListType.SelectNewOwnersWhenLeaving,
                 )
             }
+            NavTarget.ScheduledMessages -> scheduledMessagesNode(buildContext)
             NavTarget.Root -> rootNode(buildContext)
         }
     }

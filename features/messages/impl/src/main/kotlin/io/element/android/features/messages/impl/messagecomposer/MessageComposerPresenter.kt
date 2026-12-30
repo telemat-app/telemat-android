@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
 import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.snapshotFlow
 import io.element.android.libraries.matrix.api.draft.DraftSync
@@ -233,16 +234,9 @@ class MessageComposerPresenter(
         }
 
         val scheduledMessagesService = matrixClient.scheduledMessagesService
-        val allScheduledMessages by scheduledMessagesService.messages.collectAsState()
+        val allScheduledMessages = rememberScheduledMessages(scheduledMessagesService)
         val scheduledMessages = remember(allScheduledMessages) {
             allScheduledMessages.filter { it.roomId == room.roomId }.toImmutableList()
-        }
-        LaunchedEffect(Unit) { scheduledMessagesService.refresh() }
-        // Sent ones leave the list once their time has come.
-        LaunchedEffect(scheduledMessages) {
-            val next = scheduledMessages.firstOrNull() ?: return@LaunchedEffect
-            delay((next.sendAtMillis - System.currentTimeMillis() + 2_000L).coerceIn(1_000L, 60 * 60 * 1000L))
-            scheduledMessagesService.refresh()
         }
 
         val cameraPermissionState = cameraPermissionPresenter.present()
