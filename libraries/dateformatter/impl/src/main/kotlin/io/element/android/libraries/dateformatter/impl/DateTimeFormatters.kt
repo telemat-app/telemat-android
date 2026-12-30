@@ -21,7 +21,7 @@ class DateTimeFormatters(
     }
 
     val dateWithMonthAndYearFormatter: DateTimeFormatter by lazy {
-        val pattern = bestDateTimePattern("MMMM YYYY")
+        val pattern = bestDateTimePattern("MMMM yyyy")
         DateTimeFormatter.ofPattern(pattern, locale)
     }
 

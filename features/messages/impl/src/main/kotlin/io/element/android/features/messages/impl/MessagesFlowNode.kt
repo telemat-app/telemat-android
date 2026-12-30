@@ -734,7 +734,7 @@ class MessagesFlowNode(
 
                     override fun viewInTimeline(eventId: EventId) {
                         // On top of the results, to come back to them.
-                        viewInTimeline(eventId, pushToBackstack = true)
+                        backstack.push(NavTarget.Messages(eventId))
                     }
                 }
                 createNode<ChatSearchNode>(buildContext, listOf(callback))
@@ -768,12 +768,12 @@ class MessagesFlowNode(
         }
     }
 
-    private fun viewInTimeline(eventId: EventId, pushToBackstack: Boolean = false) {
+    private fun viewInTimeline(eventId: EventId) {
         val permalinkData = PermalinkData.RoomLink(
             roomIdOrAlias = room.roomId.toRoomIdOrAlias(),
             eventId = eventId,
         )
-        callback.handlePermalinkClick(permalinkData, pushToBackstack = pushToBackstack)
+        callback.handlePermalinkClick(permalinkData, pushToBackstack = false)
     }
 
     // Only MediaViewer and LocationViewer nav targets can be computed here, listing all the other NavTargets would not add value
