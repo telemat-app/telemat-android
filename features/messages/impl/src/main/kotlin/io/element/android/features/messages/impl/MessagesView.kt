@@ -176,6 +176,7 @@ fun MessagesView(
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onViewAllPinnedMessagesClick: () -> Unit,
     onThreadsListClick: () -> Unit,
+    onSearchClick: () -> Unit = {},
     knockRequestsBannerView: @Composable () -> Unit,
     composerEmojiPicker: @Composable (height: Dp) -> Unit,
     modifier: Modifier = Modifier,
@@ -342,6 +343,7 @@ fun MessagesView(
                                         isMuted = state.isMuted,
                                         onToggleMute = { state.eventSink(MessagesEvent.ToggleMute) },
                                         onVideoCallClick = { onJoinCallClick(false) },
+                                        onSearchClick = { hidingKeyboard { onSearchClick() } },
                                         onPinnedMessagesClick = onViewAllPinnedMessagesClick,
                                         onRoomInfoClick = { hidingKeyboard { onRoomDetailsClick() } },
                                     )

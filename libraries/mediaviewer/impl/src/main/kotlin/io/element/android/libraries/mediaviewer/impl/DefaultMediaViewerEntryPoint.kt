@@ -13,6 +13,7 @@ import com.bumble.appyx.core.node.Node
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.architecture.createNode
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.mediaviewer.api.AvatarInfo
 import io.element.android.libraries.mediaviewer.api.MediaViewerEntryPoint
@@ -20,11 +21,12 @@ import io.element.android.libraries.mediaviewer.impl.viewer.MediaViewerNode
 
 @ContributesBinding(AppScope::class)
 class DefaultMediaViewerEntryPoint : MediaViewerEntryPoint {
-    override fun createParamsForAvatar(filename: String, avatarUrl: String): MediaViewerEntryPoint.Params {
+    override fun createParamsForAvatar(filename: String, avatarUrl: String, userId: UserId?): MediaViewerEntryPoint.Params {
         return MediaViewerEntryPoint.Params.Avatar(
             avatarInfo = AvatarInfo(
                 filename = filename,
             ),
+            userId = userId,
             mediaSource = MediaSource(url = avatarUrl),
             thumbnailSource = null,
             // Maybe add avatar blurhash if available?

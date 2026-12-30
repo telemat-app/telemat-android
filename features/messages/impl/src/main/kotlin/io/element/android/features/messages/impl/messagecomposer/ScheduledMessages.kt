@@ -43,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.list.ListItemContent
+import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.ListItem
@@ -68,58 +69,86 @@ internal fun formatSendAt(sendAtMillis: Long): String {
     return "$day at $time"
 }
 
+/** The next time it's this hour, at least a few minutes from now. */
+private fun nextAt(hour: Int): Long = Calendar.getInstance().apply {
+    set(Calendar.HOUR_OF_DAY, hour)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+    if (timeInMillis < System.currentTimeMillis() + 5 * DateUtils.MINUTE_IN_MILLIS) add(Calendar.DAY_OF_YEAR, 1)
+}.timeInMillis
+
+/** The times offered, the default first: the nearest 8 in the morning, today's before it. */
 private fun presets(): List<Pair<String, Long>> {
-    val now = System.currentTimeMillis()
-    val tonight = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 20)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    val tomorrowMorning = Calendar.getInstance().apply {
-        add(Calendar.DAY_OF_YEAR, 1)
-        set(Calendar.HOUR_OF_DAY, 9)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    return buildList {
-        add("In 1 hour" to now + DateUtils.HOUR_IN_MILLIS)
-        if (tonight > now + 5 * DateUtils.MINUTE_IN_MILLIS) add("Tonight" to tonight)
-        add("Tomorrow morning" to tomorrowMorning)
-    }
+    val morning = nextAt(8)
+    val evening = nextAt(20)
+    val inAnHour = System.currentTimeMillis() + DateUtils.HOUR_IN_MILLIS
+    return listOf(
+        (if (DateUtils.isToday(morning)) "This morning" else "Tomorrow morning") to morning,
+        "In 1 hour" to inAnHour - inAnHour % DateUtils.MINUTE_IN_MILLIS,
+        (if (DateUtils.isToday(evening)) "This evening" else "Tomorrow evening") to evening,
+    )
 }
 
-/** Picks when to send the composed message: a preset, or any date and time. */
+/**
+ * Picks when to send a message: a preset, whose date and time can then be corrected. Starts from [initial], the time a
+ * scheduled message has already, or the nearest morning.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScheduleMessageSheet(
     onSchedule: (sendAtMillis: Long) -> Unit,
     onDismiss: () -> Unit,
+    initial: Long? = null,
 ) {
+    val context = LocalContext.current
+    val presets = remember { presets() }
+    var sendAt by rememberSaveable { mutableLongStateOf(initial ?: presets.first().second) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
-    var pickedDateUtcMillis by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickTime by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, scrollable = true) {
         Text(
             text = "Schedule message",
             style = ElementTheme.typography.fontHeadingSmMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        presets().forEach { (label, time) ->
+        presets.forEach { (label, time) ->
             ListItem(
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Time())),
+                leadingContent = ListItemContent.RadioButton(selected = sendAt == time),
                 supportingContent = { Text(formatSendAt(time)) },
-                onClick = { onSchedule(time) },
+                onClick = { sendAt = time },
             ) { Text(label) }
         }
         ListItem(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Calendar())),
+            trailingContent = ListItemContent.Text(
+                DateUtils.formatDateTime(
+                    context,
+                    sendAt,
+                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL,
+                )
+            ),
             onClick = { pickDate = true },
-        ) { Text("Pick date and time") }
+        ) { Text("Date") }
+        ListItem(
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Time())),
+            trailingContent = ListItemContent.Text(DateFormat.getTimeFormat(context).format(sendAt)),
+            onClick = { pickTime = true },
+        ) { Text("Time") }
+        val valid = sendAt > System.currentTimeMillis()
+        Button(
+            text = if (valid) "Send ${formatSendAt(sendAt)}" else "Pick a time in the future",
+            enabled = valid,
+            onClick = { if (sendAt > System.currentTimeMillis()) onSchedule(sendAt) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        )
     }
     if (pickDate) {
+        // The date picker's days are midnights UTC; the time is the phone's.
         val dateState = rememberDatePickerState(
-            initialSelectedDateMillis = System.currentTimeMillis(),
+            initialSelectedDateMillis = sendAt + TimeZone.getDefault().getOffset(sendAt),
             selectableDates = object : androidx.compose.material3.SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= System.currentTimeMillis() - DateUtils.DAY_IN_MILLIS
             },
@@ -127,8 +156,14 @@ internal fun ScheduleMessageSheet(
         DatePickerDialog(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(text = "Next", onClick = {
-                    pickedDateUtcMillis = dateState.selectedDateMillis
+                TextButton(text = "OK", onClick = {
+                    dateState.selectedDateMillis?.let { picked ->
+                        val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = picked }
+                        sendAt = Calendar.getInstance().apply {
+                            timeInMillis = sendAt
+                            set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
+                        }.timeInMillis
+                    }
                     pickDate = false
                 })
             },
@@ -137,30 +172,28 @@ internal fun ScheduleMessageSheet(
             DatePicker(state = dateState)
         }
     }
-    val dateUtcMillis = pickedDateUtcMillis
-    if (dateUtcMillis != null) {
-        val context = LocalContext.current
-        val inAnHour = remember { Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) } }
+    if (pickTime) {
+        val picked = remember { Calendar.getInstance().apply { timeInMillis = sendAt } }
         val timeState = rememberTimePickerState(
-            initialHour = inAnHour.get(Calendar.HOUR_OF_DAY),
-            initialMinute = inAnHour.get(Calendar.MINUTE),
+            initialHour = picked.get(Calendar.HOUR_OF_DAY),
+            initialMinute = picked.get(Calendar.MINUTE),
             is24Hour = DateFormat.is24HourFormat(context),
         )
-        Dialog(onDismissRequest = { pickedDateUtcMillis = null }) {
+        Dialog(onDismissRequest = { pickTime = false }) {
             Surface(shape = RoundedCornerShape(28.dp)) {
                 Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     TimePicker(state = timeState)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(text = "Cancel", onClick = { pickedDateUtcMillis = null })
-                        TextButton(text = "Schedule", onClick = {
-                            // The date picker's day is midnight UTC; the time is the phone's.
-                            val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = dateUtcMillis }
-                            val sendAt = Calendar.getInstance().apply {
-                                set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH), timeState.hour, timeState.minute, 0)
+                        TextButton(text = "Cancel", onClick = { pickTime = false })
+                        TextButton(text = "OK", onClick = {
+                            sendAt = Calendar.getInstance().apply {
+                                timeInMillis = sendAt
+                                set(Calendar.HOUR_OF_DAY, timeState.hour)
+                                set(Calendar.MINUTE, timeState.minute)
+                                set(Calendar.SECOND, 0)
                                 set(Calendar.MILLISECOND, 0)
                             }.timeInMillis
-                            pickedDateUtcMillis = null
-                            if (sendAt > System.currentTimeMillis()) onSchedule(sendAt)
+                            pickTime = false
                         })
                     }
                 }
@@ -271,6 +304,7 @@ private fun EditScheduledMessageDialog(
                 pickTime = false
             },
             onDismiss = { pickTime = false },
+            initial = sendAt,
         )
     }
     Dialog(onDismissRequest = onDismiss) {

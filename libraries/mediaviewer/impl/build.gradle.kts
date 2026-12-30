@@ -52,6 +52,7 @@ dependencies {
     implementation(projects.libraries.matrix.api)
     implementation(projects.libraries.matrixui)
     implementation(projects.libraries.matrixmedia.api)
+    implementation(projects.libraries.network)
     implementation(projects.libraries.uiStrings)
     implementation(projects.libraries.uiUtils)
     implementation(projects.libraries.voiceplayer.api)

@@ -39,14 +39,16 @@ import io.element.android.features.forward.api.ForwardEntryPoint
 import io.element.android.features.knockrequests.api.list.KnockRequestsListEntryPoint
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.location.api.RenderingMapsNotSupportedDialog
-import io.element.android.features.messages.impl.nativechat.NativeChats
-import io.element.android.libraries.designsystem.components.dialogs.ErrorDialog
 import io.element.android.features.location.api.ShareLocationEntryPoint
 import io.element.android.features.location.api.ShowLocationEntryPoint
 import io.element.android.features.location.api.ShowLocationMode
 import io.element.android.features.messages.api.MessagesEntryPoint
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.AttachmentsPreviewNode
+import io.element.android.features.messages.impl.chatsearch.ChatSearchNode
+import io.element.android.features.messages.impl.chatsearch.FoundContent
+import io.element.android.features.messages.impl.chatsearch.FoundItem
+import io.element.android.features.messages.impl.nativechat.NativeChats
 import io.element.android.features.messages.impl.pinned.DefaultPinnedEventsTimelineProvider
 import io.element.android.features.messages.impl.pinned.list.PinnedMessagesListNode
 import io.element.android.features.messages.impl.report.ReportMessageNode
@@ -79,6 +81,7 @@ import io.element.android.features.messages.impl.timeline.model.event.blurHash
 import io.element.android.features.messages.impl.timeline.model.event.duration
 import io.element.android.features.poll.api.create.CreatePollEntryPoint
 import io.element.android.features.poll.api.create.CreatePollMode
+import io.element.android.libraries.androidutils.filesize.FileSizeFormatter
 import io.element.android.libraries.androidutils.system.DeviceHasVulkanSupport
 import io.element.android.libraries.architecture.BackstackView
 import io.element.android.libraries.architecture.BaseFlowNode
@@ -95,6 +98,7 @@ import io.element.android.libraries.dateformatter.api.toHumanReadableDuration
 import io.element.android.libraries.designsystem.components.async.AsyncIndicator
 import io.element.android.libraries.designsystem.components.async.AsyncIndicatorHost
 import io.element.android.libraries.designsystem.components.async.AsyncIndicatorState
+import io.element.android.libraries.designsystem.components.dialogs.ErrorDialog
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.htmlrenderer.api.LocalMentionDisplayNames
 import io.element.android.libraries.htmlrenderer.api.MentionDisplayNames
@@ -119,19 +123,20 @@ import io.element.android.libraries.mediaviewer.api.GalleryInfo
 import io.element.android.libraries.mediaviewer.api.GalleryItemData
 import io.element.android.libraries.mediaviewer.api.MediaInfo
 import io.element.android.libraries.mediaviewer.api.MediaViewerEntryPoint
+import io.element.android.libraries.mediaviewer.api.util.FileExtensionExtractor
 import io.element.android.libraries.textcomposer.mentions.LocalMentionSpanUpdater
 import io.element.android.libraries.textcomposer.mentions.MentionSpanTheme
 import io.element.android.libraries.textcomposer.mentions.MentionSpanUpdater
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
-import kotlin.time.Duration.Companion.milliseconds
 
 @ContributesNode(RoomScope::class)
 @AssistedInject
@@ -158,6 +163,8 @@ class MessagesFlowNode(
     private val timelineController: TimelineController,
     private val knockRequestsListEntryPoint: KnockRequestsListEntryPoint,
     private val dateFormatter: DateFormatter,
+    private val fileSizeFormatter: FileSizeFormatter,
+    private val fileExtensionExtractor: FileExtensionExtractor,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val hasVulkanSupport: DeviceHasVulkanSupport,
 ) : BaseFlowNode<MessagesFlowNode.NavTarget>(
@@ -231,7 +238,10 @@ class MessagesFlowNode(
         data object ThreadsList : NavTarget
 
         @Parcelize
-        data class AvatarPreview(val name: String, val avatarUrl: String) : NavTarget
+        data object ChatSearch : NavTarget
+
+        @Parcelize
+        data class AvatarPreview(val name: String, val avatarUrl: String, val userId: UserId?) : NavTarget
     }
 
     private val callback: MessagesEntryPoint.Callback = callback()
@@ -385,12 +395,16 @@ class MessagesFlowNode(
                         backstack.push(NavTarget.ThreadsList)
                     }
 
+                    override fun navigateToChatSearch() {
+                        backstack.push(NavTarget.ChatSearch)
+                    }
+
                     override fun navigateToDeveloperSettings() {
                         callback.navigateToDeveloperSettings()
                     }
 
-                    override fun navigateToAvatarPreview(username: String, avatarUrl: String) {
-                        overlay.show(NavTarget.AvatarPreview(username, avatarUrl))
+                    override fun navigateToAvatarPreview(username: String, avatarUrl: String, userId: UserId) {
+                        overlay.show(NavTarget.AvatarPreview(username, avatarUrl, userId))
                     }
                 }
                 val inputs = MessagesNode.Inputs(focusedEventId = navTarget.focusedEventId)
@@ -698,8 +712,8 @@ class MessagesFlowNode(
                         callback.navigateToDeveloperSettings()
                     }
 
-                    override fun navigateToAvatarPreview(username: String, avatarUrl: String) {
-                        overlay.show(NavTarget.AvatarPreview(username, avatarUrl))
+                    override fun navigateToAvatarPreview(username: String, avatarUrl: String, userId: UserId) {
+                        overlay.show(NavTarget.AvatarPreview(username, avatarUrl, userId))
                     }
                 }
                 createNode<ThreadedMessagesNode>(buildContext, listOf(inputs, callback))
@@ -711,6 +725,19 @@ class MessagesFlowNode(
                     }
                 }
                 createNode<ThreadsListNode>(buildContext, listOf(callback))
+            }
+            NavTarget.ChatSearch -> {
+                val callback = object : ChatSearchNode.Callback {
+                    override fun openAttachment(item: FoundItem, attachment: FoundContent.Attachment) {
+                        overlay.show(buildMediaViewerNavTarget(item, attachment))
+                    }
+
+                    override fun viewInTimeline(eventId: EventId) {
+                        // On top of the results, to come back to them.
+                        viewInTimeline(eventId, pushToBackstack = true)
+                    }
+                }
+                createNode<ChatSearchNode>(buildContext, listOf(callback))
             }
             is NavTarget.AvatarPreview -> {
                 val callback = object : MediaViewerEntryPoint.Callback {
@@ -729,6 +756,7 @@ class MessagesFlowNode(
                 val params = mediaViewerEntryPoint.createParamsForAvatar(
                     filename = navTarget.name,
                     avatarUrl = navTarget.avatarUrl,
+                    userId = navTarget.userId,
                 )
                 mediaViewerEntryPoint.createNode(
                     parentNode = this,
@@ -740,12 +768,12 @@ class MessagesFlowNode(
         }
     }
 
-    private fun viewInTimeline(eventId: EventId) {
+    private fun viewInTimeline(eventId: EventId, pushToBackstack: Boolean = false) {
         val permalinkData = PermalinkData.RoomLink(
             roomIdOrAlias = room.roomId.toRoomIdOrAlias(),
             eventId = eventId,
         )
-        callback.handlePermalinkClick(permalinkData, pushToBackstack = false)
+        callback.handlePermalinkClick(permalinkData, pushToBackstack = pushToBackstack)
     }
 
     // Only MediaViewer and LocationViewer nav targets can be computed here, listing all the other NavTargets would not add value
@@ -987,6 +1015,42 @@ class MessagesFlowNode(
             thumbnailSource = thumbnailSource,
             canUseOverlay = canUseOverlay,
             blurHash = content.blurHash(),
+        )
+    }
+
+    private fun buildMediaViewerNavTarget(item: FoundItem, attachment: FoundContent.Attachment): NavTarget {
+        val timelineMode = Timeline.Mode.FocusedOnEvent(item.eventId)
+        return NavTarget.MediaViewer(
+            mode = when (attachment.type) {
+                FoundContent.Attachment.Type.Image,
+                FoundContent.Attachment.Type.Gif,
+                FoundContent.Attachment.Type.Video,
+                FoundContent.Attachment.Type.VideoMessage -> MediaViewerEntryPoint.MediaViewerMode.TimelineImagesAndVideos(timelineMode)
+                FoundContent.Attachment.Type.VoiceMessage,
+                FoundContent.Attachment.Type.Audio,
+                FoundContent.Attachment.Type.File -> MediaViewerEntryPoint.MediaViewerMode.TimelineFilesAndAudios(timelineMode)
+            },
+            eventId = item.eventId,
+            mediaInfo = MediaInfo(
+                filename = attachment.filename,
+                fileSize = attachment.size,
+                caption = attachment.caption,
+                htmlCaption = null,
+                mimeType = attachment.mimeType,
+                formattedFileSize = attachment.size?.let { fileSizeFormatter.format(it) }.orEmpty(),
+                fileExtension = fileExtensionExtractor.extractFromName(attachment.filename),
+                senderId = item.sender.id,
+                senderName = item.sender.name ?: item.sender.id.value,
+                senderAvatar = item.sender.avatarUrl,
+                dateSent = dateFormatter.format(item.timestamp, mode = DateFormatterMode.Day),
+                dateSentFull = dateFormatter.format(item.timestamp, mode = DateFormatterMode.Full),
+                waveform = attachment.waveform,
+                duration = attachment.durationMs?.toHumanReadableDuration(),
+            ),
+            mediaSource = attachment.source,
+            thumbnailSource = attachment.thumbnail,
+            canUseOverlay = true,
+            blurHash = null,
         )
     }
 

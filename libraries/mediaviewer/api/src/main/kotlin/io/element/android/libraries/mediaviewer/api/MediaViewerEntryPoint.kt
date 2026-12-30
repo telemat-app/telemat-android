@@ -15,6 +15,7 @@ import com.bumble.appyx.core.plugin.Plugin
 import io.element.android.libraries.architecture.FeatureEntryPoint
 import io.element.android.libraries.architecture.NodeInputs
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import kotlinx.parcelize.Parcelize
@@ -27,7 +28,12 @@ interface MediaViewerEntryPoint : FeatureEntryPoint {
         callback: Callback,
     ): Node
 
-    fun createParamsForAvatar(filename: String, avatarUrl: String): Params
+    /**
+     * @param filename the name of whose avatar it is.
+     * @param avatarUrl the avatar to start from.
+     * @param userId the user it belongs to, or null when it's the room's.
+     */
+    fun createParamsForAvatar(filename: String, avatarUrl: String, userId: UserId? = null): Params
 
     interface Callback : Plugin {
         fun onDone()
@@ -53,6 +59,7 @@ interface MediaViewerEntryPoint : FeatureEntryPoint {
 
         data class Avatar(
             val avatarInfo: AvatarInfo,
+            val userId: UserId? = null,
             val mediaSource: MediaSource,
             val thumbnailSource: MediaSource?,
             val blurHash: String?,

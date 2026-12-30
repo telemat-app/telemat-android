@@ -111,7 +111,7 @@ class MediaViewerDataSource(
         if (eventId == null) return null
         return dataFlow.value.indexOfFirst {
             val pageData = it as? MediaViewerPageData.MediaViewerData
-            pageData?.eventId == eventId && (mediaSource == null || pageData.mediaSource == mediaSource)
+            pageData?.eventId == eventId && (mediaSource == null || pageData.mediaSource.safeUrl == mediaSource.safeUrl)
         }.takeIf { it >= 0 }
     }
 

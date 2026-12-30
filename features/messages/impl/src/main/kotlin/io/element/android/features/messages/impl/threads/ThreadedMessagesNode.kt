@@ -163,7 +163,7 @@ class ThreadedMessagesNode(
         fun navigateToThread(threadRootId: ThreadId, focusedEventId: EventId?)
         fun navigateToDeveloperSettings()
 
-        fun navigateToAvatarPreview(username: String, avatarUrl: String)
+        fun navigateToAvatarPreview(username: String, avatarUrl: String, userId: UserId)
     }
 
     override fun onBuilt() {
@@ -382,7 +382,7 @@ class ThreadedMessagesNode(
                     },
                     onAvatarClick = { user ->
                         user.avatarUrl?.let { url ->
-                            callback.navigateToAvatarPreview(user.getBestName(), url)
+                            callback.navigateToAvatarPreview(user.getBestName(), url, user.userId)
                         }
                     },
                     modifier = Modifier,

@@ -45,4 +45,20 @@
     <string name="screen_room_timeline_save_voice_done">Saved to Downloads</string>
     <string name="screen_room_timeline_save_voice_failed">Couldn\'t save this message</string>
     <string name="screen_room_timeline_save_video">Save video</string>
+    <string name="screen_room_menu_search">Search</string>
+    <string name="screen_chat_search_placeholder">Search in this chat</string>
+    <string name="screen_chat_search_messages">Messages</string>
+    <string name="screen_chat_search_media">Media</string>
+    <string name="screen_chat_search_videos">Videos</string>
+    <string name="screen_chat_search_files">Files</string>
+    <string name="screen_chat_search_links">Links</string>
+    <string name="screen_chat_search_music">Music</string>
+    <string name="screen_chat_search_voice">Voice</string>
+    <string name="screen_chat_search_date">Go to a date</string>
+    <string name="screen_chat_search_up_to">Up to %1$s</string>
+    <string name="screen_chat_search_any_date">Any date</string>
+    <string name="screen_chat_search_open_day">Show in chat</string>
+    <string name="screen_chat_search_no_day">No messages from that day on</string>
+    <string name="screen_chat_search_nothing">Nothing found</string>
+    <string name="screen_chat_search_failed">The search didn\'t work. Check your connection.</string>
 </resources>

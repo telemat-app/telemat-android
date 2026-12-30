@@ -121,7 +121,7 @@ class RoomDetailsFlowNode(
         data class RoomMemberDetails(val roomMemberId: UserId) : NavTarget
 
         @Parcelize
-        data class AvatarPreview(val name: String, val avatarUrl: String) : NavTarget
+        data class AvatarPreview(val name: String, val avatarUrl: String, val userId: UserId?) : NavTarget
 
         @Parcelize
         data object PollHistory : NavTarget
@@ -196,8 +196,8 @@ class RoomDetailsFlowNode(
                         backstack.push(NavTarget.RoomNotificationSettings(showUserDefinedSettingStyle = false))
                     }
 
-                    override fun navigateToAvatarPreview(name: String, url: String) {
-                        overlay.show(NavTarget.AvatarPreview(name, url))
+                    override fun navigateToAvatarPreview(name: String, url: String, userId: UserId?) {
+                        overlay.show(NavTarget.AvatarPreview(name, url, userId))
                     }
 
                     override fun navigateToPollHistory() {
@@ -259,8 +259,8 @@ class RoomDetailsFlowNode(
                         backstack.push(NavTarget.InviteMembers)
                     }
 
-                    override fun navigateToAvatarPreview(username: String, avatarUrl: String) {
-                        overlay.show(NavTarget.AvatarPreview(username, avatarUrl))
+                    override fun navigateToAvatarPreview(username: String, avatarUrl: String, userId: UserId) {
+                        overlay.show(NavTarget.AvatarPreview(username, avatarUrl, userId))
                     }
                 }
                 createNode<RoomMemberListNode>(buildContext, listOf(roomMemberListCallback))
@@ -300,7 +300,7 @@ class RoomDetailsFlowNode(
             is NavTarget.RoomMemberDetails -> {
                 val callback = object : UserProfileNodeHelper.Callback {
                     override fun navigateToAvatarPreview(username: String, avatarUrl: String) {
-                        overlay.show(NavTarget.AvatarPreview(username, avatarUrl))
+                        overlay.show(NavTarget.AvatarPreview(username, avatarUrl, navTarget.roomMemberId))
                     }
 
                     override fun navigateToRoom(roomId: RoomId) {
@@ -341,6 +341,7 @@ class RoomDetailsFlowNode(
                 val params = mediaViewerEntryPoint.createParamsForAvatar(
                     filename = navTarget.name,
                     avatarUrl = navTarget.avatarUrl,
+                    userId = navTarget.userId,
                 )
                 mediaViewerEntryPoint.createNode(
                     parentNode = this,

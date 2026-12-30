@@ -63,7 +63,7 @@ class UserProfileFlowNode(
         data object Root : NavTarget
 
         @Parcelize
-        data class AvatarPreview(val name: String, val avatarUrl: String) : NavTarget
+        data class AvatarPreview(val name: String, val avatarUrl: String, val userId: UserId) : NavTarget
 
         @Parcelize
         data class VerifyUser(val userId: UserId) : NavTarget
@@ -77,7 +77,7 @@ class UserProfileFlowNode(
             NavTarget.Root -> {
                 val callback = object : UserProfileNodeHelper.Callback {
                     override fun navigateToAvatarPreview(username: String, avatarUrl: String) {
-                        backstack.push(NavTarget.AvatarPreview(username, avatarUrl))
+                        backstack.push(NavTarget.AvatarPreview(username, avatarUrl, inputs.userId))
                     }
 
                     override fun navigateToRoom(roomId: RoomId) {
@@ -118,6 +118,7 @@ class UserProfileFlowNode(
                 val params = mediaViewerEntryPoint.createParamsForAvatar(
                     filename = navTarget.name,
                     avatarUrl = navTarget.avatarUrl,
+                    userId = navTarget.userId,
                 )
                 mediaViewerEntryPoint.createNode(
                     parentNode = this,

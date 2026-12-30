@@ -42,7 +42,7 @@ class RoomMemberListNode(
     interface Callback : Plugin {
         fun navigateToRoomMemberDetails(roomMemberId: UserId)
         fun navigateToInviteMembers()
-        fun navigateToAvatarPreview(username: String, avatarUrl: String)
+        fun navigateToAvatarPreview(username: String, avatarUrl: String, userId: UserId)
     }
 
     private val callback: Callback = callback()
@@ -88,7 +88,7 @@ class RoomMemberListNode(
             },
             onAvatarClick = { user ->
                 user.avatarUrl?.let { url ->
-                    callback.navigateToAvatarPreview(user.getBestName(), url)
+                    callback.navigateToAvatarPreview(user.getBestName(), url, user.userId)
                 }
             },
             modifier = Modifier,

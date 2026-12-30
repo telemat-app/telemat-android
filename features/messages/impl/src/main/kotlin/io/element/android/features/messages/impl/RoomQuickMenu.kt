@@ -28,6 +28,7 @@ internal fun RoomQuickMenu(
     isMuted: Boolean,
     onToggleMute: () -> Unit,
     onVideoCallClick: () -> Unit,
+    onSearchClick: () -> Unit,
     onPinnedMessagesClick: () -> Unit,
     onRoomInfoClick: () -> Unit,
 ) {
@@ -54,6 +55,7 @@ internal fun RoomQuickMenu(
                 onClick = onToggleMute,
             )
             Item(CompoundIcons.VideoCall(), stringResource(R.string.screen_room_menu_video_call), onVideoCallClick)
+            Item(CompoundIcons.Search(), stringResource(R.string.screen_room_menu_search), onSearchClick)
             Item(CompoundIcons.Pin(), stringResource(R.string.screen_room_menu_pinned_messages), onPinnedMessagesClick)
             Item(CompoundIcons.Info(), stringResource(R.string.screen_room_menu_info), onRoomInfoClick)
         }

@@ -55,7 +55,7 @@ class RoomDetailsNode(
         fun navigateToInviteMembers()
         fun navigateToRoomDetailsEdit()
         fun navigateToRoomNotificationSettings()
-        fun navigateToAvatarPreview(name: String, url: String)
+        fun navigateToAvatarPreview(name: String, url: String, userId: UserId?)
         fun navigateToPollHistory()
         fun navigateToMediaGallery()
         fun navigateToAdminSettings()
@@ -129,7 +129,10 @@ class RoomDetailsNode(
             openRoomMemberList = callback::navigateToRoomMemberList,
             openRoomNotificationSettings = callback::navigateToRoomNotificationSettings,
             invitePeople = callback::navigateToInviteMembers,
-            openAvatarPreview = callback::navigateToAvatarPreview,
+            openAvatarPreview = { name, url ->
+                val otherMember = (state.roomType as? RoomDetailsType.Dm)?.otherMember
+                callback.navigateToAvatarPreview(name, url, otherMember?.userId)
+            },
             openPollHistory = callback::navigateToPollHistory,
             openMediaGallery = callback::navigateToMediaGallery,
             openAdminSettings = callback::navigateToAdminSettings,
