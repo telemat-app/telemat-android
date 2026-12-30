@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="screen_identity_confirmation_cannot_confirm">"Can\'t confirm?"</string>
+  <string name="screen_identity_confirmation_cannot_confirm">"I have neither"</string>
   <string name="screen_identity_confirmation_sign_out">"Sign out"</string>
-  <string name="screen_identity_confirmation_subtitle">"Choose how to verify to set up secure messaging."</string>
-  <string name="screen_identity_confirmation_title">"Confirm your digital identity"</string>
+  <string name="screen_identity_confirmation_subtitle">"They\'re locked on a new device, so that nobody but you can read them. Use a phone or computer where you\'re already signed in, or your recovery key."</string>
+  <string name="screen_identity_confirmation_title">"Unlock your encrypted chats"</string>
   <string name="screen_identity_confirmation_use_another_device">"Use another device"</string>
   <string name="screen_identity_confirmation_use_recovery_key">"Use recovery key"</string>
-  <string name="screen_identity_confirmed_subtitle">"Now you can read or send messages securely, and anyone you chat with can also trust this device."</string>
-  <string name="screen_identity_confirmed_title">"Device verified"</string>
+  <string name="screen_identity_confirmed_subtitle">"Your encrypted chats open on this device now. Older messages may take a moment to appear."</string>
+  <string name="screen_identity_confirmed_title">"All set"</string>
   <string name="screen_identity_use_another_device">"Use another device"</string>
   <string name="screen_notification_optin_subtitle">"You can change your settings later."</string>
   <string name="screen_notification_optin_title">"Allow notifications and never miss a message"</string>

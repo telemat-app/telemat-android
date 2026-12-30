@@ -301,6 +301,8 @@ dependencies {
     // Google Play Services fused location backend. Discovered at runtime via ServiceLoader by the
     // location feature.
     "gplayImplementation"(libs.maplibre.compose.location.runtime.gms)
+    // The recovery key in Google Password Manager, on the versions of Android without credential providers of their own.
+    "gplayImplementation"(libs.androidx.credentials.play.services)
 
     implementation(libs.appyx.core)
     implementation(libs.androidx.splash)

@@ -15,9 +15,11 @@ import io.element.android.features.securebackup.impl.check.SecureBackupCheckKeyN
 import io.element.android.features.securebackup.impl.check.SecureBackupCheckKeyPresenter
 import io.element.android.features.securebackup.impl.generate.SecureBackupGenerateKeyNode
 import io.element.android.features.securebackup.impl.generate.SecureBackupGenerateKeyPresenter
+import io.element.android.features.securebackup.impl.tools.RecoveryKeyPasswordManager
 import io.element.android.features.securebackup.impl.tools.RecoveryKeyTools
 import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
 import io.element.android.libraries.androidutils.toast.FakeToastHelper
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.node.TestParentNode
@@ -47,6 +49,8 @@ class DefaultSecureBackupRecoveryKeyEntryPointTest {
                         toastHelper = FakeToastHelper(),
                     )
                 },
+                passwordManager = RecoveryKeyPasswordManager(),
+                matrixClient = FakeMatrixClient(),
             )
         }
         val result = entryPoint.createNode(

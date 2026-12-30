@@ -142,22 +142,27 @@ private fun ChooseSelfVerificationModeButtons(
             }
             is AsyncData.Success -> {
                 val buttonsState = state.buttonsState.data
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(R.string.screen_identity_use_another_device),
-                    onClick = onUseAnotherDevice,
-                    enabled = buttonsState.canUseAnotherDevice,
-                    leadingIcon = IconSource.Vector(CompoundIcons.Devices()),
-                )
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(R.string.screen_identity_confirmation_use_recovery_key),
-                    onClick = onUseRecoveryKey,
-                    enabled = buttonsState.canUseRecoveryKey,
-                )
+                // Only what can work, one of them standing out.
+                if (buttonsState.canUseAnotherDevice) {
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(R.string.screen_identity_use_another_device),
+                        onClick = onUseAnotherDevice,
+                        leadingIcon = IconSource.Vector(CompoundIcons.Devices()),
+                    )
+                }
+                if (buttonsState.canUseRecoveryKey) {
+                    val text = stringResource(R.string.screen_identity_confirmation_use_recovery_key)
+                    val icon = IconSource.Vector(CompoundIcons.Key())
+                    if (buttonsState.canUseAnotherDevice) {
+                        OutlinedButton(modifier = Modifier.fillMaxWidth(), text = text, onClick = onUseRecoveryKey, leadingIcon = icon)
+                    } else {
+                        Button(modifier = Modifier.fillMaxWidth(), text = text, onClick = onUseRecoveryKey, leadingIcon = icon)
+                    }
+                }
                 val cannotConfirmText = stringResource(R.string.screen_identity_confirmation_cannot_confirm)
                 if (buttonsState.hasConfirmationOptions) {
-                    OutlinedButton(
+                    TextButton(
                         modifier = Modifier.fillMaxWidth(),
                         text = cannotConfirmText,
                         onClick = onResetKey,

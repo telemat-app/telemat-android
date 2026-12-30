@@ -11,19 +11,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.element.android.compound.theme.ElementTheme
-import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.roomlist.SyncStatus
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 
 /**
@@ -53,7 +57,8 @@ internal fun SyncStatusTitle(
                     modifier = Modifier.size(16.dp),
                 )
             }
-            Text(
+            // Shrinks rather than losing its end: the title shares the bar with the actions.
+            BasicText(
                 text = when (status.kind) {
                     SyncStatus.Kind.Offline -> stringResource(R.string.screen_roomlist_sync_offline)
                     SyncStatus.Kind.Refreshing -> stringResource(R.string.screen_roomlist_sync_refreshing)
@@ -61,9 +66,10 @@ internal fun SyncStatusTitle(
                     SyncStatus.Kind.UpToDate,
                     SyncStatus.Kind.Connecting -> stringResource(R.string.screen_roomlist_sync_connecting)
                 },
-                style = ElementTheme.typography.fontHeadingSmMedium,
-                color = ElementTheme.colors.textPrimary,
+                style = ElementTheme.typography.fontHeadingSmMedium.copy(color = ElementTheme.colors.textPrimary),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = ElementTheme.typography.fontHeadingSmMedium.fontSize),
             )
         }
         if (status.lastMessage != null) {

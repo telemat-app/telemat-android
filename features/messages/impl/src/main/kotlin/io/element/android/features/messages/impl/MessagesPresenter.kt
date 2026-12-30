@@ -122,7 +122,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
+
+/** How long leaving a chat may wait to know its latest message. */
+private val MARK_AS_READ_ON_EXIT_TIMEOUT = 200.milliseconds
 
 @AssistedInject
 class MessagesPresenter(
@@ -359,9 +364,12 @@ class MessagesPresenter(
                             navigator.close()
                             return@launch
                         }
-                        val latestEventId = room.liveTimeline.getLatestEventId().getOrElse {
-                            Timber.w(it, "Failed to get latest event id to mark as fully read")
-                            null
+                        // Going back must not wait for a busy or offline SDK.
+                        val latestEventId = withTimeoutOrNull(MARK_AS_READ_ON_EXIT_TIMEOUT) {
+                            room.liveTimeline.getLatestEventId().getOrElse {
+                                Timber.w(it, "Failed to get latest event id to mark as fully read")
+                                null
+                            }
                         }
                         latestEventId?.let { eventId ->
                             sessionCoroutineScope.launch {

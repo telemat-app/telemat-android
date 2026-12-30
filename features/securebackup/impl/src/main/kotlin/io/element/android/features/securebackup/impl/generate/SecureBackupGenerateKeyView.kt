@@ -37,6 +37,7 @@ import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.OutlinedButton
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.matrix.api.exception.isNetworkError
 import io.element.android.libraries.ui.strings.CommonStrings
 
@@ -50,6 +51,7 @@ import io.element.android.libraries.ui.strings.CommonStrings
  * @param onDone called when the user taps the done button.
  * @param onBackClick called when the user navigates back; not available once the new key is active.
  * @param modifier the modifier to apply to the screen.
+ * @param onSaveInPasswordManager called to save the key in the phone's password manager; it calls back when there's none.
  */
 @Composable
 fun SecureBackupGenerateKeyView(
@@ -58,6 +60,7 @@ fun SecureBackupGenerateKeyView(
     onDone: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onSaveInPasswordManager: (onUnavailable: () -> Unit) -> Unit = { onUnavailable -> onUnavailable() },
 ) {
     // The new key is active, so there is nothing to go back to.
     BackHandler(enabled = state.isCompleted) {}
@@ -69,7 +72,7 @@ fun SecureBackupGenerateKeyView(
         title = title(state),
         subTitle = subtitle(state),
         iconStyle = if (state.isCompleted) BigIcon.Style.SuccessSolid else BigIcon.Style.Default(CompoundIcons.KeySolid()),
-        buttons = { Buttons(state, doneButtonText, onDone) },
+        buttons = { Buttons(state, doneButtonText, onDone, onSaveInPasswordManager) },
     ) {
         Content(state)
     }
@@ -156,6 +159,7 @@ private fun ColumnScope.Buttons(
     state: SecureBackupGenerateKeyState,
     doneButtonText: Int,
     onDone: () -> Unit,
+    onSaveInPasswordManager: (onUnavailable: () -> Unit) -> Unit,
 ) {
     if (state.isCompleted) {
         Button(
@@ -166,19 +170,26 @@ private fun ColumnScope.Buttons(
     } else {
         val context = LocalContext.current
         val chooserTitle = stringResource(id = R.string.screen_recovery_key_save_action)
+        val shareKey = {
+            context.startSharePlainTextIntent(
+                activityResultLauncher = null,
+                chooserTitle = chooserTitle,
+                text = state.recoveryKey,
+            )
+        }
+        Button(
+            text = stringResource(id = R.string.screen_recovery_key_save_password_manager),
+            leadingIcon = IconSource.Vector(CompoundIcons.Key()),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { onSaveInPasswordManager(shareKey) },
+        )
         OutlinedButton(
             text = stringResource(id = R.string.screen_recovery_key_save_action),
-            leadingIcon = IconSource.Vector(CompoundIcons.Download()),
+            leadingIcon = IconSource.Vector(CompoundIcons.ShareAndroid()),
             modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                context.startSharePlainTextIntent(
-                    activityResultLauncher = null,
-                    chooserTitle = chooserTitle,
-                    text = state.recoveryKey,
-                )
-            },
+            onClick = shareKey,
         )
-        Button(
+        TextButton(
             text = stringResource(id = CommonStrings.action_continue),
             modifier = Modifier.fillMaxWidth(),
             onClick = { state.eventSink(SecureBackupGenerateKeyEvent.Continue) },

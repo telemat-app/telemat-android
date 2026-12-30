@@ -36,6 +36,7 @@ dependencies {
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.uiStrings)
     implementation(projects.libraries.testtags)
+    implementation(libs.androidx.credentials)
     api(libs.statemachine)
     api(projects.features.securebackup.api)
 

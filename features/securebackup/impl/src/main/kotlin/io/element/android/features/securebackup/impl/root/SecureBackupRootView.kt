@@ -51,7 +51,7 @@ fun SecureBackupRootView(
     PreferencePage(
         modifier = modifier,
         onBackClick = onBackClick,
-        title = stringResource(id = CommonStrings.common_encryption),
+        title = stringResource(id = R.string.screen_chat_backup_key_storage_toggle_title),
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) {
         ListItem(

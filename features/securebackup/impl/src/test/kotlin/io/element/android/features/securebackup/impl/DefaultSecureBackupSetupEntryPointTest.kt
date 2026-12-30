@@ -14,8 +14,10 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.securebackup.api.SecureBackupSetupEntryPoint
 import io.element.android.features.securebackup.impl.generate.SecureBackupGenerateKeyNode
 import io.element.android.features.securebackup.impl.generate.SecureBackupGenerateKeyPresenter
+import io.element.android.features.securebackup.impl.tools.RecoveryKeyPasswordManager
 import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
 import io.element.android.libraries.androidutils.toast.FakeToastHelper
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.node.TestParentNode
@@ -44,6 +46,8 @@ class DefaultSecureBackupSetupEntryPointTest {
                         toastHelper = FakeToastHelper(),
                     )
                 },
+                passwordManager = RecoveryKeyPasswordManager(),
+                matrixClient = FakeMatrixClient(),
             )
         }
         val inputs = SecureBackupSetupEntryPoint.Inputs(isChangeRecoveryKeyUserStory = true)

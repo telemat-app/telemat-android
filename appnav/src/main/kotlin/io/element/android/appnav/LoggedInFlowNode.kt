@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
@@ -103,6 +104,7 @@ import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsRoomListStateWatcher
 import io.element.android.services.appnavstate.api.AppNavigationStateService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -113,11 +115,15 @@ import timber.log.Timber
 import java.util.Optional
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import im.vector.app.features.analytics.plan.JoinedRoom as JoinedRoomAnalyticsEvent
 
 // The maximum number of room nodes that should be kept in the backstack at the same time.
 // Having 5 rooms in the backstack seems reasonable and shouldn't grow the saved state size too much.
 private const val MAX_ROOM_NODE_COUNT = 5
+
+/** How long to be offline before a chat shows it. */
+private val OFFLINE_BANNER_DELAY = 3.seconds
 
 @ContributesNode(SessionScope::class)
 @AssistedInject
@@ -690,11 +696,21 @@ class LoggedInFlowNode(
         ) {
             CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig) {
                 val isOnline by syncService.isOnline.collectAsState()
+                val backstackElements by backstack.elements.collectAsState()
+                // The list of chats says it in its title already, and a short dropout is not worth moving the screen for.
+                val isHomeActive = backstackElements.lastOrNull { it.targetState == ACTIVE }?.key?.navTarget == NavTarget.Home
+                val isOfflineForAWhile by produceState(initialValue = false, isOnline) {
+                    value = false
+                    if (!isOnline) {
+                        delay(OFFLINE_BANNER_DELAY)
+                        value = true
+                    }
+                }
                 // Outside the connectivity indicator so the two strips stack rather than fight: an
                 // offline banner during a call belongs under the call bar, not over it.
                 nativeCallHost.Render(modifier = modifier) { callContentModifier ->
                     ConnectivityIndicatorContainer(
-                        isOnline = isOnline,
+                        isOnline = !isOfflineForAWhile || isHomeActive,
                         modifier = callContentModifier,
                     ) { contentModifier ->
                         Box(modifier = contentModifier) {
