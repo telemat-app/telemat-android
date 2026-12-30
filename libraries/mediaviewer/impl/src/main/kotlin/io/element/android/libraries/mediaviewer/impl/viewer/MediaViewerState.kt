@@ -32,6 +32,8 @@ data class MediaViewerState(
     val mediaBottomSheetState: MediaBottomSheetState,
     /** The current user ID, used to display UI sent by/owned by the current user differently in the formatted captions. */
     val currentUserId: UserId?,
+    /** Telemat: older items are to the left, as in a chat. Profile pictures go the other way, the current one first. */
+    val isOldestFirst: Boolean = true,
     val eventSink: (MediaViewerEvent) -> Unit,
 )
 

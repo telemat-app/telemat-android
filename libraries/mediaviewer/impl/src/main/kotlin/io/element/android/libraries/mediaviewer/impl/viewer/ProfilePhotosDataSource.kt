@@ -50,7 +50,8 @@ import java.net.URLEncoder
 class ProfilePhotosDataSource(
     private val params: MediaViewerEntryPoint.Params.Avatar,
     private val sessionId: SessionId,
-    private val roomId: RoomId,
+    /** The room it was opened from, if any. */
+    private val roomId: RoomId?,
     private val api: HomeserverApi,
     private val dateFormatter: DateFormatter,
     private val systemClock: SystemClock,
@@ -120,7 +121,7 @@ class ProfilePhotosDataSource(
     private fun canBeOnTelegram() = params.userId?.value?.startsWith(TELEGRAM_USER_PREFIX) ?: true
 
     private suspend fun loadFromTelegram(offset: Int) {
-        val whose = params.userId?.let { "user=" + it.value.encoded() } ?: ("room=" + roomId.value.encoded())
+        val whose = params.userId?.let { "user=" + it.value.encoded() } ?: ("room=" + roomId?.value.orEmpty().encoded())
         val answer = api.get(
             sessionId = sessionId,
             path = "/_synapse/client/telemat/bridge",
@@ -137,6 +138,7 @@ class ProfilePhotosDataSource(
     }
 
     private suspend fun loadFromRoom(): List<Photo> {
+        val roomId = roomId ?: return emptyList()
         val userId = params.userId
         val filter = JSONObject()
             .put("types", JSONArray(listOf(if (userId == null) "m.room.avatar" else "m.room.member")))

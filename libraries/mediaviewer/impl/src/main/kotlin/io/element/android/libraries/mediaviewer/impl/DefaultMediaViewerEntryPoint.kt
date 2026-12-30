@@ -18,15 +18,17 @@ import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.mediaviewer.api.AvatarInfo
 import io.element.android.libraries.mediaviewer.api.MediaViewerEntryPoint
 import io.element.android.libraries.mediaviewer.impl.viewer.MediaViewerNode
+import io.element.android.libraries.mediaviewer.impl.viewer.ProfilePhotosNode
 
 @ContributesBinding(AppScope::class)
 class DefaultMediaViewerEntryPoint : MediaViewerEntryPoint {
-    override fun createParamsForAvatar(filename: String, avatarUrl: String, userId: UserId?): MediaViewerEntryPoint.Params {
+    override fun createParamsForAvatar(filename: String, avatarUrl: String, userId: UserId?, isInRoom: Boolean): MediaViewerEntryPoint.Params {
         return MediaViewerEntryPoint.Params.Avatar(
             avatarInfo = AvatarInfo(
                 filename = filename,
             ),
             userId = userId,
+            isInRoom = isInRoom,
             mediaSource = MediaSource(url = avatarUrl),
             thumbnailSource = null,
             // Maybe add avatar blurhash if available?
@@ -40,6 +42,12 @@ class DefaultMediaViewerEntryPoint : MediaViewerEntryPoint {
         params: MediaViewerEntryPoint.Params,
         callback: MediaViewerEntryPoint.Callback,
     ): Node {
+        if (params is MediaViewerEntryPoint.Params.Avatar && !params.isInRoom) {
+            return parentNode.createNode<ProfilePhotosNode>(
+                buildContext = buildContext,
+                plugins = listOf(params, callback),
+            )
+        }
         return parentNode.createNode<MediaViewerNode>(
             buildContext = buildContext,
             plugins = listOf(params, callback),

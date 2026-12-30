@@ -119,6 +119,7 @@ class UserProfileFlowNode(
                     filename = navTarget.name,
                     avatarUrl = navTarget.avatarUrl,
                     userId = navTarget.userId,
+                    isInRoom = false,
                 )
                 mediaViewerEntryPoint.createNode(
                     parentNode = this,

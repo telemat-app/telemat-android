@@ -235,6 +235,7 @@ class MediaViewerPresenter(
             canShowInfo = inputs !is MediaViewerEntryPoint.Params.Avatar,
             mediaBottomSheetState = mediaBottomSheetState,
             currentUserId = room.sessionId,
+            isOldestFirst = inputs !is MediaViewerEntryPoint.Params.Avatar,
             eventSink = ::handleEvent,
         )
     }

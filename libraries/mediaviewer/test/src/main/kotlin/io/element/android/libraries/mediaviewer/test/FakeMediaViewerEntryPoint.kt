@@ -15,7 +15,7 @@ import io.element.android.libraries.mediaviewer.api.MediaViewerEntryPoint
 import io.element.android.tests.testutils.lambda.lambdaError
 
 class FakeMediaViewerEntryPoint : MediaViewerEntryPoint {
-    override fun createParamsForAvatar(filename: String, avatarUrl: String, userId: UserId?) = lambdaError()
+    override fun createParamsForAvatar(filename: String, avatarUrl: String, userId: UserId?, isInRoom: Boolean) = lambdaError()
 
     override fun createNode(
         parentNode: Node,

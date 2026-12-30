@@ -32,8 +32,9 @@ interface MediaViewerEntryPoint : FeatureEntryPoint {
      * @param filename the name of whose avatar it is.
      * @param avatarUrl the avatar to start from.
      * @param userId the user it belongs to, or null when it's the room's.
+     * @param isInRoom whether the parent node belongs to a room.
      */
-    fun createParamsForAvatar(filename: String, avatarUrl: String, userId: UserId? = null): Params
+    fun createParamsForAvatar(filename: String, avatarUrl: String, userId: UserId? = null, isInRoom: Boolean = true): Params
 
     interface Callback : Plugin {
         fun onDone()
@@ -60,6 +61,7 @@ interface MediaViewerEntryPoint : FeatureEntryPoint {
         data class Avatar(
             val avatarInfo: AvatarInfo,
             val userId: UserId? = null,
+            val isInRoom: Boolean = true,
             val mediaSource: MediaSource,
             val thumbnailSource: MediaSource?,
             val blurHash: String?,

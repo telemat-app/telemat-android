@@ -63,6 +63,7 @@ import io.element.android.features.messages.impl.timeline.protection.TimelinePro
 import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriber
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriptions
+import io.element.android.features.messages.impl.voicemessages.transcription.Transcription
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriptionView
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.components.EqualWidthColumn
@@ -283,6 +284,14 @@ fun TimelineItemEventContentView(
                             contentValidationValue = overallValidationState,
                         )
                         if (transcription != null) {
+                            // Replaces what the waveform reported before the text came. The text can fill its last line,
+                            // unless "Edit and send" is below it.
+                            val hasText = transcription is Transcription.Done && transcription.text.isNotBlank()
+                            LaunchedEffect(hasText) {
+                                calculatedOnContentLayoutChange(
+                                    if (hasText) ContentAvoidingLayoutData() else ContentAvoidingLayoutData.NotOverlapping
+                                )
+                            }
                             VoiceTranscriptionView(transcription, eventId)
                         }
                     }
