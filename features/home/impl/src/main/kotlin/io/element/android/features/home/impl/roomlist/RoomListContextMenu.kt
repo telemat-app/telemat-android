@@ -40,6 +40,7 @@ fun RoomListContextMenu(
     canReportRoom: Boolean,
     eventSink: (RoomListEvent.ContextMenuEvent) -> Unit,
     onRoomSettingsClick: (roomId: RoomId) -> Unit,
+    onViewAnonymouslyClick: (roomId: RoomId) -> Unit,
     onReportRoomClick: (roomId: RoomId) -> Unit
 ) {
     ModalBottomSheet(
@@ -56,6 +57,10 @@ fun RoomListContextMenu(
             onRoomMarkUnreadClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 eventSink(RoomListEvent.MarkAsUnread(contextMenu.roomId))
+            },
+            onViewAnonymouslyClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                onViewAnonymouslyClick(contextMenu.roomId)
             },
             onRoomSettingsClick = {
                 eventSink(RoomListEvent.HideContextMenu)
@@ -85,6 +90,7 @@ private fun RoomListModalBottomSheetContent(
     contextMenu: RoomListState.ContextMenu.Shown,
     canReportRoom: Boolean,
     onRoomSettingsClick: () -> Unit,
+    onViewAnonymouslyClick: () -> Unit,
     onLeaveRoomClick: () -> Unit,
     onFavoriteChange: (isFavorite: Boolean) -> Unit,
     onArchiveClick: () -> Unit,
@@ -133,6 +139,18 @@ private fun RoomListModalBottomSheetContent(
                 ),
             )
         }
+        ListItem(
+            content = {
+                Text(
+                    text = stringResource(id = R.string.screen_roomlist_view_anonymously),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            onClick = onViewAnonymouslyClick,
+            leadingContent = ListItemContent.Icon(
+                iconSource = IconSource.Vector(CompoundIcons.VisibilityOff())
+            ),
+        )
         // A favourite is pinned to the top of the chat list, like in Telegram: on the server, so it works for bridged
         // chats too, whether or not their network gets the pin.
         val (textResId, icon) = if (contextMenu.isFavorite) {
@@ -225,6 +243,7 @@ internal fun RoomListContextMenuPreview(
         contextMenu = contextMenu,
         canReportRoom = true,
         onRoomSettingsClick = {},
+        onViewAnonymouslyClick = {},
         onReportRoomClick = {},
         eventSink = {},
     )

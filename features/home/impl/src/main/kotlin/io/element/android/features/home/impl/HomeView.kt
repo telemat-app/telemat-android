@@ -122,6 +122,7 @@ fun HomeView(
     onStartChatClick: () -> Unit,
     onCreateSpaceClick: () -> Unit,
     onRoomSettingsClick: (roomId: RoomId) -> Unit,
+    onViewAnonymouslyClick: (roomId: RoomId) -> Unit,
     onMenuActionClick: (RoomListMenuAction) -> Unit,
     onReportRoomClick: (roomId: RoomId) -> Unit,
     onDeclineInviteAndBlockUser: (roomSummary: RoomListRoomSummary) -> Unit,
@@ -139,6 +140,7 @@ fun HomeView(
                 canReportRoom = state.canReportRoom,
                 eventSink = state.eventSink,
                 onRoomSettingsClick = onRoomSettingsClick,
+                onViewAnonymouslyClick = { roomId -> if (firstThrottler.canHandle()) onViewAnonymouslyClick(roomId) },
                 onReportRoomClick = onReportRoomClick,
             )
         }
@@ -510,7 +512,7 @@ private fun HomeFloatingActionButton(
 ) {
     FloatingActionButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = CompoundIcons.Plus(),
+            imageVector = CompoundIcons.Compose(),
             contentDescription = stringResource(id = contentDescription),
         )
     }
@@ -535,6 +537,7 @@ internal fun HomeViewPreview(@PreviewParameter(HomeStatePreviewParam::class) sta
         onStartChatClick = {},
         onCreateSpaceClick = {},
         onRoomSettingsClick = {},
+        onViewAnonymouslyClick = {},
         onReportRoomClick = {},
         onMenuActionClick = {},
         onDeclineInviteAndBlockUser = {},
@@ -557,6 +560,7 @@ internal fun HomeViewA11yPreview() = ElementPreview {
         onStartChatClick = {},
         onCreateSpaceClick = {},
         onRoomSettingsClick = {},
+        onViewAnonymouslyClick = {},
         onReportRoomClick = {},
         onMenuActionClick = {},
         onDeclineInviteAndBlockUser = {},

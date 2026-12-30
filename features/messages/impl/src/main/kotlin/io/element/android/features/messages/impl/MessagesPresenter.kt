@@ -154,6 +154,7 @@ class MessagesPresenter(
     private val featureFlagService: FeatureFlagService,
     private val addRecentEmoji: AddRecentEmoji,
     private val markAsFullyRead: MarkAsFullyRead,
+    private val anonymousViewing: AnonymousViewing,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     private val voiceTranscriber: VoiceTranscriber,
     private val voiceMessageSaver: VoiceMessageSaver,
@@ -196,6 +197,7 @@ class MessagesPresenter(
         val readReceiptBottomSheetState = readReceiptBottomSheetPresenter.present()
         val pinnedMessagesBannerState = pinnedMessagesBannerPresenter.present()
         val roomCallState = roomCallStatePresenter.present()
+        val isAnonymous by anonymousViewing.isActive.collectAsState()
         val isNativeChat by produceState(false, room.roomId) {
             value = isNativeChat(room.getMembers(limit = 10).getOrNull().orEmpty().map { it.userId.value })
         }
@@ -227,7 +229,9 @@ class MessagesPresenter(
             // Remove the unread flag on entering but don't send read receipts
             // as those will be handled by the timeline.
             withContext(dispatchers.io) {
-                room.setUnreadFlag(isUnread = false)
+                if (!anonymousViewing.isActive.value) {
+                    room.setUnreadFlag(isUnread = false)
+                }
 
                 // If for some reason the encryption state is unknown, fetch it
                 if (roomInfo.isEncrypted == null) {
@@ -323,8 +327,10 @@ class MessagesPresenter(
                     redactEventAction.value = AsyncAction.Uninitialized
                 }
                 is MessagesEvent.ToggleReaction -> {
+                    anonymousViewing.end()
                     localCoroutineScope.toggleReaction(event.emoji, event.eventOrTransactionId)
                 }
+                MessagesEvent.EndAnonymousViewing -> anonymousViewing.end()
                 is MessagesEvent.InviteDialogDismissed -> {
                     hasDismissedInviteDialog = true
 
@@ -349,6 +355,10 @@ class MessagesPresenter(
                 }
                 is MessagesEvent.MarkAsFullyReadAndExit -> if (!markingAsReadAndExiting.getAndSet(true)) {
                     coroutineScope.launch {
+                        if (anonymousViewing.isActive.value) {
+                            navigator.close()
+                            return@launch
+                        }
                         val latestEventId = room.liveTimeline.getLatestEventId().getOrElse {
                             Timber.w(it, "Failed to get latest event id to mark as fully read")
                             null
@@ -390,6 +400,7 @@ class MessagesPresenter(
             roomCallState = roomCallState,
             isMuted = roomInfo.userDefinedNotificationMode == RoomNotificationMode.MUTE,
             isNativeChat = isNativeChat,
+            isAnonymous = isAnonymous,
             appName = buildMeta.applicationName,
             pinnedMessagesBannerState = pinnedMessagesBannerState,
             dmUserVerificationState = dmUserVerificationState,

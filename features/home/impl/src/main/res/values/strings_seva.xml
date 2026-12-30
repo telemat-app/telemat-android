@@ -30,4 +30,5 @@
     <string name="screen_roomlist_empty_show_all">Show all chats</string>
     <string name="screen_roomlist_empty_show_all_archived">Show all archived chats</string>
     <string name="screen_roomlist_empty_back_to_chats">Back to the chats</string>
+    <string name="screen_roomlist_view_anonymously">View anonymously</string>
 </resources>

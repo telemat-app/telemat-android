@@ -21,12 +21,14 @@ import io.element.android.libraries.designsystem.components.preferences.Dropdown
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
+import io.element.android.libraries.preferences.api.store.AccentColor
 import kotlinx.collections.immutable.ImmutableList
 
 data class PreferencesRootState(
     val myUser: MatrixUser,
     val theme: ThemeOption,
     val messageTextSize: Int,
+    val accentColor: AccentColor = AccentColor.DEFAULT,
     val photoGroups: PhotoGroupOption = PhotoGroupOption.Auto,
     val sendVoiceTranscript: Boolean = false,
     val serverTranscription: Boolean = false,

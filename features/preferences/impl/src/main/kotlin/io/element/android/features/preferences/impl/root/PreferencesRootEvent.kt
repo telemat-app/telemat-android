@@ -11,11 +11,13 @@ package io.element.android.features.preferences.impl.root
 import io.element.android.features.preferences.impl.TelematSettings
 
 import android.net.Uri
+import io.element.android.libraries.preferences.api.store.AccentColor
 
 sealed interface PreferencesRootEvent {
     data object OnVersionInfoClick : PreferencesRootEvent
     data object ToggleOtherAccountsExpanded : PreferencesRootEvent
     data class SetTheme(val theme: ThemeOption) : PreferencesRootEvent
+    data class SetAccentColor(val color: AccentColor) : PreferencesRootEvent
     data class SetPhotoGroups(val option: PhotoGroupOption) : PreferencesRootEvent
     data class SetSendVoiceTranscript(val enabled: Boolean) : PreferencesRootEvent
     data class SetServerTranscription(val enabled: Boolean) : PreferencesRootEvent

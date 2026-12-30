@@ -26,6 +26,7 @@ interface MessagesEntryPoint : FeatureEntryPoint {
         @Parcelize
         data class Messages(
             val focusedEventId: EventId?,
+            val isAnonymous: Boolean = false,
         ) : InitialTarget
 
         @Parcelize

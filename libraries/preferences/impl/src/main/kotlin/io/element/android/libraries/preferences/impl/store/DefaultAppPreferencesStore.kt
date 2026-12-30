@@ -20,6 +20,7 @@ import io.element.android.libraries.core.meta.BuildType
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
+import io.element.android.libraries.preferences.api.store.AccentColor
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.preferences.api.store.NotificationSound
@@ -35,6 +36,7 @@ private val developerModeKey = booleanPreferencesKey("developerMode")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
 private val messageTextSizeKey = intPreferencesKey("messageTextSize")
+private val accentColorKey = stringPreferencesKey("accentColor")
 private val photoGroupDisplayKey = stringPreferencesKey("photoGroupDisplay")
 private val sendVoiceTranscriptKey = booleanPreferencesKey("sendVoiceTranscript")
 private val serverTranscriptionKey = booleanPreferencesKey("serverTranscription")
@@ -114,6 +116,18 @@ class DefaultAppPreferencesStore(
         return store.data.map { prefs ->
             // Coerce on read too, so a value written by another version still lands in a size we can render.
             prefs[messageTextSizeKey]?.coerceIn(MessageTextSize.range) ?: MessageTextSize.DEFAULT
+        }
+    }
+
+    override suspend fun setAccentColor(color: AccentColor) {
+        store.edit { prefs ->
+            prefs[accentColorKey] = color.name
+        }
+    }
+
+    override fun getAccentColorFlow(): Flow<AccentColor> {
+        return store.data.map { prefs ->
+            AccentColor.entries.firstOrNull { it.name == prefs[accentColorKey] } ?: AccentColor.DEFAULT
         }
     }
 

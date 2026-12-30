@@ -266,7 +266,7 @@ class JoinedRoomLoadedFlowNode(
             }
         }
         val params = MessagesEntryPoint.Params(
-            MessagesEntryPoint.InitialTarget.Messages(navTarget.focusedEventId)
+            MessagesEntryPoint.InitialTarget.Messages(navTarget.focusedEventId, navTarget.isAnonymous)
         )
         return messagesEntryPoint.createNode(
             parentNode = this,
@@ -283,6 +283,7 @@ class JoinedRoomLoadedFlowNode(
         @Parcelize
         data class Messages(
             val focusedEventId: EventId? = null,
+            val isAnonymous: Boolean = false,
         ) : NavTarget
 
         @Parcelize
@@ -323,7 +324,7 @@ private fun initialElement(plugins: List<Plugin>): JoinedRoomLoadedFlowNode.NavT
             if (input.room.roomInfoFlow.value.isSpace) {
                 JoinedRoomLoadedFlowNode.NavTarget.Space
             } else {
-                JoinedRoomLoadedFlowNode.NavTarget.Messages(input.initialElement.eventId)
+                JoinedRoomLoadedFlowNode.NavTarget.Messages(input.initialElement.eventId, input.initialElement.isAnonymous)
             }
         }
         RoomNavigationTarget.Details -> JoinedRoomLoadedFlowNode.NavTarget.RoomDetails

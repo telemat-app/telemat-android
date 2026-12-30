@@ -29,6 +29,9 @@ sealed interface MessagesEvent {
     data object MarkAsFullyReadAndExit : MessagesEvent
     data object ConfirmSelectionAction : MessagesEvent
 
+    /** Mark the chat as read after all, see [AnonymousViewing]. */
+    data object EndAnonymousViewing : MessagesEvent
+
     /** A voice or video message's transcription into the composer, as a reply to it, to correct and send. */
     data class EditAndSendTranscript(val eventId: EventId, val text: String) : MessagesEvent
 }

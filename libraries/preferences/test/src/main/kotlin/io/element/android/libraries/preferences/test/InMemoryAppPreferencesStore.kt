@@ -11,6 +11,7 @@ package io.element.android.libraries.preferences.test
 import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
+import io.element.android.libraries.preferences.api.store.AccentColor
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.preferences.api.store.NotificationSound
@@ -196,6 +197,14 @@ class InMemoryAppPreferencesStore(
     override suspend fun reset() {
         // No op
     }
+
+    private val accentColor = MutableStateFlow(AccentColor.DEFAULT)
+
+    override suspend fun setAccentColor(color: AccentColor) {
+        accentColor.value = color
+    }
+
+    override fun getAccentColorFlow(): Flow<AccentColor> = accentColor
 
     private val photoGroupDisplay = MutableStateFlow(PhotoGroupDisplay.Auto)
 

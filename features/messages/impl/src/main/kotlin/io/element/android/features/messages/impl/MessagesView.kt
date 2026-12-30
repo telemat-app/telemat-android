@@ -735,6 +735,13 @@ private fun MessagesViewContent(
                     modifier = Modifier.onSizeChanged { topBannersHeightDp = with(density) { it.height.toDp() } },
                 ) {
                     AnimatedVisibility(
+                        visible = state.isAnonymous,
+                        enter = expandVertically(),
+                        exit = shrinkVertically(),
+                    ) {
+                        AnonymousViewingBanner(onMarkAsReadClick = { state.eventSink(MessagesEvent.EndAnonymousViewing) })
+                    }
+                    AnimatedVisibility(
                         visible = state.showPinnedMessagesBanner && scrollBehavior.isVisible,
                         enter = expandVertically(),
                         exit = shrinkVertically(),

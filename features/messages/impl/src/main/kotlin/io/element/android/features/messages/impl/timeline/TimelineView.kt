@@ -84,6 +84,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureView
@@ -108,6 +111,7 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.utils.OnLifecycleEvent
 import io.element.android.libraries.designsystem.utils.animateScrollToItemCenter
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
@@ -117,6 +121,7 @@ import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.delay
@@ -124,12 +129,14 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun TimelineView(
@@ -344,8 +351,17 @@ fun TimelineView(
                 onScrollFinishAt = ::onScrollFinishAt,
                 onJumpToLive = ::onJumpToLive,
                 onFocusEventRender = ::onFocusEventRender,
+                onFocusEventSeen = ::clearFocusRequestState,
                 onMarkAllAsRead = ::onMarkAllAsRead,
                 onFocusOnEvent = ::onFocusOnEvent,
+            )
+
+            UnreadSeenEffect(
+                lazyListState = lazyListState,
+                timelineItems = state.timelineItems,
+                isLive = state.isLive,
+                onUnreadSeen = { state.eventSink(TimelineEvent.OnUnreadSeen) },
+                onStop = { state.eventSink(TimelineEvent.OnTimelineStopped) },
             )
 
             FloatingDateBadgeOverlay(
@@ -429,6 +445,44 @@ private fun MessageShieldDialog(state: TimelineState) {
     )
 }
 
+/**
+ * Tells when the unread messages have been seen: the divider above them, if any, was displayed, and then the end of the chat for a moment.
+ */
+@Composable
+private fun UnreadSeenEffect(
+    lazyListState: LazyListState,
+    timelineItems: ImmutableList<TimelineItem>,
+    isLive: Boolean,
+    onUnreadSeen: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val latestOnUnreadSeen by rememberUpdatedState(onUnreadSeen)
+    val latestOnStop by rememberUpdatedState(onStop)
+    val readMarkerKey = remember(timelineItems) { timelineItems.firstOrNull { it.isReadMarker() }?.identifier() }
+    val hasItems = timelineItems.isNotEmpty()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(readMarkerKey, hasItems, isLive, lifecycleOwner) {
+        if (!hasItems || !isLive) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (readMarkerKey != null) {
+                snapshotFlow { lazyListState.layoutInfo.visibleItemsInfo.any { it.key == readMarkerKey } }.first { it }
+            }
+            snapshotFlow { lazyListState.firstVisibleItemIndex == 0 }.collectLatest { isAtBottom ->
+                if (isAtBottom) {
+                    delay(UNREAD_SEEN_DELAY)
+                    latestOnUnreadSeen()
+                }
+            }
+        }
+    }
+    OnLifecycleEvent { _, event ->
+        if (event == Lifecycle.Event.ON_STOP) latestOnStop()
+    }
+}
+
+private val UNREAD_SEEN_DELAY = 3.seconds
+private val FOCUS_HIGHLIGHT_DURATION = 1.5.seconds
+
 @Composable
 private fun TimelinePrefetchingHelper(
     lazyListState: LazyListState,
@@ -493,6 +547,7 @@ private fun BoxScope.TimelineScrollHelper(
     onScrollFinishAt: (Int) -> Unit,
     onJumpToLive: () -> Unit,
     onFocusEventRender: () -> Unit,
+    onFocusEventSeen: () -> Unit,
     onMarkAllAsRead: () -> Unit,
     onFocusOnEvent: (EventId) -> Unit,
 ) {
@@ -582,10 +637,15 @@ private fun BoxScope.TimelineScrollHelper(
     }
 
     val latestOnFocusEventRender by rememberUpdatedState(onFocusEventRender)
+    val latestOnFocusEventSeen by rememberUpdatedState(onFocusEventSeen)
     LaunchedEffect(focusRequestState) {
         if (focusRequestState is FocusRequestState.Success && focusRequestState.isIndexed && !focusRequestState.rendered) {
             lazyListState.animateScrollToItemCenter(focusRequestState.index)
             latestOnFocusEventRender()
+        } else if (focusRequestState is FocusRequestState.Success && focusRequestState.rendered) {
+            // The highlight only points at the message, it doesn't stay
+            delay(FOCUS_HIGHLIGHT_DURATION)
+            latestOnFocusEventSeen()
         }
     }
 

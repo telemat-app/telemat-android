@@ -192,6 +192,7 @@ class HomeFlowNode(
             fun navigateToRoom(
                 roomId: RoomId,
                 eventId: EventId?,
+                isAnonymous: Boolean = false,
             ) {
                 if (!loadingJoinedRoomJob.value.isUninitialized()) {
                     Timber.w("Already loading a room, ignoring navigateToRoom for $roomId")
@@ -204,7 +205,7 @@ class HomeFlowNode(
                     }.fold(
                         onSuccess = { joinedRoom ->
                             if (isActive) {
-                                callback.navigateToRoom(roomId = roomId, eventId = eventId, joinedRoom = joinedRoom)
+                                callback.navigateToRoom(roomId = roomId, eventId = eventId, joinedRoom = joinedRoom, isAnonymous = isAnonymous)
                                 loadingJoinedRoomJob.value = AsyncData.Success(coroutineContext.job)
                                 // Wait a bit before resetting the state to avoid allowing to open several rooms
                                 delay(200.milliseconds)
@@ -214,7 +215,7 @@ class HomeFlowNode(
                         onFailure = {
                             // If the operation wasn't cancelled, navigate without the room, using the room id
                             if (it !is CancellationException) {
-                                callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = null)
+                                callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = null, isAnonymous = isAnonymous)
                             }
                             loadingJoinedRoomJob.value = AsyncData.Failure(error = it, prevData = coroutineContext.job)
                             // Wait a bit before resetting the state to avoid allowing to open several rooms
@@ -228,7 +229,8 @@ class HomeFlowNode(
 
             HomeView(
                 homeState = state,
-                onRoomClick = ::navigateToRoom,
+                onRoomClick = { roomId, eventId -> navigateToRoom(roomId, eventId) },
+                onViewAnonymouslyClick = { roomId -> navigateToRoom(roomId, eventId = null, isAnonymous = true) },
                 onSettingsClick = callback::navigateToSettings,
                 onAddAccountClick = callback::navigateToAddAccount,
                 onSwitchToAccount = callback::navigateToSession,
@@ -266,7 +268,7 @@ class HomeFlowNode(
             onRoomClick = { roomId ->
                 sessionCoroutineScope.launch {
                     val joinedRoom = runCatchingExceptions { matrixClient.getJoinedRoom(roomId) }.getOrNull()
-                    callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = joinedRoom)
+                    callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = joinedRoom, isAnonymous = false)
                 }
             },
             onBackClick = { backstack.pop() },

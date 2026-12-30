@@ -8,90 +8,46 @@
 package io.element.android.features.preferences.impl.account
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
 import io.element.android.libraries.designsystem.components.list.ListItemContent
-import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.ListItemStyle
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.ui.strings.CommonStrings
 
+/** The account itself, and the other devices signed in to it. */
 @Composable
-fun PreferencesAccountView(
+internal fun ManageAccountItems(
     state: PreferencesAccountState,
-    onSecureBackupClick: () -> Unit,
     onManageAccountClick: (url: String) -> Unit,
     onLinkNewDeviceClick: () -> Unit,
-    onOpenRageShake: () -> Unit,
-    onModerationAndSafetyClick: () -> Unit,
-    onOpenNotificationSettings: () -> Unit,
-    onSignOutClick: () -> Unit,
-    onDeactivateClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        // 'Account settings' section
-        ManageAccountSection(
-            state = state,
-            onManageAccountClick = onManageAccountClick,
-            onLinkNewDeviceClick = onLinkNewDeviceClick,
+    state.accountManagementUrl?.let { url ->
+        ListItem(
+            content = { Text(stringResource(id = CommonStrings.action_manage_account_and_devices)) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserProfile())),
+            trailingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.PopOut())),
+            onClick = { onManageAccountClick(url) },
         )
-        OtherSettingsSection(
-            state = state,
-            onOpenNotificationSettings = onOpenNotificationSettings,
-            onSecureBackupClick = onSecureBackupClick,
-        )
-        // General section
-        GeneralSection(
-            state = state,
-            onModerationAndSafetyClick = onModerationAndSafetyClick,
-            onOpenRageShake = onOpenRageShake,
-            onSignOutClick = onSignOutClick,
-            onDeactivateClick = onDeactivateClick,
+    }
+    if (state.showLinkNewDevice) {
+        ListItem(
+            content = { Text(stringResource(id = CommonStrings.common_link_new_device)) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Devices())),
+            onClick = onLinkNewDeviceClick,
         )
     }
 }
 
 @Composable
-private fun ManageAccountSection(
-    state: PreferencesAccountState,
-    onManageAccountClick: (url: String) -> Unit,
-    onLinkNewDeviceClick: () -> Unit,
-) {
-    PreferenceCategory(
-        title = stringResource(CommonStrings.common_account_settings),
-        showTopDivider = false,
-    ) {
-        state.accountManagementUrl?.let { url ->
-            ListItem(
-                content = { Text(stringResource(id = CommonStrings.action_manage_account_and_devices)) },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserProfile())),
-                trailingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.PopOut())),
-                onClick = { onManageAccountClick(url) },
-            )
-        }
-        if (state.showLinkNewDevice) {
-            ListItem(
-                content = { Text(stringResource(id = CommonStrings.common_link_new_device)) },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Devices())),
-                onClick = onLinkNewDeviceClick,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.OtherSettingsSection(
+internal fun NotificationsAndBackupItems(
     state: PreferencesAccountState,
     onOpenNotificationSettings: () -> Unit,
     onSecureBackupClick: () -> Unit,
@@ -103,7 +59,8 @@ private fun ColumnScope.OtherSettingsSection(
     )
     if (state.showSecureBackup) {
         ListItem(
-            content = { Text(stringResource(id = CommonStrings.common_encryption)) },
+            content = { Text(stringResource(id = R.string.screen_settings_backup)) },
+            supportingContent = { Text(stringResource(id = R.string.screen_settings_backup_description)) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Key())),
             trailingContent = ListItemContent.Badge.takeIf { state.showSecureBackupBadge },
             onClick = onSecureBackupClick,
@@ -112,31 +69,41 @@ private fun ColumnScope.OtherSettingsSection(
 }
 
 @Composable
-private fun ColumnScope.GeneralSection(
-    state: PreferencesAccountState,
+internal fun ModerationItem(
     onModerationAndSafetyClick: () -> Unit,
-    onOpenRageShake: () -> Unit,
-    onSignOutClick: () -> Unit,
-    onDeactivateClick: () -> Unit,
 ) {
-    HorizontalDivider()
     ListItem(
         content = { Text(stringResource(id = CommonStrings.common_moderation_and_safety)) },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Admin())),
         onClick = onModerationAndSafetyClick,
     )
+}
 
+/** A bug report with the app's logs. */
+@Composable
+internal fun ReportProblemItem(
+    state: PreferencesAccountState,
+    onOpenRageShake: () -> Unit,
+) {
     if (state.canReportBug) {
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_report_a_problem)) },
+            supportingContent = { Text(stringResource(id = R.string.screen_settings_report_problem_description)) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChatProblem())),
             onClick = onOpenRageShake,
         )
     }
-    HorizontalDivider()
+}
+
+@Composable
+internal fun SignOutItems(
+    state: PreferencesAccountState,
+    onSignOutClick: () -> Unit,
+    onDeactivateClick: () -> Unit,
+) {
     ListItem(
         content = { Text(stringResource(id = CommonStrings.action_signout)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Close())),
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Leave())),
         style = ListItemStyle.Destructive,
         onClick = onSignOutClick,
     )
@@ -154,15 +121,11 @@ private fun ColumnScope.GeneralSection(
 @Composable
 internal fun PreferencesAccountViewPreview(@PreviewParameter(PreferencesAccountStatePreviewParam::class) state: PreferencesAccountState) =
     ElementPreview {
-        PreferencesAccountView(
-            state = state,
-            onModerationAndSafetyClick = {},
-            onOpenRageShake = {},
-            onSecureBackupClick = {},
-            onManageAccountClick = {},
-            onLinkNewDeviceClick = {},
-            onOpenNotificationSettings = {},
-            onSignOutClick = {},
-            onDeactivateClick = {},
-        )
+        Column {
+            ManageAccountItems(state = state, onManageAccountClick = {}, onLinkNewDeviceClick = {})
+            NotificationsAndBackupItems(state = state, onOpenNotificationSettings = {}, onSecureBackupClick = {})
+            ModerationItem(onModerationAndSafetyClick = {})
+            ReportProblemItem(state = state, onOpenRageShake = {})
+            SignOutItems(state = state, onSignOutClick = {}, onDeactivateClick = {})
+        }
     }

@@ -25,6 +25,7 @@ import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.libraries.matrix.impl.room.preview.RoomPreviewInfoMapper
 import io.element.android.libraries.matrix.impl.roomlist.roomOrNull
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
+import io.element.android.libraries.matrix.impl.roomlist.LocalReads
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.recordTransaction
 import io.element.android.services.analyticsproviders.api.recordChildTransaction
@@ -47,7 +48,7 @@ import uniffi.matrix_sdk_ui.TimelineReadReceiptTracking
 import java.util.concurrent.atomic.AtomicBoolean
 import org.matrix.rustcomponents.sdk.RoomListService as InnerRoomListService
 
-class RustRoomFactory(
+internal class RustRoomFactory(
     private val sessionId: SessionId,
     private val deviceId: DeviceId,
     private val notificationSettingsService: NotificationSettingsService,
@@ -63,6 +64,7 @@ class RustRoomFactory(
     private val roomMembershipObserver: RoomMembershipObserver,
     private val roomInfoMapper: RoomInfoMapper,
     private val analyticsService: AnalyticsService,
+    private val localReads: LocalReads,
 ) {
     private val dispatcher = dispatchers.computation.limitedParallelism(1)
     private val mutex = Mutex()
@@ -98,6 +100,7 @@ class RustRoomFactory(
         roomInfoMapper = roomInfoMapper,
         initialRoomInfo = roomInfoMapper.map(roomInfo),
         sessionCoroutineScope = sessionCoroutineScope,
+        localReads = localReads,
     )
 
     suspend fun getJoinedRoomOrPreview(roomId: RoomId, serverNames: List<String>): GetRoomResult? = withContext(dispatcher) {
@@ -155,6 +158,7 @@ class RustRoomFactory(
                             coroutineDispatchers = dispatchers,
                             systemClock = systemClock,
                             featureFlagService = featureFlagService,
+                            localReads = localReads,
                         )
                     )
                 }

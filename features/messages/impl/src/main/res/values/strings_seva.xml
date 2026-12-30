@@ -62,4 +62,8 @@
     <string name="screen_chat_search_nothing">Nothing found</string>
     <string name="screen_chat_search_failed">The search didn\'t work. Check your connection.</string>
     <string name="screen_room_schedule_unverified_device">Not scheduled: you or someone here has an unverified device. Verify it, or send the message now instead.</string>
+    <string name="screen_room_timeline_unread_messages">Unread messages</string>
+    <string name="screen_room_anonymous_title">Viewing anonymously</string>
+    <string name="screen_room_anonymous_content">They won\'t see that you read this. Replying marks it as read.</string>
+    <string name="screen_room_anonymous_mark_read">Mark as read</string>
 </resources>

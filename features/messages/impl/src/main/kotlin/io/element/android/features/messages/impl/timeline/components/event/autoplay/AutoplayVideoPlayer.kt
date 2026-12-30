@@ -7,11 +7,13 @@
 
 package io.element.android.features.messages.impl.timeline.components.event.autoplay
 
+import android.graphics.Matrix
 import android.view.TextureView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -22,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import java.io.File
@@ -29,7 +32,8 @@ import java.io.File
 /**
  * Plays a local video without controls, like GIFs and video messages in Telegram's chats.
  *
- * It draws into a [TextureView], so it can be clipped, e.g. to a circle.
+ * It draws into a [TextureView], so it can be clipped, e.g. to a circle. The video fills the view and what doesn't fit is
+ * cropped: WhatsApp's video messages are tall, and only shown round.
  *
  * @param path the video file.
  * @param withSound false to play muted, in a loop; true to play once with sound, from the start.
@@ -47,12 +51,19 @@ internal fun AutoplayVideoPlayer(
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     var hasFirstFrame by remember { mutableStateOf(false) }
+    var videoRatio by remember { mutableFloatStateOf(0f) }
     val currentOnEnded by rememberUpdatedState(onEnded)
     val currentOnProgress by rememberUpdatedState(onProgress)
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 hasFirstFrame = true
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    videoRatio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -87,8 +98,25 @@ internal fun AutoplayVideoPlayer(
         }
     }
     AndroidView(
-        factory = { TextureView(it).also(player::setVideoTextureView) },
+        factory = { viewContext ->
+            TextureView(viewContext).also { view ->
+                player.setVideoTextureView(view)
+                view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> view.cropToFill(videoRatio) }
+            }
+        },
+        update = { it.cropToFill(videoRatio) },
         // Hidden until the first frame is drawn, so the thumbnail below stays visible until then.
         modifier = modifier.alpha(if (hasFirstFrame) 1f else 0f),
+    )
+}
+
+/** A [TextureView] stretches the video to its own size: scale it back to [videoRatio], covering the whole view. */
+private fun TextureView.cropToFill(videoRatio: Float) {
+    if (videoRatio <= 0f || width == 0 || height == 0) return
+    val stretch = videoRatio * height / width
+    setTransform(
+        Matrix().apply {
+            setScale(maxOf(stretch, 1f), maxOf(1f / stretch, 1f), width / 2f, height / 2f)
+        }
     )
 }

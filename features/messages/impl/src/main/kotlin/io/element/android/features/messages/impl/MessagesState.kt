@@ -60,6 +60,8 @@ data class MessagesState(
     val isMuted: Boolean = false,
     // A chat bridged from Telegram or WhatsApp: its call buttons open it there, as calls can't be bridged.
     val isNativeChat: Boolean = false,
+    /** The chat is being read without the others knowing, see [AnonymousViewing]. */
+    val isAnonymous: Boolean = false,
     val appName: String,
     val pinnedMessagesBannerState: PinnedMessagesBannerState,
     val dmUserVerificationState: IdentityState?,

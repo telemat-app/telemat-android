@@ -19,6 +19,7 @@ import io.element.android.services.analytics.api.finishLongRunningTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -31,6 +32,7 @@ import org.matrix.rustcomponents.sdk.RoomList as InnerRoomList
 internal class RoomListFactory(
     private val innerRoomListService: RoomListService,
     private val analyticsService: AnalyticsService,
+    private val localReads: LocalReads? = null,
 ) {
     private val roomSummaryFactory: RoomSummaryFactory = RoomSummaryFactory()
 
@@ -48,8 +50,15 @@ internal class RoomListFactory(
         val summariesFlow = MutableSharedFlow<List<RoomSummary>>(replay = 1, extraBufferCapacity = 1)
         val processor = RoomSummaryListProcessor(summariesFlow, innerRoomListService, coroutineContext, roomSummaryFactory, analyticsService)
         var innerRoomList: InnerRoomList? = null
+        val shownSummariesFlow = MutableSharedFlow<List<RoomSummary>>(replay = 1, extraBufferCapacity = 1)
+        if (localReads != null) {
+            coroutineScope.launch(coroutineContext) {
+                combine(summariesFlow.onEach(localReads::onSummaries), localReads.reads) { summaries, reads -> summaries.withReads(reads) }
+                    .collect(shownSummariesFlow::emit)
+            }
+        }
         val dynamicRoomList = RustDynamicRoomList(
-            summaries = summariesFlow,
+            summaries = if (localReads == null) summariesFlow else shownSummariesFlow,
             loadingState = loadingStateFlow,
             processor = processor,
             pageSize = pageSize,

@@ -39,7 +39,7 @@ internal fun UpdateAppButton(
     Button(
         text = stringResource(R.string.screen_roomlist_update_app),
         leadingIcon = IconSource.Vector(CompoundIcons.Download()),
-        size = ButtonSize.Medium,
+        size = ButtonSize.Small,
         onClick = { context.openUpdate(release) },
         modifier = modifier,
     )

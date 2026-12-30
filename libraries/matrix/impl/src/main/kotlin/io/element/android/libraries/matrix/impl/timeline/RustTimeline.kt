@@ -38,6 +38,7 @@ import io.element.android.libraries.matrix.impl.media.map
 import io.element.android.libraries.matrix.impl.poll.toInner
 import io.element.android.libraries.matrix.impl.room.RoomContentForwarder
 import io.element.android.libraries.matrix.impl.room.location.into
+import io.element.android.libraries.matrix.impl.roomlist.LocalReads
 import io.element.android.libraries.matrix.impl.timeline.item.event.EventTimelineItemMapper
 import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEventContentMapper
 import io.element.android.libraries.matrix.impl.timeline.item.virtual.VirtualTimelineItemMapper
@@ -89,7 +90,7 @@ import org.matrix.rustcomponents.sdk.Timeline as InnerTimeline
 
 private const val PAGINATION_SIZE = 50
 
-class RustTimeline(
+class RustTimeline internal constructor(
     private val inner: InnerTimeline,
     override val mode: Timeline.Mode,
     systemClock: SystemClock,
@@ -97,6 +98,7 @@ class RustTimeline(
     private val coroutineScope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
     private val roomContentForwarder: RoomContentForwarder,
+    private val localReads: LocalReads? = null,
 ) : Timeline {
     private val _timelineItems: MutableSharedFlow<List<MatrixTimelineItem>> =
         MutableSharedFlow(replay = 1, extraBufferCapacity = Int.MAX_VALUE)
@@ -201,8 +203,12 @@ class RustTimeline(
     }
 
     override suspend fun markAsRead(receiptType: ReceiptType): Result<Unit> = withContext(dispatcher) {
+        val readsRoom = mode == Timeline.Mode.Live
+        if (readsRoom) localReads?.onRead(joinedRoom.roomId)
         runCatchingExceptions {
             inner.markAsRead(receiptType.toRustReceiptType())
+        }.onFailure {
+            if (readsRoom) localReads?.forget(joinedRoom.roomId)
         }
     }
 

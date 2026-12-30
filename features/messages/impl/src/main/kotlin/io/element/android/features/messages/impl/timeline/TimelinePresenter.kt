@@ -28,6 +28,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.features.location.api.live.ActiveLiveLocationShareManager
+import io.element.android.features.messages.impl.AnonymousViewing
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.UserEventPermissions
@@ -85,6 +86,8 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -119,6 +122,7 @@ class TimelinePresenter(
     private val analyticsService: AnalyticsService,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     private val markAsFullyRead: MarkAsFullyRead,
+    private val anonymousViewing: AnonymousViewing,
     private val timelineProtectionPresenter: Presenter<TimelineProtectionState>,
     private val clipboardHelper: ClipboardHelper,
     private val toastHelper: ToastHelper,
@@ -146,6 +150,9 @@ class TimelinePresenter(
         )
     )
     private var timelineItems by mutableStateOf<ImmutableList<TimelineItem>>(persistentListOf())
+
+    /** Hides the unread messages divider once it has been seen, and for the messages arriving while the chat is on screen. */
+    private val isReadMarkerHidden = MutableStateFlow(false)
 
     private var timelineItemsStructureVersion by mutableIntStateOf(0)
 
@@ -237,6 +244,7 @@ class TimelinePresenter(
                         if (event.firstIndex == 0) {
                             newEventState.value = NewEventState.None
                         }
+                        if (anonymousViewing.isActive.value) return
                         Timber.tag(tag).d("## sendReadReceiptIfNeeded firstVisibleIndex: ${event.firstIndex}")
                         sessionCoroutineScope.launch {
                             val sendPublicReadReceipts = sessionPreferencesStore.isSendPublicReadReceiptsEnabled().first()
@@ -252,6 +260,7 @@ class TimelinePresenter(
                     }
                 }
                 is TimelineEvent.SendPollResponse -> sessionCoroutineScope.launch {
+                    anonymousViewing.end()
                     timelineController.invokeOnCurrentTimeline {
                         sendPollResponseAction.execute(
                             timeline = this,
@@ -315,12 +324,20 @@ class TimelinePresenter(
                 }
                 TimelineEvent.HideShieldDialog -> messageShieldDialogData.value = null
                 TimelineEvent.MarkAllAsRead -> sessionCoroutineScope.launch {
-                    val latestEventId = room.liveTimeline.getLatestEventId().getOrElse {
-                        Timber.tag(tag).w(it, "Failed to get latest event id to mark as fully read")
-                        null
-                    } ?: return@launch
-                    markAsFullyRead(room.roomId, latestEventId)
-                    suppressJumpToUnread.value = true
+                    anonymousViewing.end()
+                    if (markLatestAsFullyRead()) {
+                        suppressJumpToUnread.value = true
+                    }
+                }
+                TimelineEvent.OnUnreadSeen -> if (!anonymousViewing.isActive.value && isReadMarkerHidden.compareAndSet(expect = false, update = true)) {
+                    sessionCoroutineScope.launch { markLatestAsFullyRead() }
+                }
+                TimelineEvent.OnTimelineStopped -> if (isReadMarkerHidden.value) {
+                    sessionCoroutineScope.launch {
+                        // First, or the divider would show up above what has been read
+                        markLatestAsFullyRead()
+                        isReadMarkerHidden.value = false
+                    }
                 }
                 is TimelineEvent.ShowShieldDialog -> messageShieldDialogData.value = event.messageShieldData
                 is TimelineEvent.ShowSendFailureDialog -> {
@@ -397,7 +414,9 @@ class TimelinePresenter(
         }
 
         LaunchedEffect(Unit) {
-            timelineItemsFactory.timelineItems
+            combine(timelineItemsFactory.timelineItems, isReadMarkerHidden) { items, isHidden ->
+                if (isHidden) items.filterNot { it.isReadMarker() } else items
+            }
                 .map { newTimelineItems ->
                     newTimelineItems.toImmutableList() to timelineItemIndexer.process(newTimelineItems)
                 }
@@ -435,6 +454,8 @@ class TimelinePresenter(
 
         LaunchedEffect(timelineItems.size) {
             computeNewItemState(timelineItems, prevMostRecentItemId, newEventState)
+            // Whatever way a message was sent, it tells others that the chat was read
+            if (newEventState.value == NewEventState.FromMe) anonymousViewing.end()
         }
 
         // Keyed on [timelineItemsStructureVersion] (not just .size) so we re-scan when the read marker
@@ -471,9 +492,7 @@ class TimelinePresenter(
             val fullyReadEventId = roomFullyReadEventId
             val hasUnreadMessages = roomInfo.numUnreadMessages > 0
             val markerIndex = withContext(dispatchers.computation) {
-                items.indexOfFirst {
-                    (it as? TimelineItem.Virtual)?.model is TimelineItemReadMarkerModel
-                }
+                items.indexOfFirst { it.isReadMarker() }
             }
             jumpToUnread.value = when {
                 markerIndex >= 0 -> JumpToUnreadState.InWindow(markerIndex)
@@ -611,6 +630,15 @@ class TimelinePresenter(
         }
     }
 
+    private suspend fun markLatestAsFullyRead(): Boolean {
+        val latestEventId = room.liveTimeline.getLatestEventId().getOrElse {
+            Timber.tag(tag).w(it, "Failed to get latest event id to mark as fully read")
+            null
+        } ?: return false
+        markAsFullyRead(room.roomId, latestEventId)
+        return true
+    }
+
     /**
      * This method compute the hasNewItem state passed as a [MutableState] each time the timeline items size changes.
      * Basically, if we got new timeline event from sync or local, either from us or another user, we update the state so we tell we have new items.
@@ -676,6 +704,8 @@ class TimelinePresenter(
         return null
     }
 }
+
+internal fun TimelineItem.isReadMarker(): Boolean = (this as? TimelineItem.Virtual)?.model is TimelineItemReadMarkerModel
 
 private fun FocusRequestState.onFocusEventRender(): FocusRequestState {
     return when (this) {

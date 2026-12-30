@@ -7,7 +7,6 @@
 
 package io.element.android.libraries.designsystem.components.media
 
-import kotlin.math.abs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -21,6 +20,8 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.MotionDurationScale
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.abs
+import kotlin.math.exp
 
 /**
  * Remembers a [SmoothPlaybackProgressState], fed with the player progress samples.
@@ -46,19 +47,31 @@ internal fun rememberSmoothPlaybackProgressState(
     return state
 }
 
+// How far the player may be from the displayed progress, while playing, before the progress jumps to it.
+private const val JUMP_THRESHOLD_MS = 700f
+
+// While paused, a player sample this close to the displayed progress doesn't move it.
+private const val PAUSED_TOLERANCE_MS = 250f
+
+// How far the player is assumed to have continued without reporting its position: past that, it is probably loading.
+private const val MAX_EXTRAPOLATION_MS = 1_500L
+
+// How quickly a small difference with the player is made up for.
+private const val CATCH_UP_MS = 250f
+
 /**
  * Playback progress that moves smoothly while playing.
  *
- * Player samples are relatively infrequent, so on every frame the progress is extrapolated from a start point, using the time
- * elapsed since then and the playback speed. Each new player sample or user seek becomes the new start point, so the progress
- * cannot drift away from the player, and a seek is shown immediately without waiting for the player to report it.
+ * Player samples are relatively infrequent, and a little late, so on every frame the progress moves by the time elapsed since the
+ * previous one, slightly faster or slower to meet the position extrapolated from the latest sample. It therefore neither jumps nor
+ * goes back while playing, except for a seek, which is shown immediately without waiting for the player to report it.
+ *
+ * The player says it is playing a moment before any sound comes out: the progress waits for its position to move, instead of
+ * running ahead and having to come back.
  *
  * If the system disables animations, the progress only follows the player samples and seeks, and the extrapolation restarts when
  * they are enabled again. Other animator duration scales are ignored, since the cursor tracks the audio.
  */
-// How far a player sample may be from the extrapolated progress before the progress restarts from it.
-private const val PLAYER_DRIFT_TOLERANCE_MS = 250f
-
 @Stable
 internal class SmoothPlaybackProgressState(initialProgress: Float) {
     /** The progress to display, from 0 to 1. */
@@ -67,75 +80,86 @@ internal class SmoothPlaybackProgressState(initialProgress: Float) {
 
     private var lastPlayerProgress = initialProgress
 
-    // Progress the extrapolation starts from, and its frame time, or null to start at the next frame.
-    private var startProgress = initialProgress
-    private var startTimeMs: Long? = null
+    // Latest player sample or seek, and its frame time, or null to use the one of the next frame.
+    private var anchorProgress = initialProgress
+    private var anchorTimeMs: Long? = null
 
-    // The duration the progress is being extrapolated with, while playing; 0 otherwise.
-    private var extrapolatingDurationMs = 0L
+    private var previousFrameTimeMs: Long? = null
 
-    /**
-     * Restarts from a new player sample. A sample equal to the previous one is ignored, so it does not undo a seek, and so
-     * is one close to the extrapolated progress while playing: the player reports its position a little late, so moving
-     * back to each sample made the cursor jitter instead of moving smoothly.
-     */
+    // Whether the player position has moved since the playback started.
+    private var isPlayerMoving = false
+
+    private var durationMs = 0L
+    private var isExtrapolating = false
+
+    /** Takes a new player sample into account. A sample equal to the previous one is ignored, so it does not undo a seek. */
     fun onPlayerProgress(playbackProgress: Float) {
         if (playbackProgress == lastPlayerProgress) return
+        val isForward = playbackProgress > lastPlayerProgress
         lastPlayerProgress = playbackProgress
-        val driftMs = abs(playbackProgress - progress) * extrapolatingDurationMs
-        if (extrapolatingDurationMs > 0 && driftMs < PLAYER_DRIFT_TOLERANCE_MS) return
-        restartFrom(playbackProgress)
+        anchorProgress = playbackProgress
+        anchorTimeMs = null
+        val distanceMs = abs(playbackProgress - progress) * durationMs
+        if (isExtrapolating) {
+            if (isForward) isPlayerMoving = true
+            if (distanceMs < JUMP_THRESHOLD_MS) return
+        } else if (durationMs > 0 && distanceMs < PAUSED_TOLERANCE_MS) {
+            return
+        }
+        progress = playbackProgress
     }
 
-    /** Restarts from a user seek, until the player reports its new position. */
+    /** Continues from a user seek, until the player reports its new position. */
     fun seekTo(seekProgress: Float) {
-        restartFrom(seekProgress)
+        anchorProgress = seekProgress
+        anchorTimeMs = null
+        progress = seekProgress
     }
 
-    /** Extrapolates [progress] on every frame while [isPlaying] and animations are enabled. */
+    /** Moves [progress] on every frame while [isPlaying] and animations are enabled. */
     suspend fun animate(isPlaying: Boolean, durationMs: Long, playbackSpeed: Float) {
-        // Restart from the displayed progress, so that time spent paused, or at a previous speed, is not counted.
-        restartFrom(progress)
+        this.durationMs = durationMs
+        if (!isPlaying) isPlayerMoving = false
         if (!isPlaying || durationMs <= 0L) return
         val motionDurationScale = currentCoroutineContext()[MotionDurationScale]
         snapshotFlow { motionDurationScale?.scaleFactor != 0f }.collectLatest { animationsEnabled ->
             if (animationsEnabled) {
-                restartFrom(progress)
-                extrapolateOnEachFrame(durationMs = durationMs, playbackSpeed = playbackSpeed)
+                moveOnEachFrame(durationMs = durationMs, playbackSpeed = playbackSpeed)
             } else {
                 // Display the latest player sample or seek.
-                restartFrom(startProgress)
+                progress = anchorProgress
             }
         }
     }
 
-    private suspend fun extrapolateOnEachFrame(durationMs: Long, playbackSpeed: Float): Nothing {
-        extrapolatingDurationMs = durationMs
+    private suspend fun moveOnEachFrame(durationMs: Long, playbackSpeed: Float): Nothing {
+        // The time spent paused, or at a previous speed, doesn't count.
+        anchorTimeMs = null
+        previousFrameTimeMs = null
+        isExtrapolating = true
         try {
-            extrapolate(durationMs, playbackSpeed)
-        } finally {
-            extrapolatingDurationMs = 0L
-        }
-    }
-
-    private suspend fun extrapolate(durationMs: Long, playbackSpeed: Float): Nothing {
-        while (true) {
-            withFrameMillis { frameTimeMs ->
-                val startTimeMs = startTimeMs ?: frameTimeMs.also { startTimeMs = it }
-                progress = extrapolatePlaybackProgress(
-                    progress = startProgress,
-                    elapsedMs = frameTimeMs - startTimeMs,
-                    durationMs = durationMs,
-                    playbackSpeed = playbackSpeed,
-                )
+            while (true) {
+                withFrameMillis { frameTimeMs -> onFrame(frameTimeMs, durationMs, playbackSpeed) }
             }
+        } finally {
+            isExtrapolating = false
         }
     }
 
-    private fun restartFrom(startProgress: Float) {
-        this.startProgress = startProgress
-        startTimeMs = null
-        progress = startProgress
+    private fun onFrame(frameTimeMs: Long, durationMs: Long, playbackSpeed: Float) {
+        val frameMs = frameTimeMs - (previousFrameTimeMs ?: frameTimeMs)
+        previousFrameTimeMs = frameTimeMs
+        val sampleAgeMs = frameTimeMs - (anchorTimeMs ?: frameTimeMs.also { anchorTimeMs = it })
+        if (!isPlayerMoving) return
+        val playerProgress = extrapolatePlaybackProgress(
+            progress = anchorProgress,
+            elapsedMs = sampleAgeMs.coerceAtMost(MAX_EXTRAPOLATION_MS),
+            durationMs = durationMs,
+            playbackSpeed = playbackSpeed,
+        )
+        val next = extrapolatePlaybackProgress(progress = progress, elapsedMs = frameMs, durationMs = durationMs, playbackSpeed = playbackSpeed)
+        val catchUp = (playerProgress - next) * (1f - exp(-frameMs / CATCH_UP_MS))
+        progress = (next + catchUp).coerceIn(progress.coerceAtMost(1f), 1f)
     }
 }
 

@@ -42,6 +42,7 @@ import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.user.toMatrixUser
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
+import io.element.android.libraries.preferences.api.store.AccentColor
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.sessionstorage.api.SessionData
@@ -85,6 +86,7 @@ class PreferencesRootPresenter(
         val coroutineScope = rememberCoroutineScope()
         val matrixUser = matrixClient.userProfile.collectAsState()
         val whatsAppMediaRecoveryState by whatsAppMediaRecovery.stateFlow.collectAsState()
+        val accentColor by remember { appPreferencesStore.getAccentColorFlow() }.collectAsState(AccentColor.DEFAULT)
         val photoGroups by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
         val sendVoiceTranscript by remember { appPreferencesStore.getSendVoiceTranscriptFlow() }.collectAsState(false)
         val serverTranscription by remember { appPreferencesStore.getServerTranscriptionFlow() }.collectAsState(false)
@@ -171,6 +173,7 @@ class PreferencesRootPresenter(
         fun handleEvent(event: PreferencesRootEvent) {
             when (event) {
                 is PreferencesRootEvent.RecoverWhatsAppMedia -> whatsAppMediaRecovery.start(event.folder)
+                is PreferencesRootEvent.SetAccentColor -> sessionCoroutineScope.launch { appPreferencesStore.setAccentColor(event.color) }
                 is PreferencesRootEvent.SetPhotoGroups -> sessionCoroutineScope.launch {
                     appPreferencesStore.setPhotoGroupDisplay(event.option.display)
                     TelematSettings.setPhotoGroups(matrixClient, event.option.display)
@@ -211,6 +214,7 @@ class PreferencesRootPresenter(
             preferencesAccountState = preferencesAccountState,
             theme = themeOption,
             messageTextSize = messageTextSize,
+            accentColor = accentColor,
             photoGroups = PhotoGroupOption.of(photoGroups),
             sendVoiceTranscript = sendVoiceTranscript,
             serverTranscription = serverTranscription,

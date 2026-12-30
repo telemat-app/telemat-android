@@ -12,6 +12,7 @@ package io.element.android.libraries.designsystem.components.media
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
@@ -89,52 +90,82 @@ class WaveformPlaybackViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `smooth progress advances between player samples while playing`() = runAndroidComposeUiTest {
+    fun `smooth progress waits for the player position to move`() = runAndroidComposeUiTest {
+        val playbackProgress = mutableFloatStateOf(0f)
         val smoothProgress = setSmoothPlaybackProgress(
-            playbackProgress = { 0.2f },
+            playbackProgress = { playbackProgress.floatValue },
+            isPlaying = true,
+            durationMs = 10_000L,
+        )
+        mainClock.advanceTimeBy(400L)
+        assertThat(smoothProgress.progress).isEqualTo(0f)
+        play(playbackProgress, durationMs = 10_000L, forMs = 1_000L)
+        assertThat(smoothProgress.progress).isWithin(0.015f).of(0.1f)
+    }
+
+    @Test
+    fun `smooth progress advances between player samples while playing`() = runAndroidComposeUiTest {
+        val playbackProgress = mutableFloatStateOf(0.2f)
+        val smoothProgress = setSmoothPlaybackProgress(
+            playbackProgress = { playbackProgress.floatValue },
             isPlaying = true,
             durationMs = 10_000L,
             playbackSpeed = 2f,
         )
-        mainClock.advanceTimeBy(1_000L)
+        play(playbackProgress, durationMs = 10_000L, forMs = 1_000L, speed = 2f)
         // 1 second at 2x speed of a 10 second media is 0.2 of progress. Allow a few frames of error.
-        assertThat(smoothProgress.progress).isWithin(0.01f).of(0.4f)
+        assertThat(smoothProgress.progress).isWithin(0.015f).of(0.4f)
     }
 
     @Test
-    fun `smooth progress restarts from each new player sample`() = runAndroidComposeUiTest {
+    fun `smooth progress never goes back when the player is a little late`() = runAndroidComposeUiTest {
+        val playbackProgress = mutableFloatStateOf(0f)
+        val smoothProgress = setSmoothPlaybackProgress(
+            playbackProgress = { playbackProgress.floatValue },
+            isPlaying = true,
+            durationMs = 10_000L,
+        )
+        play(playbackProgress, durationMs = 10_000L, forMs = 500L)
+        var previous = smoothProgress.progress
+        // 200 ms late.
+        playbackProgress.floatValue = previous - 0.02f
+        repeat(30) {
+            mainClock.advanceTimeByFrame()
+            assertThat(smoothProgress.progress).isAtLeast(previous)
+            previous = smoothProgress.progress
+        }
+    }
+
+    @Test
+    fun `smooth progress jumps to a player sample far from it`() = runAndroidComposeUiTest {
         val playbackProgress = mutableFloatStateOf(0.5f)
         val smoothProgress = setSmoothPlaybackProgress(
             playbackProgress = { playbackProgress.floatValue },
             isPlaying = true,
             durationMs = 10_000L,
         )
-        mainClock.advanceTimeBy(2_000L)
-        assertThat(smoothProgress.progress).isWithin(0.01f).of(0.7f)
-        // The player is behind the estimate: follow the player.
-        playbackProgress.floatValue = 0.6f
+        play(playbackProgress, durationMs = 10_000L, forMs = 1_000L)
+        playbackProgress.floatValue = 0.2f
         mainClock.advanceTimeByFrame()
-        assertThat(smoothProgress.progress).isWithin(0.01f).of(0.6f)
-        mainClock.advanceTimeBy(1_000L)
-        assertThat(smoothProgress.progress).isWithin(0.01f).of(0.7f)
+        assertThat(smoothProgress.progress).isWithin(0.01f).of(0.2f)
     }
 
     @Test
     fun `smooth progress continues from a seek while playing`() = runAndroidComposeUiTest {
+        val playbackProgress = mutableFloatStateOf(0.2f)
         val smoothProgress = setSmoothPlaybackProgress(
-            playbackProgress = { 0.2f },
+            playbackProgress = { playbackProgress.floatValue },
             isPlaying = true,
             durationMs = 10_000L,
         )
-        mainClock.advanceTimeBy(1_000L)
-        assertThat(smoothProgress.progress).isWithin(0.01f).of(0.3f)
+        play(playbackProgress, durationMs = 10_000L, forMs = 1_000L)
         smoothProgress.seekTo(0.8f)
         assertThat(smoothProgress.progress).isEqualTo(0.8f)
         // The player has not reported the new position yet: the progress must not go back to where it was playing.
         mainClock.advanceTimeByFrame()
         assertThat(smoothProgress.progress).isWithin(0.01f).of(0.8f)
         mainClock.advanceTimeBy(1_000L)
-        assertThat(smoothProgress.progress).isWithin(0.01f).of(0.9f)
+        assertThat(smoothProgress.progress).isWithin(0.015f).of(0.9f)
     }
 
     @Test
@@ -176,13 +207,13 @@ class WaveformPlaybackViewTest : RobolectricTest() {
                 isPlaying = true,
                 durationMs = 10_000L,
             )
-            mainClock.advanceTimeBy(1_000L)
-            assertThat(smoothProgress.progress).isWithin(0.01f).of(0.3f)
+            play(playbackProgress, durationMs = 10_000L, forMs = 1_000L)
+            assertThat(smoothProgress.progress).isWithin(0.015f).of(0.3f)
             // Disabling animations goes back to the latest player sample.
             motionDurationScale.scaleFactor = 0f
             Snapshot.sendApplyNotifications()
             mainClock.advanceTimeByFrame()
-            assertThat(smoothProgress.progress).isEqualTo(0.2f)
+            assertThat(smoothProgress.progress).isEqualTo(playbackProgress.floatValue)
             playbackProgress.floatValue = 0.5f
             Snapshot.sendApplyNotifications()
             mainClock.advanceTimeBy(1_000L)
@@ -191,17 +222,19 @@ class WaveformPlaybackViewTest : RobolectricTest() {
             motionDurationScale.scaleFactor = 1f
             Snapshot.sendApplyNotifications()
             mainClock.advanceTimeBy(1_000L)
-            assertThat(smoothProgress.progress).isWithin(0.01f).of(0.6f)
+            assertThat(smoothProgress.progress).isWithin(0.015f).of(0.6f)
         }
     }
 
     @Test
     fun `smooth progress stops at the end of the media`() = runAndroidComposeUiTest {
+        val playbackProgress = mutableFloatStateOf(0.8f)
         val smoothProgress = setSmoothPlaybackProgress(
-            playbackProgress = { 0.9f },
+            playbackProgress = { playbackProgress.floatValue },
             isPlaying = true,
             durationMs = 1_000L,
         )
+        playbackProgress.floatValue = 0.9f
         mainClock.advanceTimeBy(1_000L)
         assertThat(smoothProgress.progress).isEqualTo(1f)
     }
@@ -235,6 +268,16 @@ class WaveformPlaybackViewTest : RobolectricTest() {
 
 private class TestMotionDurationScale(scaleFactor: Float) : MotionDurationScale {
     override var scaleFactor by mutableFloatStateOf(scaleFactor)
+}
+
+/** Advances the clock with a player that reports its position every 100 ms. */
+private fun AndroidComposeUiTest<ComponentActivity>.play(playbackProgress: MutableFloatState, durationMs: Long, forMs: Long, speed: Float = 1f) {
+    repeat((forMs / 100L).toInt()) {
+        mainClock.advanceTimeBy(100L)
+        playbackProgress.floatValue += 100L * speed / durationMs
+        Snapshot.sendApplyNotifications()
+    }
+    mainClock.advanceTimeByFrame()
 }
 
 /**

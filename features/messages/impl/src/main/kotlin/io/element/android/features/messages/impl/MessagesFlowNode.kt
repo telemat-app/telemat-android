@@ -180,7 +180,7 @@ class MessagesFlowNode(
 ), MessagesEntryPoint.NodeProxy {
     sealed interface NavTarget : Parcelable {
         @Parcelize
-        data class Messages(val focusedEventId: EventId?) : NavTarget
+        data class Messages(val focusedEventId: EventId?, val isAnonymous: Boolean = false) : NavTarget
 
         @Parcelize
         data class MediaViewer(
@@ -407,7 +407,7 @@ class MessagesFlowNode(
                         overlay.show(NavTarget.AvatarPreview(username, avatarUrl, userId))
                     }
                 }
-                val inputs = MessagesNode.Inputs(focusedEventId = navTarget.focusedEventId)
+                val inputs = MessagesNode.Inputs(focusedEventId = navTarget.focusedEventId, isAnonymous = navTarget.isAnonymous)
                 createNode<MessagesNode>(buildContext, listOf(callback, inputs))
             }
             is NavTarget.MediaViewer -> {

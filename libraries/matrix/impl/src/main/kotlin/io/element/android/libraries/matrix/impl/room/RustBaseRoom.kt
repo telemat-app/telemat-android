@@ -35,6 +35,7 @@ import io.element.android.libraries.matrix.impl.room.powerlevels.RoomPowerLevels
 import io.element.android.libraries.matrix.impl.room.powerlevels.RustRoomPermissions
 import io.element.android.libraries.matrix.impl.room.tombstone.map
 import io.element.android.libraries.matrix.impl.roomdirectory.map
+import io.element.android.libraries.matrix.impl.roomlist.LocalReads
 import io.element.android.libraries.matrix.impl.timeline.toRustReceiptType
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +53,7 @@ import timber.log.Timber
 import uniffi.matrix_sdk_base.EncryptionState
 import org.matrix.rustcomponents.sdk.Room as InnerRoom
 
-class RustBaseRoom(
+class RustBaseRoom internal constructor(
     override val sessionId: SessionId,
     internal val deviceId: DeviceId,
     internal val innerRoom: InnerRoom,
@@ -62,6 +63,7 @@ class RustBaseRoom(
     sessionCoroutineScope: CoroutineScope,
     roomInfoMapper: RoomInfoMapper,
     initialRoomInfo: RoomInfo,
+    private val localReads: LocalReads? = null,
 ) : BaseRoom {
     override val roomId = RoomId(innerRoom.id())
 
@@ -216,6 +218,7 @@ class RustBaseRoom(
     }
 
     override suspend fun setUnreadFlag(isUnread: Boolean): Result<Unit> = withContext(roomDispatcher) {
+        if (isUnread) localReads?.forget(roomId)
         runCatchingExceptions {
             innerRoom.setUnreadFlag(isUnread)
         }

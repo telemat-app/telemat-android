@@ -113,13 +113,20 @@ class MessagesNode(
     private val eventContentValidationCache: EventContentValidationCache,
     private val emojiPickerRenderer: EmojiPickerRenderer,
     private val timelineController: TimelineController,
+    private val anonymousViewing: AnonymousViewing,
 ) : Node(buildContext, plugins = plugins), MessagesNavigator, TimelineSelectionOwner {
     data class Inputs(
         val focusedEventId: EventId?,
+        val isAnonymous: Boolean = false,
     ) : NodeInputs
 
     private val inputs = inputs<Inputs>()
     private val callback: Callback = callback()
+
+    init {
+        // Before the presenters start, as they mark the chat as read
+        if (inputs.isAnonymous) anonymousViewing.start()
+    }
 
     private val timelinePresenter = timelinePresenterFactory.create(timelineController = timelineController, this)
     private val presenter = presenterFactory.create(

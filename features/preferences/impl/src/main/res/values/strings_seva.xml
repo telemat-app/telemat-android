@@ -23,4 +23,18 @@
     <string name="screen_settings_photo_groups_collapsed">Always collapsed</string>
     <string name="screen_settings_accounts">Messengers</string>
     <string name="screen_settings_accounts_description">Telegram, WhatsApp, Instagram, Messenger, Signal</string>
+    <string name="screen_settings_section_messengers">Connected messengers</string>
+    <string name="screen_settings_section_privacy">Notifications and privacy</string>
+    <string name="screen_settings_section_chats">Chats</string>
+    <string name="screen_settings_section_voice">Voice messages</string>
+    <string name="screen_settings_section_account">Account</string>
+    <string name="screen_settings_section_help">Help</string>
+    <string name="screen_settings_backup">Chat backup</string>
+    <string name="screen_settings_backup_description">Keeps your encrypted chats readable if you lose this phone</string>
+    <string name="screen_settings_report_problem_description">Sends the app\'s logs along</string>
+    <string name="screen_settings_accent_color">Colour</string>
+    <string name="screen_settings_accent_color_blue">Blue</string>
+    <string name="screen_settings_accent_color_green">Green</string>
+    <string name="screen_settings_accent_color_purple">Purple</string>
+    <string name="screen_settings_accent_color_monochrome">Black and white</string>
 </resources>

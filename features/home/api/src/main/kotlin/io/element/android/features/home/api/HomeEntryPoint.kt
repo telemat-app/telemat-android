@@ -25,7 +25,7 @@ interface HomeEntryPoint : FeatureEntryPoint {
     ): Node
 
     interface Callback : Plugin {
-        fun navigateToRoom(roomId: RoomId, eventId: EventId?, joinedRoom: JoinedRoom?)
+        fun navigateToRoom(roomId: RoomId, eventId: EventId?, joinedRoom: JoinedRoom?, isAnonymous: Boolean)
         fun navigateToCreateRoom()
         fun navigateToCreateSpace()
         fun navigateToSettings()

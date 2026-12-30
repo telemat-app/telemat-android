@@ -39,7 +39,11 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
 import io.element.android.features.preferences.impl.whatsappmedia.WhatsAppMediaRecoveryItem
-import io.element.android.features.preferences.impl.account.PreferencesAccountView
+import io.element.android.features.preferences.impl.account.ManageAccountItems
+import io.element.android.features.preferences.impl.account.ModerationItem
+import io.element.android.features.preferences.impl.account.NotificationsAndBackupItems
+import io.element.android.features.preferences.impl.account.ReportProblemItem
+import io.element.android.features.preferences.impl.account.SignOutItems
 import io.element.android.features.preferences.impl.user.ShareContactBottomSheet
 import io.element.android.features.preferences.impl.user.UserPreferences
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
@@ -114,41 +118,7 @@ fun PreferencesRootView(
                     },
                 matrixUser = state.myUser,
             )
-            // Telemat: the messengers connected through the bridges, without a chat with each bridge's bot.
-            var showAccounts by rememberSaveable { mutableStateOf(false) }
-            ListItem(
-                content = { Text(stringResource(id = R.string.screen_settings_accounts)) },
-                supportingContent = { Text(stringResource(id = R.string.screen_settings_accounts_description)) },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Link())),
-                onClick = { showAccounts = true },
-            )
             val bridgeAccess = state.bridgeAccess
-            if (showAccounts && bridgeAccess != null) {
-                AccountsDialog(access = bridgeAccess, onDismiss = { showAccounts = false })
-            }
-            // Telemat: bug reports and ideas, to the people who run the server.
-            var showFeedback by rememberSaveable { mutableStateOf(false) }
-            ListItem(
-                content = { Text("Report a bug or suggest a feature") },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChatProblem())),
-                onClick = { showFeedback = true },
-            )
-            if (showFeedback && bridgeAccess != null) {
-                FeedbackDialog(access = bridgeAccess, onDismiss = { showFeedback = false })
-            }
-            // Telemat: for the server's admins, a link to make an account on it.
-            if (state.canInviteToServer && bridgeAccess != null) {
-                var showInvite by rememberSaveable { mutableStateOf(false) }
-                ListItem(
-                    content = { Text("Invite to Telemat") },
-                    supportingContent = { Text("A link to make an account on this server") },
-                    leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserAdd())),
-                    onClick = { showInvite = true },
-                )
-                if (showInvite) {
-                    InviteDialog(access = bridgeAccess, onDismiss = { showInvite = false })
-                }
-            }
             var showShareContact by rememberSaveable { mutableStateOf(false) }
             ListItem(
                 content = { Text(stringResource(id = R.string.screen_share_contact_title)) },
@@ -174,37 +144,94 @@ fun PreferencesRootView(
                     onSwitchToSession = onSwitchToSession,
                 )
             }
-            HorizontalDivider(
-                thickness = 8.dp,
-                color = ElementTheme.colors.bgSubtleSecondary,
-            )
-            // Account settings section
-            PreferencesAccountView(
-                state = state.preferencesAccountState,
-                onSecureBackupClick = onSecureBackupClick,
-                onManageAccountClick = onManageAccountClick,
-                onLinkNewDeviceClick = onLinkNewDeviceClick,
-                onOpenRageShake = onOpenRageShake,
-                onModerationAndSafetyClick = onModerationAndSafetyClick,
-                onOpenNotificationSettings = onOpenNotificationSettings,
-                onSignOutClick = onSignOutClick,
-                onDeactivateClick = onDeactivateClick,
-            )
-            // 'App settings' section
-            AppSettingsSection(
+            PreferenceCategory(title = stringResource(R.string.screen_settings_section_messengers)) {
+                // Telemat: the messengers connected through the bridges, without a chat with each bridge's bot.
+                var showAccounts by rememberSaveable { mutableStateOf(false) }
+                ListItem(
+                    content = { Text(stringResource(id = R.string.screen_settings_accounts)) },
+                    supportingContent = { Text(stringResource(id = R.string.screen_settings_accounts_description)) },
+                    leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Link())),
+                    onClick = { showAccounts = true },
+                )
+                if (showAccounts && bridgeAccess != null) {
+                    AccountsDialog(access = bridgeAccess, onDismiss = { showAccounts = false })
+                }
+                WhatsAppMediaRecoveryItem(
+                    state = state.whatsAppMediaRecovery,
+                    onFolderPick = { state.eventSink(PreferencesRootEvent.RecoverWhatsAppMedia(it)) },
+                )
+            }
+            PreferenceCategory(title = stringResource(R.string.screen_settings_section_privacy)) {
+                NotificationsAndBackupItems(
+                    state = state.preferencesAccountState,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onSecureBackupClick = onSecureBackupClick,
+                )
+                ListItem(
+                    content = { Text(stringResource(id = CommonStrings.common_screen_lock)) },
+                    leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Lock())),
+                    onClick = onOpenLockScreenSettings,
+                )
+                ModerationItem(onModerationAndSafetyClick = onModerationAndSafetyClick)
+                if (state.showLocationSettings) {
+                    ListItem(
+                        content = { Text(stringResource(id = CommonStrings.common_location_sharing)) },
+                        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.LocationPin())),
+                        onClick = onOpenLocationSettings,
+                    )
+                }
+            }
+            ChatsSection(
                 state = state,
                 onOpenMessageTextSize = onOpenMessageTextSize,
-                onOpenLockScreenSettings = onOpenLockScreenSettings,
                 onOpenMediaSettings = onOpenMediaSettings,
-                onOpenLocationSettings = onOpenLocationSettings,
             )
-            // General section
-            GeneralSection(
-                state = state,
-                onOpenAbout = onOpenAbout,
-                onOpenAnalytics = onOpenAnalytics,
-                onOpenDeveloperSettings = onOpenDeveloperSettings,
-                onOpenLabs = onOpenLabs,
+            VoiceMessagesSection(state = state)
+            PreferenceCategory(title = stringResource(R.string.screen_settings_section_account)) {
+                ManageAccountItems(
+                    state = state.preferencesAccountState,
+                    onManageAccountClick = onManageAccountClick,
+                    onLinkNewDeviceClick = onLinkNewDeviceClick,
+                )
+                // Telemat: for the server's admins, a link to make an account on it.
+                if (state.canInviteToServer && bridgeAccess != null) {
+                    var showInvite by rememberSaveable { mutableStateOf(false) }
+                    ListItem(
+                        content = { Text("Invite to Telemat") },
+                        supportingContent = { Text("A link to make an account on this server") },
+                        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserAdd())),
+                        onClick = { showInvite = true },
+                    )
+                    if (showInvite) {
+                        InviteDialog(access = bridgeAccess, onDismiss = { showInvite = false })
+                    }
+                }
+            }
+            PreferenceCategory(title = stringResource(R.string.screen_settings_section_help)) {
+                // Telemat: bug reports and ideas, to the people who run the server.
+                var showFeedback by rememberSaveable { mutableStateOf(false) }
+                ListItem(
+                    content = { Text("Report a bug or suggest a feature") },
+                    leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChatProblem())),
+                    onClick = { showFeedback = true },
+                )
+                if (showFeedback && bridgeAccess != null) {
+                    FeedbackDialog(access = bridgeAccess, onDismiss = { showFeedback = false })
+                }
+                ReportProblemItem(state = state.preferencesAccountState, onOpenRageShake = onOpenRageShake)
+                HelpItems(
+                    state = state,
+                    onOpenAbout = onOpenAbout,
+                    onOpenAnalytics = onOpenAnalytics,
+                    onOpenDeveloperSettings = onOpenDeveloperSettings,
+                    onOpenLabs = onOpenLabs,
+                )
+            }
+            HorizontalDivider()
+            SignOutItems(
+                state = state.preferencesAccountState,
+                onSignOutClick = onSignOutClick,
+                onDeactivateClick = onDeactivateClick,
             )
             // Version
             Footer(
@@ -271,15 +298,13 @@ private fun ColumnScope.MultiAccountSection(
 }
 
 @Composable
-private fun AppSettingsSection(
+private fun ChatsSection(
     state: PreferencesRootState,
     onOpenMessageTextSize: () -> Unit,
-    onOpenLockScreenSettings: () -> Unit,
-    onOpenLocationSettings: () -> Unit,
     onOpenMediaSettings: () -> Unit,
 ) {
     PreferenceCategory(
-        title = stringResource(CommonStrings.common_app_settings),
+        title = stringResource(R.string.screen_settings_section_chats),
     ) {
         PreferenceDropdown(
             icon = CompoundIcons.DarkMode(),
@@ -291,6 +316,16 @@ private fun AppSettingsSection(
                 state.eventSink(PreferencesRootEvent.SetTheme(themeOption))
             }
         )
+        AccentColorItem(
+            selected = state.accentColor,
+            onSelect = { state.eventSink(PreferencesRootEvent.SetAccentColor(it)) },
+        )
+        ListItem(
+            content = { Text(stringResource(id = R.string.screen_settings_message_text_size_title)) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TextFormatting())),
+            trailingContent = ListItemContent.Text(state.messageTextSize.toString()),
+            onClick = onOpenMessageTextSize,
+        )
         PreferenceDropdown(
             icon = CompoundIcons.Image(),
             dropDownIcon = CompoundIcons.ChevronUpDown(),
@@ -299,6 +334,19 @@ private fun AppSettingsSection(
             options = PhotoGroupOption.entries.toImmutableList(),
             onSelectOption = { state.eventSink(PreferencesRootEvent.SetPhotoGroups(it)) },
         )
+        ListItem(
+            content = { Text(stringResource(id = CommonStrings.common_media_upload_quality)) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Files())),
+            onClick = onOpenMediaSettings,
+        )
+    }
+}
+
+@Composable
+private fun VoiceMessagesSection(state: PreferencesRootState) {
+    PreferenceCategory(
+        title = stringResource(R.string.screen_settings_section_voice),
+    ) {
         // Turning on either sends audio to the server unencrypted, so it's asked first.
         var askServerTranscription by remember { mutableStateOf<PreferencesRootEvent?>(null) }
         ListItem(
@@ -360,48 +408,17 @@ private fun AppSettingsSection(
                 onDismiss = { askServerTranscription = null },
             )
         }
-        ListItem(
-            content = { Text(stringResource(id = R.string.screen_settings_message_text_size_title)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TextFormatting())),
-            trailingContent = ListItemContent.Text(state.messageTextSize.toString()),
-            onClick = onOpenMessageTextSize,
-        )
-        ListItem(
-            content = { Text(stringResource(id = CommonStrings.common_media_upload_quality)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
-            onClick = onOpenMediaSettings,
-        )
-        WhatsAppMediaRecoveryItem(
-            state = state.whatsAppMediaRecovery,
-            onFolderPick = { state.eventSink(PreferencesRootEvent.RecoverWhatsAppMedia(it)) },
-        )
-        ListItem(
-            content = { Text(stringResource(id = CommonStrings.common_screen_lock)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Lock())),
-            onClick = onOpenLockScreenSettings,
-        )
-        if (state.showLocationSettings) {
-            ListItem(
-                content = { Text(stringResource(id = CommonStrings.common_location_sharing)) },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.LocationPin())),
-                onClick = onOpenLocationSettings,
-            )
-        }
     }
 }
 
 @Composable
-private fun ColumnScope.GeneralSection(
+private fun ColumnScope.HelpItems(
     state: PreferencesRootState,
     onOpenAbout: () -> Unit,
     onOpenAnalytics: () -> Unit,
     onOpenLabs: () -> Unit,
     onOpenDeveloperSettings: () -> Unit,
 ) {
-    HorizontalDivider(
-        thickness = 1.dp,
-        color = ElementTheme.colors.bgSubtleSecondary,
-    )
     if (state.showAnalyticsSettings) {
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_analytics)) },

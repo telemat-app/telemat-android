@@ -40,6 +40,7 @@ import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
+import io.element.android.features.messages.impl.AnonymousViewing
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
@@ -173,6 +174,7 @@ class MessageComposerPresenter(
     getRecentEmojis: GetRecentEmojis,
     private val addRecentEmoji: AddRecentEmoji,
     private val matrixClient: MatrixClient,
+    private val anonymousViewing: AnonymousViewing,
     private val draftSync: DraftSync,
     private val voiceTranscriber: VoiceTranscriber,
 ) : Presenter<MessageComposerState> {
@@ -308,7 +310,7 @@ class MessageComposerPresenter(
             // Declare that the user is not typing anymore when the composer is disposed
             onDispose {
                 sessionCoroutineScope.launch {
-                    if (sendTypingNotifications) {
+                    if (sendTypingNotifications && !anonymousViewing.isActive.value) {
                         room.typingNotice(false)
                     }
                 }
@@ -501,7 +503,7 @@ class MessageComposerPresenter(
                     analyticsService.trackError(event.error)
                 }
                 is MessageComposerEvent.TypingNotice -> {
-                    if (sendTypingNotifications) {
+                    if (sendTypingNotifications && !anonymousViewing.isActive.value) {
                         localCoroutineScope.launch {
                             room.typingNotice(event.isTyping)
                         }

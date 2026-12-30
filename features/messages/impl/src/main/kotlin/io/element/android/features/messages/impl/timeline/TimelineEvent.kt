@@ -28,6 +28,12 @@ sealed interface TimelineEvent {
     data object HideShieldDialog : TimelineEvent
 
     data object MarkAllAsRead : TimelineEvent
+
+    /** The newest messages have been on screen for a while: the unread messages divider isn't needed anymore. */
+    data object OnUnreadSeen : TimelineEvent
+
+    /** The app went to the background: what arrives from now on is unread again. */
+    data object OnTimelineStopped : TimelineEvent
     data class EnterSelectionMode(val action: SelectionAction, val eventId: EventId) : TimelineEvent
     data class ToggleSelection(val eventId: EventId) : TimelineEvent
     data object ExitSelectionMode : TimelineEvent

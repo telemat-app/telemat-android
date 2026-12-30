@@ -10,6 +10,7 @@
 package io.element.android.features.preferences.impl.account
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
@@ -80,7 +81,7 @@ class PreferencesAccountViewTest : RobolectricTest() {
                 aPreferencesAccountState(showSecureBackup = true),
                 onSecureBackupClick = callback,
             )
-            val text = activity!!.getString(CommonStrings.common_encryption)
+            val text = activity!!.getString(R.string.screen_settings_backup)
             onNode(hasText(text) and hasClickAction()).performClick()
         }
     }
@@ -88,7 +89,7 @@ class PreferencesAccountViewTest : RobolectricTest() {
     @Test
     fun `when showSecureBackup is false, item is not shown`() = runAndroidComposeUiTest {
         setView(aPreferencesAccountState(showSecureBackup = false))
-        onNodeWithText(activity!!.getString(CommonStrings.common_encryption)).assertDoesNotExist()
+        onNodeWithText(activity!!.getString(R.string.screen_settings_backup)).assertDoesNotExist()
     }
 
     @Test
@@ -164,16 +165,16 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onDeactivateClick: () -> Unit = EnsureNeverCalled(),
 ) {
     setContent {
-        PreferencesAccountView(
-            state = state,
-            onSecureBackupClick = onSecureBackupClick,
-            onManageAccountClick = onManageAccountClick,
-            onLinkNewDeviceClick = onLinkNewDeviceClick,
-            onOpenRageShake = onOpenRageShake,
-            onModerationAndSafetyClick = onModerationAndSafetyClick,
-            onOpenNotificationSettings = onOpenNotificationSettings,
-            onSignOutClick = onSignOutClick,
-            onDeactivateClick = onDeactivateClick,
-        )
+        Column {
+            ManageAccountItems(state = state, onManageAccountClick = onManageAccountClick, onLinkNewDeviceClick = onLinkNewDeviceClick)
+            NotificationsAndBackupItems(
+                state = state,
+                onOpenNotificationSettings = onOpenNotificationSettings,
+                onSecureBackupClick = onSecureBackupClick,
+            )
+            ModerationItem(onModerationAndSafetyClick = onModerationAndSafetyClick)
+            ReportProblemItem(state = state, onOpenRageShake = onOpenRageShake)
+            SignOutItems(state = state, onSignOutClick = onSignOutClick, onDeactivateClick = onDeactivateClick)
+        }
     }
 }

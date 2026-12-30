@@ -156,7 +156,11 @@ interface AppPreferencesStore {
     /** Single-snapshot read of all sound prefs; used at boot to seed channels without N reads. */
     suspend fun getNotificationSoundChannelConfig(): NotificationSoundChannelConfig
 
-    /** Erases every app preference, so they all fall back to their defaults. */
+    suspend fun setAccentColor(color: AccentColor)
+
+    /** Defaults to [AccentColor.DEFAULT]. */
+    fun getAccentColorFlow(): Flow<AccentColor>
+
     suspend fun setPhotoGroupDisplay(display: PhotoGroupDisplay)
 
     fun getPhotoGroupDisplayFlow(): Flow<PhotoGroupDisplay>
@@ -174,5 +178,6 @@ interface AppPreferencesStore {
 
     fun getServerTranscriptionFlow(): Flow<Boolean>
 
+    /** Erases every app preference, so they all fall back to their defaults. */
     suspend fun reset()
 }
