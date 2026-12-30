@@ -61,4 +61,5 @@
     <string name="screen_chat_search_no_day">No messages from that day on</string>
     <string name="screen_chat_search_nothing">Nothing found</string>
     <string name="screen_chat_search_failed">The search didn\'t work. Check your connection.</string>
+    <string name="screen_room_schedule_unverified_device">Not scheduled: you or someone here has an unverified device. Verify it, or send the message now instead.</string>
 </resources>

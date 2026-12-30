@@ -60,6 +60,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.serialization.json)
+    implementation(libs.commonmark)
+    implementation(libs.commonmark.strikethrough)
     implementation(libs.androidx.lifecycle.process)
 
     testCommonDependencies(libs)

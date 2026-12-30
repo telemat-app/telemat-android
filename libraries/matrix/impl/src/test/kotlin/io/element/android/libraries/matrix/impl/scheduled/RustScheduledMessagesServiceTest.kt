@@ -48,6 +48,17 @@ class RustScheduledMessagesServiceTest {
     }
 
     @Test
+    fun `formats markdown, and leaves plain text alone`() {
+        val html = RustScheduledMessagesService.Companion::markdownToHtml
+        assertThat(html("Bring the **tickets**")).isEqualTo("Bring the <strong>tickets</strong>")
+        assertThat(html("~~old~~ `code`")).isEqualTo("<del>old</del> <code>code</code>")
+        assertThat(html("- a\n- b")).isEqualTo("<ul>\n<li>a</li>\n<li>b</li>\n</ul>")
+        assertThat(html("**a**\n\nb")).isEqualTo("<p><strong>a</strong></p>\n<p>b</p>")
+        assertThat(html("1 < 2 & snake_case_name")).isNull()
+        assertThat(formatted.withBody("*c*").getString("formatted_body")).isEqualTo("<em>c</em>")
+    }
+
+    @Test
     fun `reads the texts older versions kept`() {
         val stored = RustScheduledMessagesService.parseStored(JSONObject("""{"1":"old","2":$formatted}"""))
         assertThat(stored.getValue("1").getString("body")).isEqualTo("old")

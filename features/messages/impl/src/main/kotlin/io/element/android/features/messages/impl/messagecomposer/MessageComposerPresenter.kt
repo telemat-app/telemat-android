@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import io.element.android.features.messages.impl.R
 import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
 import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.snapshotFlow
@@ -655,7 +656,9 @@ class MessageComposerPresenter(
             }
             .onFailure { cause ->
                 Timber.e(cause, "Failed to schedule a message")
-                snackbarDispatcher.post(SnackbarMessage(CommonStrings.error_unknown))
+                // The SDK tells it only in the text of the error.
+                val unverified = cause.message.orEmpty().contains("unsigned devices")
+                snackbarDispatcher.post(SnackbarMessage(if (unverified) R.string.screen_room_schedule_unverified_device else CommonStrings.error_unknown))
             }
     }
 

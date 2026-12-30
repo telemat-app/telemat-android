@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
+import org.commonmark.parser.Parser
+import org.commonmark.renderer.html.HtmlRenderer
 import org.json.JSONObject
 import org.matrix.rustcomponents.sdk.Client
 import org.matrix.rustcomponents.sdk.DelayedEventUpdateAction
@@ -73,13 +76,7 @@ class RustScheduledMessagesService(
     }
 
     override suspend fun schedule(roomId: RoomId, body: String, htmlBody: String?, sendAtMillis: Long): Result<Unit> {
-        val content = JSONObject()
-            .put("msgtype", "m.text")
-            .put("body", body)
-        if (htmlBody != null) {
-            content.put("format", "org.matrix.custom.html").put("formatted_body", htmlBody)
-        }
-        return schedule(roomId, content, sendAtMillis)
+        return schedule(roomId, textContent(body, htmlBody ?: markdownToHtml(body)), sendAtMillis)
     }
 
     private suspend fun schedule(roomId: RoomId, content: JSONObject, sendAtMillis: Long): Result<Unit> =
@@ -100,7 +97,7 @@ class RustScheduledMessagesService(
     override suspend fun replace(delayId: String, body: String, sendAtMillis: Long): Result<Unit> {
         val old = _messages.value.firstOrNull { it.delayId == delayId }
             ?: return Result.failure(IllegalStateException("Not a scheduled message: $delayId"))
-        val content = contents[delayId]?.withBody(body) ?: JSONObject().put("msgtype", "m.text").put("body", body)
+        val content = contents[delayId]?.withBody(body) ?: textContent(body, markdownToHtml(body))
         return schedule(old.roomId, content, sendAtMillis).mapCatching { cancel(delayId).getOrThrow() }
     }
 
@@ -149,10 +146,26 @@ class RustScheduledMessagesService(
         /** The same message with another text; with the same one its formatting stays too. */
         internal fun JSONObject.withBody(body: String): JSONObject {
             if (body == bodyOrNull()) return this
-            return JSONObject(toString()).put("body", body).apply {
-                remove("format")
-                remove("formatted_body")
-            }
+            return JSONObject(toString()).put("body", body).withHtml(markdownToHtml(body))
+        }
+
+        internal fun textContent(body: String, html: String?): JSONObject = JSONObject().put("msgtype", "m.text").put("body", body).withHtml(html)
+
+        private fun JSONObject.withHtml(html: String?): JSONObject = apply {
+            remove("format")
+            remove("formatted_body")
+            if (html != null) put("format", "org.matrix.custom.html").put("formatted_body", html)
+        }
+
+        private val markdownExtensions = listOf(StrikethroughExtension.create())
+        private val markdownParser = Parser.builder().extensions(markdownExtensions).build()
+        private val htmlRenderer = HtmlRenderer.builder().extensions(markdownExtensions).softbreak("<br>\n").build()
+
+        /** The formatting the SDK gives a message sent right away, which it doesn't for delayed events. Null without any. */
+        internal fun markdownToHtml(markdown: String): String? {
+            val html = htmlRenderer.render(markdownParser.parse(markdown)).trim()
+            val inline = html.removePrefix("<p>").removeSuffix("</p>")
+            return if ("<p>" in inline) html else inline.takeIf { '<' in it }
         }
 
         private fun JSONObject.bodyOrNull(): String? = optString("body").takeIf { it.isNotEmpty() }
