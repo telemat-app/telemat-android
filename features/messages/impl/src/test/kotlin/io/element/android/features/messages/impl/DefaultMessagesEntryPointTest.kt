@@ -20,9 +20,11 @@ import io.element.android.features.location.test.FakeLocationService
 import io.element.android.features.location.test.FakeShareLocationEntryPoint
 import io.element.android.features.location.test.FakeShowLocationEntryPoint
 import io.element.android.features.messages.api.MessagesEntryPoint
+import io.element.android.features.messages.impl.nativechat.NativeChats
 import io.element.android.features.messages.impl.pinned.banner.createPinnedEventsTimelineProvider
 import io.element.android.features.messages.impl.timeline.createTimelineController
 import io.element.android.features.poll.test.create.FakeCreatePollEntryPoint
+import io.element.android.libraries.androidutils.filesize.FakeFileSizeFormatter
 import io.element.android.libraries.androidutils.system.DeviceHasVulkanSupport
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.matrix.api.core.EventId
@@ -37,6 +39,7 @@ import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.libraries.matrix.ui.messages.RoomMemberProfilesCache
 import io.element.android.libraries.matrix.ui.messages.RoomNamesCache
 import io.element.android.libraries.mediaviewer.test.FakeMediaViewerEntryPoint
+import io.element.android.libraries.mediaviewer.test.util.FileExtensionExtractorWithoutValidation
 import io.element.android.libraries.textcomposer.mentions.MentionSpanTheme
 import io.element.android.libraries.textcomposer.mentions.MentionSpanUpdater
 import io.element.android.services.analytics.test.FakeAnalyticsService
@@ -87,7 +90,10 @@ class DefaultMessagesEntryPointTest {
                 knockRequestsListEntryPoint = FakeKnockRequestsListEntryPoint(),
                 dateFormatter = FakeDateFormatter(),
                 coroutineDispatchers = testCoroutineDispatchers(),
-                hasVulkanSupport = DeviceHasVulkanSupport(mockk(relaxed = true))
+                hasVulkanSupport = DeviceHasVulkanSupport(mockk(relaxed = true)),
+                nativeChats = NativeChats(mockk(relaxed = true)),
+                fileSizeFormatter = FakeFileSizeFormatter(),
+                fileExtensionExtractor = FileExtensionExtractorWithoutValidation(),
             )
         }
         val callback = object : MessagesEntryPoint.Callback {

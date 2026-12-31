@@ -340,6 +340,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setRoomListView(
             onMenuActionClick = onMenuActionClick,
             onDeclineInviteAndBlockUser = onDeclineInviteAndBlockUser,
             onReportRoomClick = onReportRoomClick,
+            onViewAnonymouslyClick = EnsureNeverCalledWithParam(),
             acceptDeclineInviteView = {},
             leaveRoomView = {},
         )

@@ -151,7 +151,7 @@ class RoomListPresenter(
         }
 
         var isShowingArchive by rememberSaveable { mutableStateOf(false) }
-        val inboxes by remember { inboxDataSource.inboxesFlow }.collectAsState(Inboxes.NONE)
+        val inboxes by remember { inboxDataSource.inboxesFlow }.collectAsState()
         var selectedInboxKey by rememberSaveable { mutableStateOf(Inbox.All.key) }
         // The inbox the list's filter was last set for: until the list has its rooms, it still has the previous one's.
         var appliedInbox by remember { mutableStateOf<Inbox?>(null) }
@@ -437,6 +437,7 @@ class RoomListPresenter(
                     selectedSubspaceId = selectedSubspace?.roomId?.value,
                 )
             },
+            areInboxesLoading = inboxes.isLoading,
             // Same per-room count as the SDK's total unread notifications, so it can be subtracted from it.
             archivedNotificationCount = archivedRooms.sumOf { room ->
                 room.info.numUnreadNotifications.coerceAtLeast(if (room.info.isMarkedUnread) 1 else 0)

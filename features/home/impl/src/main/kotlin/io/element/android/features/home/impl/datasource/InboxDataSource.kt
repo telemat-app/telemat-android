@@ -41,6 +41,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.shareIn
@@ -59,6 +61,9 @@ import kotlinx.coroutines.flow.map
 private const val ALL_ROOMS_PAGE_SIZE = 10_000
 private val ACCOUNTS_REFRESH = 1.minutes
 private val SPACES_REFRESH_DEBOUNCE = 1.seconds
+
+// Enough for the rooms and spaces to load on a cold start.
+private val INBOXES_SETTLE_TIME = 15.seconds
 
 // The topic of the personal space each mautrix bridge creates for its user, e.g. "Your Telegram bridged chats - name".
 private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+?) bridged chats(?: - (.+))?")
@@ -92,6 +97,8 @@ data class Inboxes(
     val accounts: Map<String, List<InboxSummary>> = emptyMap(),
     /** The subspaces of each tab, whose chats are in them rather than in the tab's list. */
     val subspaces: Map<Inbox, List<Subspace>> = emptyMap(),
+    /** Whether it isn't known yet if there are any inboxes. */
+    val isLoading: Boolean = false,
 ) {
     companion object {
         val NONE = Inboxes(emptyList(), emptyMap())
@@ -147,6 +154,7 @@ class InboxDataSource(
     sessionCoroutineScope: CoroutineScope,
     private val sessionStore: SessionStore,
     private val homeserverTokens: HomeserverTokens,
+    private val knownInboxesStore: KnownInboxesStore,
 ) {
     private val sessionId = client.sessionId
 
@@ -253,7 +261,8 @@ class InboxDataSource(
             .toMap()
     }
 
-    val inboxesFlow: Flow<Inboxes> = combine(spaceRoomsFlow, allRoomList.summaries, handlesFlow) { spaceRooms, rooms, handles ->
+    private val loadedInboxesFlow: Flow<Inboxes> = combine(spaceRoomsFlow, allRoomList.summaries, handlesFlow) { spaceRooms, rooms, handles ->
+        if (rooms.isEmpty()) return@combine Inboxes.NONE.copy(isLoading = true)
         // The chats with the bridges' bots have a tab of their own, like the Bots space on the web, and leave the others.
         val botRoomIds = rooms.filter { it.isBridgeBotChat() }.map { it.roomId }.toSet()
         val bridgedRoomIds = spaceRooms.bridged.withRoomsOfBridgeUsers(rooms).mapValues { (_, ids) -> ids - botRoomIds }
@@ -342,6 +351,41 @@ class InboxDataSource(
     }
         .flowOn(coroutineDispatchers.computation)
         .distinctUntilChanged()
+
+    /**
+     * The inboxes, from the start: the tabs of the last time until the rooms and spaces are loaded, which takes some
+     * seconds on a cold start, so that the tabs neither come late nor one by one.
+     */
+    val inboxesFlow: StateFlow<Inboxes> = run {
+        val known = knownInboxesStore.get(sessionId)
+        val isSettled = flow {
+            emit(false)
+            delay(INBOXES_SETTLE_TIME)
+            emit(true)
+        }
+        combine(loadedInboxesFlow, isSettled) { loaded, settled ->
+            if (settled && !loaded.isLoading) loaded.also { knownInboxesStore.set(sessionId, it.summaries) } else loaded.withKnown(known)
+        }
+            .distinctUntilChanged()
+            .flowOn(coroutineDispatchers.computation)
+            .stateIn(sessionCoroutineScope, SharingStarted.Lazily, Inboxes.NONE.withKnown(known))
+    }
+
+    /** With the tabs of the last time that aren't loaded yet, at their places. */
+    private fun Inboxes.withKnown(known: List<InboxSummary>?): Inboxes {
+        val loadedInboxes = summaries.map { it.inbox }
+        val missing = known.orEmpty().filterNot { it.inbox in loadedInboxes }
+        return copy(
+            summaries = if (missing.isEmpty()) {
+                summaries
+            } else {
+                val newOnes = summaries.filterNot { summary -> known.orEmpty().any { it.inbox == summary.inbox } }
+                known.orEmpty().map { tab -> summaries.find { it.inbox == tab.inbox } ?: tab } + newOnes
+            },
+            // No tabs yet, but there may be.
+            isLoading = summaries.isEmpty() && known == null,
+        )
+    }
 
     /** Every room, in the room list's order: for the first chats of a tab before its own list has loaded. */
     val allRoomsFlow: Flow<List<RoomSummary>> = allRoomList.summaries

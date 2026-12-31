@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.qrcode.QrCodeImage
 import kotlinx.coroutines.launch
 
@@ -124,6 +125,8 @@ private fun AccountsScreen(access: BridgeAccess, onClose: () -> Unit) {
 private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: Int, onConnect: () -> Unit) {
     val scope = rememberCoroutineScope()
     var reload by remember { mutableIntStateOf(0) }
+    var disconnecting by remember { mutableStateOf<BridgeLogin?>(null) }
+    var disconnectError by remember { mutableStateOf<String?>(null) }
     val logins by produceState<Result<List<BridgeLogin>>?>(null, refresh, reload) {
         value = runCatching { api.logins(bridge) }
     }
@@ -145,18 +148,31 @@ private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: In
                                 color = if (login.needsAttention) MaterialTheme.colorScheme.error else Color.Unspecified,
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(onClick = {
-                                scope.launch {
-                                    runCatching { api.logout(bridge, login.id) }
-                                    reload++
-                                }
-                            }) { Text("Disconnect", color = MaterialTheme.colorScheme.error) }
+                            TextButton(onClick = { disconnecting = login }) { Text("Disconnect", color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 },
                 onFailure = { Text(it.message.orEmpty(), color = MaterialTheme.colorScheme.error) },
             )
         }
+        disconnectError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+    disconnecting?.let { login ->
+        ConfirmationDialog(
+            title = "Disconnect ${login.name}?",
+            content = "New $name messages won't come to Telemat any more. The chats you have here stay, and nothing changes in $name.",
+            submitText = "Disconnect",
+            destructiveSubmit = true,
+            onSubmitClick = {
+                disconnecting = null
+                scope.launch {
+                    disconnectError = runCatching { api.logout(bridge, login.id) }.exceptionOrNull()
+                        ?.let { "Couldn't disconnect: ${it.message}" }
+                    reload++
+                }
+            },
+            onDismiss = { disconnecting = null },
+        )
     }
 }
 

@@ -331,6 +331,7 @@ private fun HomeScaffold(
                 spaceFiltersState = roomListState.spaceFiltersState,
                 canReportBug = state.canReportBug,
                 inboxState = roomListState.inboxState,
+                areInboxesLoading = roomListState.areInboxesLoading,
                 syncStatus = roomListState.syncStatus,
                 onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
                 onOpenAccounts = { showAccounts = true }.takeIf { roomListAccess != null },

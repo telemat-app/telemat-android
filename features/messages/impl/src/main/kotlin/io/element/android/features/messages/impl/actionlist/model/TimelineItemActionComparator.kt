@@ -19,6 +19,7 @@ class TimelineItemActionComparator : Comparator<TimelineItemAction> {
         TimelineItemAction.Reply,
         TimelineItemAction.ReplyInThread,
         TimelineItemAction.Forward,
+        TimelineItemAction.Transcribe,
         TimelineItemAction.SaveVoiceAsMp3,
         TimelineItemAction.SaveVoiceOriginal,
         TimelineItemAction.SaveVideoMessage,

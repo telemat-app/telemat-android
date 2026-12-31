@@ -8,12 +8,15 @@
 
 package io.element.android.features.home.impl.roomlist
 
+import io.element.android.features.home.impl.inbox.InboxSummary
+import io.element.android.features.home.impl.datasource.KnownInboxesStore
 import com.google.common.truth.Truth.assertThat
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.announcement.test.FakeAnnouncementService
 import io.element.android.features.home.impl.FakeDateTimeObserver
+import io.element.android.features.home.impl.datasource.InboxDataSource
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFactory
 import io.element.android.features.home.impl.filters.RoomListFiltersState
@@ -57,6 +60,7 @@ import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_ID_3
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID_2
+import io.element.android.libraries.matrix.test.FakeHomeserverTokens
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
@@ -785,6 +789,7 @@ class RoomListPresenterTest {
             sessionCoroutineScope = backgroundScope,
             dateTimeObserver = FakeDateTimeObserver(),
             analyticsService = FakeAnalyticsService(),
+            matrixClient = client,
         ),
         searchPresenter = searchPresenter,
         globalSearchPresenter = { aGlobalSearchState() },
@@ -804,5 +809,19 @@ class RoomListPresenterTest {
         coldStartWatcher = FakeAnalyticsColdStartWatcher(),
         featureFlagService = featureFlagService,
         sessionStore = sessionStore,
+        inboxDataSource = InboxDataSource(
+            roomListService = client.roomListService,
+            client = client,
+            coroutineDispatchers = testCoroutineDispatchers(),
+            sessionCoroutineScope = backgroundScope,
+            sessionStore = sessionStore,
+            homeserverTokens = FakeHomeserverTokens(),
+            knownInboxesStore = object : KnownInboxesStore {
+                override fun get(sessionId: SessionId): List<InboxSummary>? = null
+                override fun set(sessionId: SessionId, inboxes: List<InboxSummary>) = Unit
+            },
+        ),
+        syncService = client.syncService,
+        dateFormatter = dateFormatter,
     )
 }

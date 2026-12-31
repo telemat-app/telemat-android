@@ -140,6 +140,7 @@ class RoomListContextMenuTest : RobolectricTest() {
                 canReportRoom = canReportRoom,
                 onRoomSettingsClick = onRoomSettingsClick,
                 onReportRoomClick = onReportRoomClick,
+                onViewAnonymouslyClick = EnsureNeverCalledWithParam(),
                 eventSink = eventSink,
             )
         }

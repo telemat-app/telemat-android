@@ -38,6 +38,8 @@ data class RoomListState(
     val canReportRoom: Boolean,
     val isShowingArchive: Boolean = false,
     val inboxState: InboxState? = null,
+    /** Whether it isn't known yet if there are inboxes: then neither the tabs nor the filters instead of them show. */
+    val areInboxesLoading: Boolean = false,
     val syncStatus: SyncStatus? = null,
     /** The accounts on the messengers, to manage them from the top bar. */
     val bridgeAccounts: BridgeAccounts = BridgeAccounts.NONE,

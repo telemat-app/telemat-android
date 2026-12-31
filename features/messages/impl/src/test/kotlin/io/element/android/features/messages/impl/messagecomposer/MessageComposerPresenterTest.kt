@@ -27,7 +27,10 @@ import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
+import io.element.android.features.messages.impl.fixtures.aVoiceTranscriber
+import io.element.android.features.messages.impl.fixtures.anAnonymousViewing
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
+import io.element.android.features.messages.impl.roundvideo.RoundVideoProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
@@ -73,6 +76,7 @@ import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.A_USER_ID_3
 import io.element.android.libraries.matrix.test.A_USER_ID_4
+import io.element.android.libraries.matrix.test.draft.FakeDraftSync
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
 import io.element.android.libraries.matrix.test.permalink.FakeMentionLinkBuilder
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
@@ -750,7 +754,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
         val presenter = createPresenter(
             isRichTextEditorEnabled = false,
             addRecentEmoji = { addRecentEmojiLambda(it) },
-            matrixClient = FakeMatrixClient(),
         )
         presenter.test {
             val initialState = awaitFirstItem()
@@ -1809,6 +1812,10 @@ class MessageComposerPresenterTest : RobolectricTest() {
         featureFlagService = featureFlagService,
         contentScannerService = { _, _ -> },
         contentValidationCache = InMemoryEventContentValidationCache(),
+        roundVideoProcessor = RoundVideoProcessor(mockk(relaxed = true)),
+        anonymousViewing = anAnonymousViewing(room),
+        draftSync = FakeDraftSync(),
+        voiceTranscriber = aVoiceTranscriber(room),
         dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(emojiPickerPresenter),
         getRecentEmojis = EmptyGetRecentEmojis,

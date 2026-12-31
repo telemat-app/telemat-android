@@ -121,6 +121,7 @@ fun HomeTopBar(
     spaceFiltersState: SpaceFiltersState,
     modifier: Modifier = Modifier,
     inboxState: InboxState? = null,
+    areInboxesLoading: Boolean = false,
     onSelectInbox: (Inbox) -> Unit = {},
     syncStatus: SyncStatus? = null,
     onOpenAccounts: (() -> Unit)? = null,
@@ -260,7 +261,7 @@ fun HomeTopBar(
                             )
                         }
                     }
-                    if (inboxState == null || showFilters || isFiltering) {
+                    if ((inboxState == null && !areInboxesLoading) || showFilters || isFiltering) {
                         RoomListFiltersView(
                             state = filtersState,
                             modifier = Modifier
