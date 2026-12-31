@@ -47,7 +47,8 @@ data class RoomListState(
     val archivedNotificationCount: Long = 0,
     val eventSink: (RoomListEvent) -> Unit,
 ) {
-    val displayFilters = contentState is RoomListContentState.Rooms && !isShowingArchive
+    val displayFilters = !isShowingArchive &&
+        (contentState is RoomListContentState.Rooms || contentState is RoomListContentState.Skeleton && inboxState != null)
 
     sealed interface ContextMenu {
         data object Hidden : ContextMenu
