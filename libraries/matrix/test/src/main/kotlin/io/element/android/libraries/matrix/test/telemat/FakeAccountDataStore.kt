@@ -25,6 +25,9 @@ class FakeAccountDataStore(
 
     override fun changes(type: String): Flow<String> = synced.filter { it.first == type }.map { it.second }
 
+    var awaitSyncedResult: suspend () -> Boolean = { true }
+    override suspend fun awaitSynced(): Boolean = awaitSyncedResult()
+
     suspend fun sync(type: String, content: String) {
         contents[type] = content
         synced.emit(type to content)

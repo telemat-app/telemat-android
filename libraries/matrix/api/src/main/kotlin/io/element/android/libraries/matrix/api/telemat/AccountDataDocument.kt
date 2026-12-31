@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import timber.log.Timber
+import java.io.IOException
 
 /** Reads and writes the account's data, as raw JSON objects by event type. */
 interface AccountDataStore {
@@ -27,6 +28,9 @@ interface AccountDataStore {
 
     /** The contents that come with the sync, also this device's own once the server has them. */
     fun changes(type: String): Flow<String>
+
+    /** Returns once what the account has is here, which takes a moment after signing in; false when it doesn't come. */
+    suspend fun awaitSynced(): Boolean
 }
 
 /**
@@ -52,12 +56,7 @@ internal class AccountDataDocument(
             store.changes(type).collect { raw -> parse(raw)?.let(::onSynced) }
         }
         scope.launch {
-            val stored = store.get(type)
-                .onFailure { Timber.w(it, "Failed to read $type") }
-                .getOrNull()
-                ?.let(::parse)
-            // Unless a newer one came with the sync meanwhile.
-            if (stored != null) _content.compareAndSet(EMPTY, stored)
+            readStored()
             isLoaded.complete(Unit)
         }
     }
@@ -71,6 +70,11 @@ internal class AccountDataDocument(
     suspend fun change(edit: (JsonObject) -> JsonObject): Result<Unit> {
         isLoaded.await()
         return changing.withLock {
+            // What other devices wrote may only not be here yet, and this would replace it.
+            if (_content.value == EMPTY) {
+                if (!store.awaitSynced()) return@withLock Result.failure(IOException("Not synced yet"))
+                readStored()
+            }
             val before = _content.value
             val after = edit(before)
             if (after == before) return@withLock Result.success(Unit)
@@ -82,6 +86,15 @@ internal class AccountDataDocument(
                     synchronized(pending) { pending -= after }
                 }
         }
+    }
+
+    private suspend fun readStored() {
+        val stored = store.get(type)
+            .onFailure { Timber.w(it, "Failed to read $type") }
+            .getOrNull()
+            ?.let(::parse)
+        // Unless a newer one came with the sync meanwhile.
+        if (stored != null) _content.compareAndSet(EMPTY, stored)
     }
 
     private fun onSynced(synced: JsonObject) {

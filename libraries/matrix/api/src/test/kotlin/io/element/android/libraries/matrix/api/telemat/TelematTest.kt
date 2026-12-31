@@ -64,6 +64,20 @@ class TelematTest {
     }
 
     @Test
+    fun `a change before the first sync doesn't replace what the account has`() = runTest {
+        val settings = AccountSettings(AccountDataDocument("s", store, eager()), eager())
+        store.awaitSyncedResult = { false }
+        assertThat(settings.setUndoSend(UndoSend.All).isFailure).isTrue()
+        assertThat(store.contents).isEmpty()
+        store.awaitSyncedResult = {
+            store.contents["s"] = """{"quick_replies":["One"]}"""
+            true
+        }
+        settings.setUndoSend(UndoSend.All)
+        assertThat(store.contents["s"]).isEqualTo("""{"quick_replies":["One"],"undo_send":"all"}""")
+    }
+
+    @Test
     fun `chats with the same number are one person, unless taken apart`() {
         val chats = listOf(PersonChat("a", "1"), PersonChat("b", "1"), PersonChat("c", null), PersonChat("d", "2"))
         assertThat(groupChats(chats, StoredPeople()).keys).containsExactly("a", "b")

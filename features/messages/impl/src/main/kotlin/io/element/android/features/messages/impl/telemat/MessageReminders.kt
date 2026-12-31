@@ -17,6 +17,7 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.telemat.RemindersState
+import io.element.android.libraries.matrix.api.telemat.isOneToOne
 import io.element.android.libraries.matrix.ui.reminders.ReminderActions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,8 +65,9 @@ class MessageReminders(
         client.sessionCoroutineScope.launch { reminders.onReply(eventId) }
     }
 
-    /** A reaction can be the answer. */
+    /** A reaction can be the answer to the other person. */
     fun onReaction() {
+        if (!room.info().isOneToOne) return
         client.sessionCoroutineScope.launch { reminders.onReaction(room.roomId) }
     }
 }
