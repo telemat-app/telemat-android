@@ -192,6 +192,7 @@ fun PreferencesRootView(
                 settings = state.assistant,
                 onAllowedChange = { state.eventSink(PreferencesRootEvent.SetAssistantAllowed(it)) },
                 onLanguageChange = { state.eventSink(PreferencesRootEvent.SetAssistantLanguage(it)) },
+                onCallSummaryChange = { state.eventSink(PreferencesRootEvent.SetCallSummary(it)) },
             )
             PreferenceCategory(title = stringResource(R.string.screen_settings_section_account)) {
                 ManageAccountItems(

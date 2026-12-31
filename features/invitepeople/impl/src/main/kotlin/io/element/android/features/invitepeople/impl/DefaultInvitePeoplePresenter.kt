@@ -72,6 +72,7 @@ private const val MAX_SUGGESTIONS_COUNT = 5
 class DefaultInvitePeoplePresenter(
     @Assisted private val joinedRoom: JoinedRoom?,
     @Assisted private val roomId: RoomId,
+    @Assisted private val intoDm: Boolean,
     private val userRepository: UserRepository,
     private val coroutineDispatchers: CoroutineDispatchers,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
@@ -81,7 +82,7 @@ class DefaultInvitePeoplePresenter(
     @AssistedFactory
     @ContributesBinding(SessionScope::class)
     interface Factory : InvitePeoplePresenter.Factory {
-        override fun create(joinedRoom: JoinedRoom?, roomId: RoomId): DefaultInvitePeoplePresenter
+        override fun create(joinedRoom: JoinedRoom?, roomId: RoomId, intoDm: Boolean): DefaultInvitePeoplePresenter
     }
 
     @Composable
@@ -215,7 +216,7 @@ class DefaultInvitePeoplePresenter(
                     } else {
                         room.dataOrNull()?.let {
                             sessionCoroutineScope.launch {
-                                if (it.isDm()) {
+                                if (it.isDm() && !intoDm) {
                                     createRoomFromDm(it, selectedUsers.value, createRoomFromDmAction)
                                 } else {
                                     sendInvites(it, selectedUsers.value, sendInvitesAction)

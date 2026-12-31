@@ -7,18 +7,13 @@
 
 package io.element.android.features.messages.impl.voicemessages.save
 
-import android.content.ContentValues
 import android.content.Context
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
-import androidx.annotation.RequiresApi
 import dev.zacsweers.metro.Inject
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContentWithAttachment
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
-import io.element.android.libraries.androidutils.file.saveWithUniqueFileName
+import io.element.android.libraries.androidutils.file.saveToDownloads
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.annotations.ApplicationContext
@@ -27,8 +22,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.getDisplayNam
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
-import java.io.IOException
-import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -79,7 +72,7 @@ class VoiceMessageSaver(
             val converted = File.createTempFile("voice", ".mp3", context.cacheDir)
             try {
                 converted.outputStream().buffered().use { convertToMp3(source, it) }
-                saveToDownloads(converted, event.fileName(VOICE_MESSAGE, "mp3"), "audio/mpeg")
+                context.saveToDownloads(converted, event.fileName(VOICE_MESSAGE, "mp3"), "audio/mpeg")
             } finally {
                 converted.delete()
             }
@@ -91,7 +84,7 @@ class VoiceMessageSaver(
 
     private suspend fun saveOriginal(event: TimelineItem.Event, content: TimelineItemEventContentWithAttachment, kind: String, extension: String) =
         withDownloaded(content) { source ->
-            saveToDownloads(source, event.fileName(kind, extension), content.mimeType.substringBefore(';'))
+            context.saveToDownloads(source, event.fileName(kind, extension), content.mimeType.substringBefore(';'))
         }
 
     private suspend fun withDownloaded(content: TimelineItemEventContentWithAttachment, save: suspend (File) -> Unit): Result<Unit> =
@@ -103,31 +96,4 @@ class VoiceMessageSaver(
 
     private fun TimelineItem.Event.fileName(kind: String, extension: String) =
         messageFileName(kind, senderProfile.getDisplayName(), sentTimeMillis, extension)
-
-    private fun saveToDownloads(file: File, name: String, mimeType: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveWithMediaStore(file, name, mimeType)
-        } else {
-            val target = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name)
-            target.outputStream().use { file.copyTo(it) }
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun saveWithMediaStore(file: File, name: String, mimeType: String) {
-        val resolver = context.contentResolver
-        val uri = saveWithUniqueFileName(name) { displayName ->
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            }
-            resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-        } ?: throw IOException("Unable to create the file in the downloads")
-        checkNotNull(resolver.openOutputStream(uri)).use { file.copyTo(it) }
-    }
-
-    private fun File.copyTo(output: OutputStream) {
-        inputStream().use { it.copyTo(output) }
-    }
 }

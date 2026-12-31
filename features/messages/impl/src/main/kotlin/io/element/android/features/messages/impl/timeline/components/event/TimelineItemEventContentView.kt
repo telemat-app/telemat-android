@@ -163,6 +163,10 @@ fun TimelineItemEventContentView(
                     failure = content.notBridged,
                     onContentLayoutChange = calculatedOnContentLayoutChange,
                 )
+                is TimelineItemTextContent if callTranscript(content.body) != null -> TimelineItemCallTranscriptView(
+                    transcript = remember(content.body) { callTranscript(content.body)!! },
+                    eventId = eventId,
+                )
                 is TimelineItemTextContent if autoTranscriptText(content.body) != null -> TimelineItemAutoTranscriptView(
                     text = autoTranscriptText(content.body).orEmpty(),
                 )

@@ -912,6 +912,7 @@ fun TestScope.createDefaultInvitePeoplePresenter(
         givenRoomMembersState(roomMembersState)
     },
     roomId: RoomId = A_ROOM_ID,
+    intoDm: Boolean = false,
     userRepository: UserRepository = FakeUserRepository(),
     coroutineDispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
     appErrorStateService: AppErrorStateService = FakeAppErrorStateService(),
@@ -920,6 +921,7 @@ fun TestScope.createDefaultInvitePeoplePresenter(
     return DefaultInvitePeoplePresenter(
         joinedRoom = joinedRoom,
         roomId = roomId,
+        intoDm = intoDm,
         userRepository = userRepository,
         coroutineDispatchers = coroutineDispatchers,
         sessionCoroutineScope = backgroundScope,

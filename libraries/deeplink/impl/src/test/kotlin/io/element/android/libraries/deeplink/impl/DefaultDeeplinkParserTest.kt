@@ -65,6 +65,12 @@ class DefaultDeeplinkParserTest : RobolectricTest() {
     }
 
     @Test
+    fun `a link to a room's invites`() {
+        assertThat(DefaultDeeplinkParser().getFromIntent(createIntent("$A_URI_WITH_ROOM?invite=1")))
+            .isEqualTo(DeeplinkData.Room(A_SESSION_ID, A_ROOM_ID, null, null, isInvite = true))
+    }
+
+    @Test
     fun `error cases`() {
         val sut = DefaultDeeplinkParser()
         // Bad scheme

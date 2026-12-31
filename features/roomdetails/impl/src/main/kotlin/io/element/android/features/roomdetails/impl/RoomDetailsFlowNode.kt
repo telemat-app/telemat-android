@@ -106,7 +106,10 @@ class RoomDetailsFlowNode(
         data object RoomDetailsEdit : NavTarget
 
         @Parcelize
-        data object InviteMembers : NavTarget
+        data class InviteMembers(
+            /** Invite to the chat of two itself, rather than to a new group. */
+            val intoDm: Boolean = false,
+        ) : NavTarget
 
         @Parcelize
         data class RoomNotificationSettings(
@@ -189,7 +192,7 @@ class RoomDetailsFlowNode(
                     }
 
                     override fun navigateToInviteMembers() {
-                        backstack.push(NavTarget.InviteMembers)
+                        backstack.push(NavTarget.InviteMembers())
                     }
 
                     override fun navigateToRoomNotificationSettings() {
@@ -256,7 +259,7 @@ class RoomDetailsFlowNode(
                     }
 
                     override fun navigateToInviteMembers() {
-                        backstack.push(NavTarget.InviteMembers)
+                        backstack.push(NavTarget.InviteMembers())
                     }
 
                     override fun navigateToAvatarPreview(username: String, avatarUrl: String, userId: UserId) {
@@ -270,7 +273,7 @@ class RoomDetailsFlowNode(
                 roomDetailsEditEntryPoint.createNode(this, buildContext)
             }
 
-            NavTarget.InviteMembers -> {
+            is NavTarget.InviteMembers -> {
                 val callback = object : RoomInviteMembersNode.Callback {
                     override fun openCreatedRoom(roomId: RoomId) {
                         navigateUp()
@@ -284,7 +287,7 @@ class RoomDetailsFlowNode(
                         }
                     }
                 }
-                createNode<RoomInviteMembersNode>(buildContext, plugins = listOf(callback))
+                createNode<RoomInviteMembersNode>(buildContext, plugins = listOf(RoomInviteMembersNode.Inputs(navTarget.intoDm), callback))
             }
 
             is NavTarget.RoomNotificationSettings -> {

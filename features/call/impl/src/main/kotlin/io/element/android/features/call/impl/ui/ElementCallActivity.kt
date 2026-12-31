@@ -29,8 +29,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.core.app.PictureInPictureModeChangedInfo
 import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,6 +49,9 @@ import io.element.android.features.call.impl.pip.PictureInPicturePresenter
 import io.element.android.features.call.impl.pip.PictureInPictureState
 import io.element.android.features.call.impl.pip.PipView
 import io.element.android.features.call.impl.services.CallForegroundService
+import io.element.android.features.call.impl.telemat.CallRequest
+import io.element.android.features.call.impl.telemat.CallTools
+import io.element.android.features.call.impl.telemat.ScreenShare
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.androidutils.browser.ConsoleMessageLogger
 import io.element.android.libraries.androidutils.media.setAspectRatioFromOrientation
@@ -54,8 +59,11 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.bindings
 import io.element.android.libraries.audio.api.AudioFocus
 import io.element.android.libraries.audio.api.AudioFocusRequester
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.deeplink.api.DeepLinkCreator
+import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
 import io.element.android.libraries.designsystem.utils.hasCompactHeightWindowSize
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -76,12 +84,21 @@ class ElementCallActivity :
     @Inject lateinit var buildMeta: BuildMeta
     @Inject lateinit var audioFocus: AudioFocus
     @Inject lateinit var consoleMessageLogger: ConsoleMessageLogger
+    @Inject lateinit var deepLinkCreator: DeepLinkCreator
 
     private lateinit var presenter: Presenter<CallScreenState>
 
     private var requestPermissionCallback: RequestPermissionCallback? = null
 
     private val requestPermissionsLauncher = registerPermissionResultLauncher()
+
+    private var tools: CallTools? = null
+    private val screenShare = ScreenShare(
+        activity = this,
+        onFrame = { tools?.onScreenFrame(it) },
+        onEnded = { tools?.onScreenShareEnded(it) },
+        onAskingChange = { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setPipParams() },
+    )
 
     private val webViewTarget = mutableStateOf<CallData?>(null)
 
@@ -157,6 +174,7 @@ class ElementCallActivity :
                             setCallIsActive()
                         }
                     }
+                    HandleCallRequests(state.tools, pipState)
                     CallScreenView(
                         state = state,
                         pipState = pipState,
@@ -171,6 +189,50 @@ class ElementCallActivity :
                 }
             }
         }
+    }
+
+    /** What's asked for in the call's page that takes the screen or the rest of the app. */
+    @Composable
+    private fun HandleCallRequests(tools: CallTools?, pipState: PictureInPictureState) {
+        var inviteToChatWith by remember { mutableStateOf<String?>(null) }
+        val pipEventSink by rememberUpdatedState(pipState.eventSink)
+        fun invite() {
+            // The call goes on in its little window.
+            pipEventSink(PictureInPictureEvent.EnterPictureInPicture)
+            openInvites()
+        }
+        LaunchedEffect(tools) {
+            this@ElementCallActivity.tools = tools
+            tools?.requests?.collect { request ->
+                when (request) {
+                    CallRequest.StartScreenShare -> screenShare.start()
+                    CallRequest.StopScreenShare -> screenShare.stop()
+                    is CallRequest.Invite -> if (request.otherName == null) invite() else inviteToChatWith = request.otherName
+                }
+            }
+        }
+        inviteToChatWith?.let { name ->
+            ConfirmationDialog(
+                title = "Add people to this chat?",
+                content = "This is your chat with $name. Whoever you invite joins the chat too, not only the call: " +
+                    "they see what's written in it from then on, and may see earlier messages.",
+                submitText = "Choose people",
+                onSubmitClick = {
+                    inviteToChatWith = null
+                    invite()
+                },
+                onDismiss = { inviteToChatWith = null },
+            )
+        }
+    }
+
+    private fun openInvites() {
+        val call = webViewTarget.value ?: return
+        val link = deepLinkCreator.create(call.sessionId, call.roomId, null, null) + "?invite=1"
+        val intent = Intent(Intent.ACTION_VIEW, link.toUri())
+            .setClassName(this, "io.element.android.x.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatchingExceptions { startActivity(intent) }.onFailure { Timber.tag(loggerTag.value).e(it, "Couldn't open the chat's invites") }
     }
 
     private fun setCallIsActive() {
@@ -189,7 +251,7 @@ class ElementCallActivity :
         val pipEventSink by rememberUpdatedState(pipState.eventSink)
         DisposableEffect(Unit) {
             val listener = Runnable {
-                if (requestPermissionCallback != null) {
+                if (requestPermissionCallback != null || screenShare.isAsking) {
                     Timber.tag(loggerTag.value).w("Ignoring onUserLeaveHint event because user is asked to grant permissions")
                 } else {
                     pipEventSink(PictureInPictureEvent.EnterPictureInPicture)
@@ -225,6 +287,7 @@ class ElementCallActivity :
 
     override fun onDestroy() {
         super.onDestroy()
+        screenShare.stop()
         audioFocus.releaseAudioFocus()
         CallForegroundService.stop(this)
         pictureInPicturePresenter.setPipView(null)
@@ -316,7 +379,7 @@ class ElementCallActivity :
             .setAspectRatioFromOrientation(orientation)
             .apply {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    setAutoEnterEnabled(true)
+                    setAutoEnterEnabled(!screenShare.isAsking)
                 }
             }
             .build()

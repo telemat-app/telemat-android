@@ -138,6 +138,11 @@ class JoinedRoomFlowNode(
             .attachThread(threadId, focusedEventId)
     }
 
+    suspend fun attachInvitePeople() {
+        waitForChildAttached<JoinedRoomLoadedFlowNode>()
+            .attachInvitePeople()
+    }
+
     @Composable
     override fun View(modifier: Modifier) {
         BackstackView(

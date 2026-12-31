@@ -20,10 +20,12 @@ interface InvitePeoplePresenter : Presenter<InvitePeopleState> {
         /**
          * @param joinedRoom the room to invite into, or `null` when the room does not exist yet, as when inviting from a direct message.
          * @param roomId the id of the room to invite into.
+         * @param intoDm whether a direct message gets the people itself, rather than a new group with them.
          */
         fun create(
             joinedRoom: JoinedRoom?,
             roomId: RoomId,
+            intoDm: Boolean = false,
         ): InvitePeoplePresenter
     }
 }

@@ -17,13 +17,6 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
  * `app.telemat.settings` account data (telemat-server docs/FORMAT.md), and copied to this device's preferences.
  */
 object TelematSettings {
-    /** The languages offered for transcription, by their ISO 639-1 codes, which Whisper knows them by. */
-    val LANGUAGES = listOf(
-        "uk" to "Ukrainian", "en" to "English", "ru" to "Russian", "cs" to "Czech", "sk" to "Slovak", "pl" to "Polish",
-        "de" to "German", "fr" to "French", "es" to "Spanish", "it" to "Italian", "pt" to "Portuguese", "nl" to "Dutch",
-        "tr" to "Turkish", "vi" to "Vietnamese", "ar" to "Arabic", "zh" to "Chinese", "ja" to "Japanese",
-    )
-
     /**
      * The languages the user's voice messages are in, and those speech is never taken to be in (e.g. Russian, so
      * Ukrainian isn't written as Russian): the server's speech-to-text reads them from the account.

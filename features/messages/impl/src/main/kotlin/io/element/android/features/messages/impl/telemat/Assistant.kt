@@ -83,6 +83,13 @@ sealed interface CatchUp {
     data class Done(val text: String, val count: Int, val since: Long?) : CatchUp
 }
 
+/** The summary of a call, asked for on its transcript. */
+sealed interface CallSummary {
+    data object Loading : CallSummary
+    data object Failed : CallSummary
+    data class Done(val text: String) : CallSummary
+}
+
 /** The languages the server's assistant knows, empty when it has none; the same in every chat, so asked only once. */
 @SingleIn(SessionScope::class)
 @Inject
@@ -162,6 +169,22 @@ class Assistant(
     }
 
     fun hideTranslation(eventId: EventId) = _translations.update { it - eventId }
+
+    private val _callSummaries = MutableStateFlow<Map<EventId, CallSummary>>(emptyMap())
+
+    /** Summaries of calls asked for here, only for this user. */
+    val callSummaries: StateFlow<Map<EventId, CallSummary>> = _callSummaries.asStateFlow()
+
+    fun sumUpCall(eventId: EventId, lines: List<Pair<String, String>>) = withConsent {
+        _callSummaries.update { it + (eventId to CallSummary.Loading) }
+        scope.launch {
+            val messages = JSONArray(lines.map { (sender, text) -> JSONObject().put("sender", sender).put("text", text) })
+            val result = runCatchingExceptions {
+                request("summary", JSONObject().put("messages", messages).put("kind", "call").put("to", language())).getString("text")
+            }.onFailure { Timber.w(it, "Failed to sum up a call") }
+            _callSummaries.update { it + (eventId to result.fold({ text -> CallSummary.Done(text) }, { CallSummary.Failed })) }
+        }
+    }
 
     /** Sums up the messages after the read marker. */
     fun startCatchUp() = withConsent {

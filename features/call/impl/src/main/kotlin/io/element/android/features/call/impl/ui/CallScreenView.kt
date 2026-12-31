@@ -8,10 +8,6 @@
 
 package io.element.android.features.call.impl.ui
 
-import io.element.android.features.call.impl.transcription.addCallTap
-import io.element.android.features.call.impl.transcription.setCallTranscription
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.seconds
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -42,6 +38,9 @@ import io.element.android.features.call.impl.R
 import io.element.android.features.call.impl.pip.PictureInPictureEvent
 import io.element.android.features.call.impl.pip.PictureInPictureState
 import io.element.android.features.call.impl.pip.aPictureInPictureState
+import io.element.android.features.call.impl.telemat.addCallTap
+import io.element.android.features.call.impl.telemat.postScreenFrame
+import io.element.android.features.call.impl.telemat.postToCallTap
 import io.element.android.features.call.impl.utils.InvalidAudioDeviceReason
 import io.element.android.features.call.impl.utils.WebViewAudioManager
 import io.element.android.features.call.impl.utils.WebViewPipController
@@ -53,6 +52,7 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 typealias RequestPermissionCallback = (Array<String>) -> Unit
@@ -70,13 +70,11 @@ internal fun CallScreenView(
     modifier: Modifier = Modifier,
 ) {
     var callWebView by remember { mutableStateOf<WebView?>(null) }
-    // Element Call's page can load at any time: it's told again and again whether to transcribe the user's voice.
-    LaunchedEffect(callWebView, state.transcribe) {
+    LaunchedEffect(callWebView, state.tools) {
         val webView = callWebView ?: return@LaunchedEffect
-        while (true) {
-            webView.setCallTranscription(state.transcribe)
-            delay(2.seconds)
-        }
+        val tools = state.tools ?: return@LaunchedEffect
+        launch { tools.toPage.collect { webView.postToCallTap(it) } }
+        launch { tools.screenFrames.collect { webView.postScreenFrame(it) } }
     }
 
     fun handleBack(fromNative: Boolean = false) {
@@ -124,7 +122,7 @@ internal fun CallScreenView(
             onCreateWebView = { webView ->
                 callWebView = webView
                 webView.addBackHandler(onBackPressed = ::handleBack)
-                webView.addCallTap { base64, start, end -> state.eventSink(CallScreenEvent.TranscriptAudio(base64, start, end)) }
+                state.tools?.let { webView.addCallTap(it) }
                 val interceptor = WebViewWidgetMessageInterceptor(
                     webView = webView,
                     onUrlLoaded = { url ->

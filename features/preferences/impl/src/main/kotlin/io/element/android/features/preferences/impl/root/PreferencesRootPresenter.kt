@@ -206,6 +206,9 @@ class PreferencesRootPresenter(
                 is PreferencesRootEvent.SetAssistantLanguage -> sessionCoroutineScope.launch {
                     matrixClient.telemat.settings.setAssistantLanguage(event.code)
                 }
+                is PreferencesRootEvent.SetCallSummary -> sessionCoroutineScope.launch {
+                    matrixClient.telemat.settings.setCallSummary(event.isEnabled)
+                }
                 is PreferencesRootEvent.OnVersionInfoClick -> {
                     showDeveloperSettingsProvider.unlockDeveloperSettings(coroutineScope)
                 }
@@ -235,7 +238,12 @@ class PreferencesRootPresenter(
             serverTranscription = serverTranscription,
             transcriptionLanguages = transcriptionLanguages,
             undoSend = UndoSendOption.of(accountSettings.undoSend),
-            assistant = AssistantSettings(accountSettings.serverAssistant, accountSettings.assistantLanguage, assistantLanguages),
+            assistant = AssistantSettings(
+                isAllowed = accountSettings.serverAssistant,
+                language = accountSettings.assistantLanguage,
+                languages = assistantLanguages,
+                isSummingUpCalls = accountSettings.callSummary == true,
+            ),
             bridgeAccess = bridgeAccess,
             canInviteToServer = canInviteToServer,
             availableThemeOptions = availableThemeOptions,

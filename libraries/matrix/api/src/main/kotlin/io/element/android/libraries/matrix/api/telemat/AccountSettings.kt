@@ -29,6 +29,16 @@ enum class UndoSend(val key: String) {
     All("all"),
 }
 
+/** The languages offered for transcription, by their ISO 639-1 codes, which Whisper knows them by. */
+val TRANSCRIPTION_LANGUAGES = listOf(
+    "uk" to "Ukrainian", "en" to "English", "ru" to "Russian", "cs" to "Czech", "sk" to "Slovak", "pl" to "Polish",
+    "de" to "German", "fr" to "French", "es" to "Spanish", "it" to "Italian", "pt" to "Portuguese", "nl" to "Dutch",
+    "tr" to "Turkish", "vi" to "Vietnamese", "ar" to "Arabic", "zh" to "Chinese", "ja" to "Japanese",
+)
+
+/** How calls are recorded, and whether to send the recording to the chat or save it on the device. */
+data class CallRecordingSetting(val withPicture: Boolean = true, val toChat: Boolean = true)
+
 /** The settings that follow the account; null for those never set. */
 data class AccountSettingsValues(
     val sendVoiceTranscript: Boolean? = null,
@@ -45,6 +55,10 @@ data class AccountSettingsValues(
     val serverAssistant: Boolean? = null,
     /** The language to translate to; null for the app's. */
     val assistantLanguage: String? = null,
+    /** Whether the server sums up the user's transcribed calls; null until asked. */
+    val callSummary: Boolean? = null,
+    /** Null until the first recording. */
+    val callRecording: CallRecordingSetting? = null,
 )
 
 class AccountSettings internal constructor(private val document: AccountDataDocument, scope: CoroutineScope) {
@@ -85,6 +99,14 @@ class AccountSettings internal constructor(private val document: AccountDataDocu
 
     suspend fun setAssistantLanguage(code: String) = set("assistant_language" to JsonPrimitive(code))
 
+    suspend fun setCallSummary(enabled: Boolean) = set("call_summary" to JsonPrimitive(enabled))
+
+    suspend fun setCallRecording(value: CallRecordingSetting) = set(
+        "call_recording" to JsonObject(
+            mapOf("picture" to JsonPrimitive(value.withPicture), "to" to JsonPrimitive(if (value.toChat) "chat" else "device"))
+        )
+    )
+
     private suspend fun set(vararg values: Pair<String, JsonElement>): Result<Unit> = document.change { JsonObject(it + values) }
 }
 
@@ -101,6 +123,10 @@ private fun parseSettings(settings: JsonObject) = AccountSettingsValues(
         .toMap(),
     serverAssistant = settings["server_assistant"].boolean(),
     assistantLanguage = settings["assistant_language"].string(),
+    callSummary = settings["call_summary"].boolean(),
+    callRecording = (settings["call_recording"] as? JsonObject)?.let {
+        CallRecordingSetting(withPicture = it["picture"].boolean() != false, toChat = it["to"].string() != "device")
+    },
 )
 
 private fun JsonObject.toNotifyHours(): NotifyHours? {

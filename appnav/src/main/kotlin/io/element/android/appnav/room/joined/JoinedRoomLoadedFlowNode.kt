@@ -192,6 +192,9 @@ class JoinedRoomLoadedFlowNode(
             NavTarget.RoomMemberList -> {
                 createRoomDetailsNode(buildContext, RoomDetailsEntryPoint.InitialTarget.RoomMemberList)
             }
+            NavTarget.InvitePeople -> {
+                createRoomDetailsNode(buildContext, RoomDetailsEntryPoint.InitialTarget.InvitePeople)
+            }
             NavTarget.Space -> {
                 createSpaceNode(buildContext)
             }
@@ -293,6 +296,9 @@ class JoinedRoomLoadedFlowNode(
         data object RoomMemberList : NavTarget
 
         @Parcelize
+        data object InvitePeople : NavTarget
+
+        @Parcelize
         data class RoomMemberDetails(val userId: UserId) : NavTarget
 
         @Parcelize
@@ -307,6 +313,10 @@ class JoinedRoomLoadedFlowNode(
             navTarget is NavTarget.Messages
         }
         (messageNode as? MessagesEntryPoint.NodeProxy)?.attachThread(threadId, focusedEventId)
+    }
+
+    fun attachInvitePeople() {
+        backstack.push(NavTarget.InvitePeople)
     }
 
     @Composable

@@ -770,7 +770,10 @@ class RootFlowNode(
                     roomIdOrAlias = deeplinkData.roomId.toRoomIdOrAlias(),
                     initialElement = RoomNavigationTarget.Root(eventId = deeplinkData.threadId?.asEventId() ?: deeplinkData.eventId),
                     clearBackstack = true,
-                ).maybeAttachThread(deeplinkData.threadId, deeplinkData.eventId)
+                ).run {
+                    maybeAttachThread(deeplinkData.threadId, deeplinkData.eventId)
+                    if (deeplinkData.isInvite) attachInvitePeople()
+                }
             }
         }
     }

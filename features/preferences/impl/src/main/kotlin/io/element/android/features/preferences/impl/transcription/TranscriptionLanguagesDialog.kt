@@ -31,10 +31,11 @@ import io.element.android.features.preferences.impl.TelematSettings
 import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
+import io.element.android.libraries.matrix.api.telemat.TRANSCRIPTION_LANGUAGES
 
 /** A summary of the transcription languages, e.g. "Ukrainian, English · never Russian", or "Any language". */
 internal fun TelematSettings.Languages.summary(): String {
-    fun names(codes: List<String>) = codes.joinToString { code -> TelematSettings.LANGUAGES.firstOrNull { it.first == code }?.second ?: code }
+    fun names(codes: List<String>) = codes.joinToString { code -> TRANSCRIPTION_LANGUAGES.firstOrNull { it.first == code }?.second ?: code }
     val parts = listOfNotNull(
         spoken.takeIf { it.isNotEmpty() }?.let(::names),
         excluded.takeIf { it.isNotEmpty() }?.let { "never " + names(it) },
@@ -57,7 +58,7 @@ internal fun TranscriptionLanguagesDialog(
         Text(text = title, style = ElementTheme.typography.fontBodyLgMedium)
         Text(text = description, style = ElementTheme.typography.fontBodySmRegular, color = ElementTheme.colors.textSecondary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TelematSettings.LANGUAGES.forEach { (code, name) ->
+            TRANSCRIPTION_LANGUAGES.forEach { (code, name) ->
                 FilterChip(
                     selected = code in picked,
                     onClick = { onChange(if (code in picked) picked - code else picked + code) },

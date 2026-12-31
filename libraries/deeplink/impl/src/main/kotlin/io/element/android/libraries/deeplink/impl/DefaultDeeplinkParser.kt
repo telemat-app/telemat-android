@@ -41,7 +41,7 @@ class DefaultDeeplinkParser : DeeplinkParser {
                 val roomId = RoomId(screenPathComponent)
                 val threadId = pathBits.elementAtOrNull(2)?.takeIf { it.isNotBlank() }?.let(::ThreadId)
                 val eventId = pathBits.elementAtOrNull(3)?.takeIf { it.isNotBlank() }?.let(::EventId)
-                DeeplinkData.Room(sessionId, roomId, threadId, eventId)
+                DeeplinkData.Room(sessionId, roomId, threadId, eventId, isInvite = getQueryParameter("invite") == "1")
             }
         }
     }

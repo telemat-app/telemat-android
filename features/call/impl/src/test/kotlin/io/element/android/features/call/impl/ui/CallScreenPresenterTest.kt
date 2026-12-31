@@ -329,6 +329,7 @@ class CallScreenPresenterTest {
             appForegroundStateService = appForegroundStateService,
             appCoroutineScope = backgroundScope,
             widgetMessageSerializer = WidgetMessageSerializer(DefaultJsonProvider()),
+            callToolsFactory = { _, _ -> null },
         )
     }
 }

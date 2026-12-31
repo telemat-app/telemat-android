@@ -28,6 +28,10 @@ interface RoomDetailsEntryPoint : FeatureEntryPoint {
         @Parcelize
         data object RoomMemberList : InitialTarget
 
+        /** Invite people to this chat, also when it's one of two. */
+        @Parcelize
+        data object InvitePeople : InitialTarget
+
         @Parcelize
         data class RoomMemberDetails(val roomMemberId: UserId) : InitialTarget
 

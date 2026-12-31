@@ -23,7 +23,9 @@ import io.element.android.annotations.ContributesNode
 import io.element.android.features.invitepeople.api.InvitePeopleEvent
 import io.element.android.features.invitepeople.api.InvitePeoplePresenter
 import io.element.android.features.invitepeople.api.InvitePeopleRenderer
+import io.element.android.libraries.architecture.NodeInputs
 import io.element.android.libraries.architecture.callback
+import io.element.android.libraries.architecture.inputs
 import io.element.android.libraries.designsystem.components.ProgressDialog
 import io.element.android.libraries.designsystem.components.async.AsyncActionView
 import io.element.android.libraries.di.RoomScope
@@ -46,6 +48,8 @@ class RoomInviteMembersNode(
         fun openCreatedRoom(roomId: RoomId)
     }
 
+    data class Inputs(val intoDm: Boolean) : NodeInputs
+
     init {
         lifecycle.subscribe(
             onResume = {
@@ -57,6 +61,7 @@ class RoomInviteMembersNode(
     private val invitePeoplePresenter = invitePeoplePresenterFactory.create(
         joinedRoom = room,
         roomId = room.roomId,
+        intoDm = inputs<Inputs>().intoDm,
     )
 
     private val callback = plugins.callback<Callback>()

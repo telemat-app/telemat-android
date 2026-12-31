@@ -25,5 +25,6 @@ sealed interface PreferencesRootEvent {
     data class SetUndoSend(val option: UndoSendOption) : PreferencesRootEvent
     data class SetAssistantAllowed(val isAllowed: Boolean) : PreferencesRootEvent
     data class SetAssistantLanguage(val code: String) : PreferencesRootEvent
+    data class SetCallSummary(val isEnabled: Boolean) : PreferencesRootEvent
     data class RecoverWhatsAppMedia(val folder: Uri) : PreferencesRootEvent
 }

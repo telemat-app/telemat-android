@@ -76,6 +76,8 @@ dependencies {
     implementation(projects.libraries.matrix.api)
     implementation(projects.libraries.matrixmedia.api)
     implementation(projects.libraries.network)
+    implementation(projects.libraries.deeplink.api)
+    implementation(projects.libraries.mediaupload.api)
     // Call transcription: the user's voice to the homeserver's speech-to-text.
     implementation(platform(libs.network.okhttp.bom))
     implementation(libs.network.okhttp.okhttp)

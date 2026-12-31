@@ -39,6 +39,7 @@ data class AssistantSettings(
     val isAllowed: Boolean? = null,
     val language: String? = null,
     val languages: List<String> = emptyList(),
+    val isSummingUpCalls: Boolean = false,
 )
 
 private data class Language(val code: String) : DropdownOption {
@@ -69,6 +70,7 @@ internal fun AssistantSection(
     settings: AssistantSettings,
     onAllowedChange: (Boolean) -> Unit,
     onLanguageChange: (String) -> Unit,
+    onCallSummaryChange: (Boolean) -> Unit,
 ) {
     if (settings.languages.isEmpty()) return
     var isAsking by remember { mutableStateOf(false) }
@@ -90,6 +92,20 @@ internal fun AssistantSection(
             trailingContent = ListItemContent.Switch(checked = settings.isAllowed == true),
             onClick = { if (settings.isAllowed == true) onAllowedChange(false) else isAsking = true },
         )
+        if (settings.isAllowed == true) {
+            ListItem(
+                content = { Text("Sum up my calls") },
+                supportingContent = {
+                    Text(
+                        "After a call with transcription, its summary is put on top of the transcript in the chat. " +
+                            "The last one to leave the call posts them."
+                    )
+                },
+                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.VideoCall())),
+                trailingContent = ListItemContent.Switch(checked = settings.isSummingUpCalls),
+                onClick = { onCallSummaryChange(!settings.isSummingUpCalls) },
+            )
+        }
         if (settings.isAllowed != false) {
             val code = listOf(settings.language, Locale.getDefault().language).firstOrNull { it in settings.languages } ?: "en"
             PreferenceDropdown(

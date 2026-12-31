@@ -8,6 +8,7 @@
 
 package io.element.android.features.call.impl.ui
 
+import io.element.android.features.call.impl.telemat.CallTools
 import io.element.android.libraries.architecture.AsyncData
 
 data class CallScreenState(
@@ -15,7 +16,7 @@ data class CallScreenState(
     val webViewError: String?,
     val userAgent: String,
     val isCallActive: Boolean,
-    /** Whether the user's voice is turned into text: their "Transcribe on Telemat's server" setting. */
-    val transcribe: Boolean = false,
+    /** The app's half of the bar in the call. */
+    val tools: CallTools? = null,
     val eventSink: (CallScreenEvent) -> Unit,
 )

@@ -247,6 +247,12 @@ class RoomFlowNode(
             .attachThread(threadId, focusedEventId)
     }
 
+    /** Opens the picker of people to invite, over the chat. */
+    suspend fun attachInvitePeople() {
+        waitForChildAttached<JoinedRoomFlowNode>()
+            .attachInvitePeople()
+    }
+
     private fun loadingNode(buildContext: BuildContext) = node(buildContext) { modifier ->
         LoadingRoomNodeView(
             state = LoadingRoomState.Loading,
