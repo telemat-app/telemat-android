@@ -110,7 +110,7 @@ class AppUpdateChecker(
     }
 
     private companion object {
-        const val RELEASES_REPO = "sevahul/element-x-android"
+        const val RELEASES_REPO = "telemat-app/telemat-android"
         const val KEY_SEEN_REVISION = "seen_revision"
     }
 }

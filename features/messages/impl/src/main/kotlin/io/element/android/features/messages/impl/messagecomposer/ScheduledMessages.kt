@@ -111,7 +111,7 @@ internal fun ScheduledMessagesBar(
                 color = ElementTheme.colors.textSecondary,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 8.dp),
+                    .padding(horizontal = 8.dp),
             )
             Text(
                 text = if (expanded) "Hide" else "Show",
