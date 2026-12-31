@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -160,6 +161,7 @@ import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.flow.flowOf
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -334,12 +336,15 @@ fun MessagesView(
                                 onBackClick = { hidingKeyboard { onBackClick() } },
                                 onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
                                 menuActions = {
-                                    if (state.timelineState.timelineMode !is Timeline.Mode.Thread) {
-                                        LocalTelematChat.current?.let { MessengerSwitcher(it.person) }
-                                    }
+                                    val telematChat = LocalTelematChat.current
+                                    telematChat?.let { MessengerSwitcher(it.person) }
+                                    val otherMessengers by remember(telematChat) { telematChat?.person?.chats ?: flowOf(emptyList()) }
+                                        .collectAsState(emptyList())
                                     MessagesMenuActions(
                                         displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
                                         isNativeChat = state.isNativeChat,
+                                        // The messenger takes its place, or the name wouldn't fit; the menu has it too
+                                        showVideoCall = otherMessengers.isEmpty(),
                                         roomCallState = state.roomCallState,
                                         onJoinCallClick = onJoinCallClick,
                                         onThreadsListClick = onThreadsListClick
@@ -570,6 +575,7 @@ fun MessagesView(
 internal fun RowScope.MessagesMenuActions(
     displayThreads: Boolean,
     isNativeChat: Boolean = false,
+    showVideoCall: Boolean = true,
     roomCallState: RoomCallState,
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onThreadsListClick: () -> Unit,
@@ -587,8 +593,10 @@ internal fun RowScope.MessagesMenuActions(
         IconButton(onClick = { onJoinCallClick(true) }) {
             Icon(CompoundIcons.VoiceCallSolid(), contentDescription = stringResource(CommonStrings.a11y_start_voice_call))
         }
-        IconButton(onClick = { onJoinCallClick(false) }) {
-            Icon(CompoundIcons.VideoCallSolid(), contentDescription = stringResource(CommonStrings.a11y_start_call))
+        if (showVideoCall) {
+            IconButton(onClick = { onJoinCallClick(false) }) {
+                Icon(CompoundIcons.VideoCallSolid(), contentDescription = stringResource(CommonStrings.a11y_start_call))
+            }
         }
     } else {
         CallMenuItem(

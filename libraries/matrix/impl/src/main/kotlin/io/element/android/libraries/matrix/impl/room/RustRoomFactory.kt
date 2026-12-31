@@ -23,9 +23,9 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.awaitLoaded
 import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.libraries.matrix.impl.room.preview.RoomPreviewInfoMapper
+import io.element.android.libraries.matrix.impl.roomlist.LocalReads
 import io.element.android.libraries.matrix.impl.roomlist.roomOrNull
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
-import io.element.android.libraries.matrix.impl.roomlist.LocalReads
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.recordTransaction
 import io.element.android.services.analyticsproviders.api.recordChildTransaction
@@ -35,6 +35,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.matrix.rustcomponents.sdk.DateDividerMode
 import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.Room
@@ -46,7 +47,10 @@ import timber.log.Timber
 import uniffi.matrix_sdk_base.EncryptionState
 import uniffi.matrix_sdk_ui.TimelineReadReceiptTracking
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.seconds
 import org.matrix.rustcomponents.sdk.RoomListService as InnerRoomListService
+
+private val TIMELINE_TIMEOUT = 20.seconds
 
 internal class RustRoomFactory(
     private val sessionId: SessionId,
@@ -137,16 +141,23 @@ internal class RustRoomFactory(
                             isEncrypted = isEncrypted,
                             excludedStateTypes = TimelineConfig.excludedEvents,
                         )
-                        sdkRoom.timelineWithConfiguration(
-                            TimelineConfiguration(
-                                focus = TimelineFocus.Live(hideThreadedEvents = hideThreadedEvents),
-                                filter = timelineFilter?.let(TimelineFilter::EventFilter) ?: TimelineFilter.All,
-                                internalIdPrefix = "live",
-                                dateDividerMode = DateDividerMode.DAILY,
-                                trackReadReceipts = TimelineReadReceiptTracking.MESSAGE_LIKE_EVENTS,
-                                reportUtds = true,
+                        // Every room waits for this lock, so one that gets stuck must let go of it
+                        withTimeoutOrNull(TIMELINE_TIMEOUT) {
+                            sdkRoom.timelineWithConfiguration(
+                                TimelineConfiguration(
+                                    focus = TimelineFocus.Live(hideThreadedEvents = hideThreadedEvents),
+                                    filter = timelineFilter?.let(TimelineFilter::EventFilter) ?: TimelineFilter.All,
+                                    internalIdPrefix = "live",
+                                    dateDividerMode = DateDividerMode.DAILY,
+                                    trackReadReceipts = TimelineReadReceiptTracking.MESSAGE_LIKE_EVENTS,
+                                    reportUtds = true,
+                                )
                             )
-                        )
+                        }
+                    }
+                    if (timeline == null) {
+                        Timber.e("Timed out opening the timeline of $roomId")
+                        return@recordTransaction null
                     }
 
                     GetRoomResult.Joined(

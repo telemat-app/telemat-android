@@ -173,17 +173,19 @@ fun HomeView(
 
         leaveRoomView()
 
-        HomeScaffold(
-            state = homeState,
-            onSetUpRecoveryClick = onSetUpRecoveryClick,
-            onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
-            onRoomClick = { roomId -> if (firstThrottler.canHandle()) onRoomClick(roomId, null) },
-            onOpenSettings = { if (firstThrottler.canHandle()) onSettingsClick() },
-            onStartChatClick = { if (firstThrottler.canHandle()) onStartChatClick() },
-            onCreateSpaceClick = { if (firstThrottler.canHandle()) onCreateSpaceClick() },
-            onMenuActionClick = onMenuActionClick,
-            onSwitchToAccount = onSwitchToAccount,
-        )
+        CompositionLocalProvider(LocalAllRoomInboxes provides state.inboxState?.roomInboxes) {
+            HomeScaffold(
+                state = homeState,
+                onSetUpRecoveryClick = onSetUpRecoveryClick,
+                onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
+                onRoomClick = { roomId -> if (firstThrottler.canHandle()) onRoomClick(roomId, null) },
+                onOpenSettings = { if (firstThrottler.canHandle()) onSettingsClick() },
+                onStartChatClick = { if (firstThrottler.canHandle()) onStartChatClick() },
+                onCreateSpaceClick = { if (firstThrottler.canHandle()) onCreateSpaceClick() },
+                onMenuActionClick = onMenuActionClick,
+                onSwitchToAccount = onSwitchToAccount,
+            )
+        }
 
         // Search starts in the open inbox and can switch to any other: the badges tell the chats with the same name apart.
         CompositionLocalProvider(
