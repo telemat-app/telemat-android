@@ -12,8 +12,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +89,7 @@ fun <T : DropdownOption> PreferenceDropdown(
                     expanded = isDropdownExpanded,
                     onExpandedChange = { isDropdownExpanded = it },
                     enabled = isContentEnabled,
-                    modifier = Modifier.fillMaxSize(0.3f),
+                    modifier = Modifier.widthIn(max = 160.dp),
                 )
             }
         ),
@@ -132,7 +132,7 @@ private fun <T : DropdownOption> DropdownTrailingContent(
             color = enabled.toSecondaryEnabledColor(),
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = false),
         )
         Icon(
             imageVector = dropDownIcon,

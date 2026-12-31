@@ -77,7 +77,7 @@ class DefaultReminderAlarms(
 
     private suspend fun checkSession(sessionId: SessionId) {
         if (sessionStore.getSession(sessionId.value) == null) {
-            store.setTimed(sessionId, emptyList())
+            store.forget(sessionId)
             return
         }
         if (store.unshown(sessionId).none { it.at <= clock.epochMillis() }) return
@@ -111,7 +111,7 @@ class DefaultReminderAlarms(
         updating.withLock {
             val keys = timed.map { it.key }.toSet()
             store.timed(client.sessionId).filter { it.key !in keys }.forEach { notifications.hide(it.eventId) }
-            store.setTimed(client.sessionId, timed)
+            store.setTimed(client.sessionId, timed, shownSince = clock.epochMillis() - NOTIFY_FOR.inWholeMilliseconds)
             showDue(client.sessionId, client)
         }
         schedule()

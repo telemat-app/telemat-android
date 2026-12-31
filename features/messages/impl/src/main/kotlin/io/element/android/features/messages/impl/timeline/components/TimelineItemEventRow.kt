@@ -374,7 +374,8 @@ fun TimelineItemEventRow(
         TimelineItemReadReceiptView(
             state = ReadReceiptViewState(
                 sendState = sendState,
-                isLastOutgoingMessage = isLastOutgoingMessage,
+                // No "sent" beside "Not sent".
+                isLastOutgoingMessage = isLastOutgoingMessage && event.deliveryFailure == null,
                 renderReadReceipts = timelineRoomInfo.renderReadReceipts,
                 knownReceipts = event.readReceiptState.receipts,
             ),

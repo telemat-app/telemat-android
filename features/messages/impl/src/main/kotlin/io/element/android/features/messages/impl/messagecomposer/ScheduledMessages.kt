@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
+import io.element.android.libraries.designsystem.theme.components.ButtonSize
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
@@ -35,7 +37,7 @@ import io.element.android.libraries.matrix.ui.scheduled.EditScheduledMessageDial
 import io.element.android.libraries.matrix.ui.scheduled.formatSendAt
 import kotlinx.collections.immutable.ImmutableList
 
-/** The room's scheduled messages, above the composer: how many, and each one to send now or cancel. */
+/** The room's scheduled messages, above the composer: how many, and each one to change, send now or delete. */
 @Composable
 internal fun ScheduledMessagesBar(
     messages: ImmutableList<ScheduledMessage>,
@@ -47,6 +49,33 @@ internal fun ScheduledMessagesBar(
     if (messages.isEmpty()) return
     var expanded by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ScheduledMessage?>(null) }
+    var sending by remember { mutableStateOf<ScheduledMessage?>(null) }
+    var deleting by remember { mutableStateOf<ScheduledMessage?>(null) }
+    sending?.let { message ->
+        ConfirmationDialog(
+            title = "Send it now?",
+            content = message.body ?: "It was to be sent ${formatSendAt(message.sendAtMillis)}.",
+            submitText = "Send now",
+            onSubmitClick = {
+                sending = null
+                onSendNow(message.delayId)
+            },
+            onDismiss = { sending = null },
+        )
+    }
+    deleting?.let { message ->
+        ConfirmationDialog(
+            title = "Delete this scheduled message?",
+            content = message.body ?: "It was to be sent ${formatSendAt(message.sendAtMillis)}.",
+            submitText = "Delete",
+            destructiveSubmit = true,
+            onSubmitClick = {
+                deleting = null
+                onCancel(message.delayId)
+            },
+            onDismiss = { deleting = null },
+        )
+    }
     editing?.let { message ->
         EditScheduledMessageDialog(
             message = message,
@@ -92,28 +121,26 @@ internal fun ScheduledMessagesBar(
         }
         if (expanded) {
             messages.forEach { message ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp)) {
+                    // The line above has the time of the only one already.
+                    if (messages.size > 1) {
                         Text(
                             text = formatSendAt(message.sendAtMillis),
-                            style = ElementTheme.typography.fontBodyXsRegular,
+                            style = ElementTheme.typography.fontBodySmRegular,
                             color = ElementTheme.colors.textSecondary,
                         )
-                        Text(
-                            text = message.body ?: "Encrypted message",
-                            style = ElementTheme.typography.fontBodySmRegular,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
-                    if (message.body != null) TextButton(text = "Edit", onClick = { editing = message })
-                    TextButton(text = "Send now", onClick = { onSendNow(message.delayId) })
-                    TextButton(text = "Cancel", destructive = true, onClick = { onCancel(message.delayId) })
+                    Text(
+                        text = message.body ?: "Encrypted on another device: its text can only be seen there",
+                        style = ElementTheme.typography.fontBodyMdRegular,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(modifier = Modifier.align(Alignment.End)) {
+                        if (message.body != null) TextButton(text = "Edit", size = ButtonSize.Small, onClick = { editing = message })
+                        TextButton(text = "Send now", size = ButtonSize.Small, onClick = { sending = message })
+                        TextButton(text = "Delete", size = ButtonSize.Small, destructive = true, onClick = { deleting = message })
+                    }
                 }
             }
         }

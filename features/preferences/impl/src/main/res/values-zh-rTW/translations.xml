@@ -92,8 +92,8 @@
   <string name="screen_notification_settings_sound_custom_fallback">"自訂"</string>
   <string name="screen_notification_settings_sound_custom_sound_button_title">"自訂音效⋯⋯"</string>
   <string name="screen_notification_settings_sound_delete_sound_error_title">"刪除檔案時發生錯誤"</string>
-  <string name="screen_notification_settings_sound_element_default">"Element 預設值"</string>
-  <string name="screen_notification_settings_sound_element_fade">"Element Fade"</string>
+  <string name="screen_notification_settings_sound_element_default">"Telemat 預設值"</string>
+  <string name="screen_notification_settings_sound_element_fade">"Soft fade"</string>
   <string name="screen_notification_settings_sound_import_sound_error_title">"匯入檔案時發生錯誤"</string>
   <string name="screen_notification_settings_sound_preview_sound_error_title">"預覽警示音時發生問題"</string>
   <string name="screen_notification_settings_sound_section_title">"音效"</string>

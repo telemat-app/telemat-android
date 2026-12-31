@@ -37,14 +37,16 @@ class ReminderStore(@ApplicationContext context: Context) {
         TimedReminder(at.toLongOrNull() ?: return@mapNotNull null, EventId(eventId), RoomId(roomId))
     }
 
-    fun setTimed(sessionId: SessionId, reminders: List<TimedReminder>) = preferences.edit {
-        if (reminders.isEmpty()) {
-            remove(TIMED + sessionId.value)
-            remove(SHOWN + sessionId.value)
-        } else {
-            putStringSet(TIMED + sessionId.value, reminders.map { "${it.key} ${it.roomId.value}" }.toSet())
-            putStringSet(SHOWN + sessionId.value, shown(sessionId).intersect(reminders.map { it.key }.toSet()))
-        }
+    /** Those notified of since [shownSince] are remembered also when they're gone, as "Undo" brings them back. */
+    fun setTimed(sessionId: SessionId, reminders: List<TimedReminder>, shownSince: Long) = preferences.edit {
+        val keys = reminders.map { it.key }.toSet()
+        putStringSet(TIMED + sessionId.value, reminders.map { "${it.key} ${it.roomId.value}" }.toSet())
+        putStringSet(SHOWN + sessionId.value, shown(sessionId).filter { it in keys || it.substringBefore(" ").toLong() > shownSince }.toSet())
+    }
+
+    fun forget(sessionId: SessionId) = preferences.edit {
+        remove(TIMED + sessionId.value)
+        remove(SHOWN + sessionId.value)
     }
 
     /** The [TimedReminder.key]s of those notified of. */

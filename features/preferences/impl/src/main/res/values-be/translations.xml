@@ -94,8 +94,8 @@
   <string name="screen_notification_settings_sound_custom_fallback">"Уласная"</string>
   <string name="screen_notification_settings_sound_custom_sound_button_title">"Свой гук…"</string>
   <string name="screen_notification_settings_sound_delete_sound_error_title">"Памылка выдалення файла"</string>
-  <string name="screen_notification_settings_sound_element_default">"Element па змаўчанні"</string>
-  <string name="screen_notification_settings_sound_element_fade">"Element Fade"</string>
+  <string name="screen_notification_settings_sound_element_default">"Telemat па змаўчанні"</string>
+  <string name="screen_notification_settings_sound_element_fade">"Soft fade"</string>
   <string name="screen_notification_settings_sound_import_sound_error_title">"Памылка імпарту файла"</string>
   <string name="screen_notification_settings_sound_preview_sound_error_title">"Не ўдалося прайграць гук апавяшчэння"</string>
   <string name="screen_notification_settings_sound_section_title">"Гук"</string>

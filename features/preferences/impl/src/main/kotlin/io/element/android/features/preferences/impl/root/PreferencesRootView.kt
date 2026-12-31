@@ -344,8 +344,7 @@ private fun ChatsSection(
             icon = CompoundIcons.Send(),
             dropDownIcon = CompoundIcons.ChevronUpDown(),
             title = "Undo sending",
-            supportingText = "A text waits 5 seconds before it goes, with “Undo” next to it. Most useful in chats on other " +
-                "messengers, where a sent message can't always be taken back.",
+            supportingText = "A text waits 5 seconds before it goes, as other messengers can't always take it back.",
             selectedOption = state.undoSend,
             options = UndoSendOption.entries.toImmutableList(),
             onSelectOption = { state.eventSink(PreferencesRootEvent.SetUndoSend(it)) },

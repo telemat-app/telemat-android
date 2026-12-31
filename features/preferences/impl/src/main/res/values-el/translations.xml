@@ -83,8 +83,8 @@
   <string name="screen_notification_settings_sound_custom_fallback">"Προσαρμοσμένο"</string>
   <string name="screen_notification_settings_sound_custom_sound_button_title">"Προσαρμοσμένος ήχος…"</string>
   <string name="screen_notification_settings_sound_delete_sound_error_title">"Σφάλμα κατά τη διαγραφή αρχείου"</string>
-  <string name="screen_notification_settings_sound_element_default">"Προεπιλογή του Element"</string>
-  <string name="screen_notification_settings_sound_element_fade">"Σβήσιμο του Element"</string>
+  <string name="screen_notification_settings_sound_element_default">"Προεπιλογή του Telemat"</string>
+  <string name="screen_notification_settings_sound_element_fade">"Soft fade"</string>
   <string name="screen_notification_settings_sound_import_sound_error_title">"Σφάλμα κατά την εισαγωγή αρχείου"</string>
   <string name="screen_notification_settings_sound_preview_sound_error_title">"Πρόβλημα με την προεπισκόπηση του ήχου ειδοποίησης"</string>
   <string name="screen_notification_settings_sound_section_title">"Ήχος"</string>

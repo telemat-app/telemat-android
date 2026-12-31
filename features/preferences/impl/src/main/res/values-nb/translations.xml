@@ -83,7 +83,7 @@ Hvis du fortsetter, kan noen av innstillingene dine endres."</string>
   <string name="screen_notification_settings_sound_custom_fallback">"Egendefinert"</string>
   <string name="screen_notification_settings_sound_custom_sound_button_title">"Tilpasset lyd…"</string>
   <string name="screen_notification_settings_sound_delete_sound_error_title">"Feil ved sletting av fil"</string>
-  <string name="screen_notification_settings_sound_element_default">"Element-standard"</string>
+  <string name="screen_notification_settings_sound_element_default">"Telemat-standard"</string>
   <string name="screen_notification_settings_sound_import_sound_error_title">"Feil ved import av fil"</string>
   <string name="screen_notification_settings_sound_preview_sound_error_title">"Problem med å forhåndsavspille varsellyd"</string>
   <string name="screen_notification_settings_sound_section_title">"Lyd"</string>

@@ -185,9 +185,9 @@ fun reminderPresets(now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Pair
     fun millis(date: LocalDate, hour: Int) = date.atTime(LocalTime.of(hour, 0)).atZone(zone).toInstant().toEpochMilli()
     return listOf(
         "In 1 hour" to now + 1.hours.inWholeMilliseconds,
-        "This evening" to millis(today, 19),
-        "Tomorrow morning" to millis(today.plusDays(1), 9),
-        "Next Monday" to millis(today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)), 9),
+        "This evening" to millis(today, 20),
+        "Tomorrow morning" to millis(today.plusDays(1), 8),
+        "Next Monday" to millis(today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)), 8),
     )
         // Monday is tomorrow on a Sunday, and the evening may be here already.
         .filter { it.second > now + 30.minutes.inWholeMilliseconds }

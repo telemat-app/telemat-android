@@ -94,8 +94,8 @@ Ako nastavite, neke od vaših postavki mogu se promijeniti."</string>
   <string name="screen_notification_settings_sound_custom_fallback">"Prilagođeno"</string>
   <string name="screen_notification_settings_sound_custom_sound_button_title">"Personalizirano zvono"</string>
   <string name="screen_notification_settings_sound_delete_sound_error_title">"Pogreška pri brisanju datoteke"</string>
-  <string name="screen_notification_settings_sound_element_default">"Zadano za element"</string>
-  <string name="screen_notification_settings_sound_element_fade">"Blijeđenje elementa"</string>
+  <string name="screen_notification_settings_sound_element_default">"Zadano za Telemat"</string>
+  <string name="screen_notification_settings_sound_element_fade">"Soft fade"</string>
   <string name="screen_notification_settings_sound_import_sound_error_title">"Pogreška pri uvozu datoteke"</string>
   <string name="screen_notification_settings_sound_preview_sound_error_title">"Problem s pregledom zvuka upozorenja"</string>
   <string name="screen_notification_settings_sound_section_title">"Zvuk"</string>

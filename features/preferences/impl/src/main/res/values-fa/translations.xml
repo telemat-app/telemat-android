@@ -83,8 +83,8 @@
   <string name="screen_notification_settings_sound_custom_fallback">"سفارشی"</string>
   <string name="screen_notification_settings_sound_custom_sound_button_title">"صدای سفارشی…"</string>
   <string name="screen_notification_settings_sound_delete_sound_error_title">"خطا در حذف فایل"</string>
-  <string name="screen_notification_settings_sound_element_default">"Element پیش‌فرض"</string>
-  <string name="screen_notification_settings_sound_element_fade">"Element فید"</string>
+  <string name="screen_notification_settings_sound_element_default">"Telemat پیش‌فرض"</string>
+  <string name="screen_notification_settings_sound_element_fade">"Soft fade"</string>
   <string name="screen_notification_settings_sound_import_sound_error_title">"خطا در وارد کردن فایل"</string>
   <string name="screen_notification_settings_sound_preview_sound_error_title">"مشکل در پیش‌نمایش صدای هشدار"</string>
   <string name="screen_notification_settings_sound_section_title">"صدا"</string>

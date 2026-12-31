@@ -148,7 +148,7 @@ class TelematTest {
         fun presets(time: String) = LocalDateTime.parse(time).atZone(zone).toInstant().toEpochMilli().let { reminderPresets(it, zone) }.map { it.first }
         assertThat(presets("2026-12-31T11:00")).containsExactly("In 1 hour", "This evening", "Tomorrow morning", "Next Monday").inOrder()
         // A Sunday evening: Monday is tomorrow.
-        assertThat(presets("2027-01-03T18:45")).containsExactly("In 1 hour", "Tomorrow morning").inOrder()
+        assertThat(presets("2027-01-03T19:45")).containsExactly("In 1 hour", "Tomorrow morning").inOrder()
     }
 
     @Test
