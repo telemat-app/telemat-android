@@ -24,12 +24,14 @@ import io.element.android.features.location.test.FakeLocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
 import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.MessagesNavigator
-import io.element.android.features.messages.impl.attachments.Attachment
+import io.element.android.features.messages.impl.attachments.tray.ComposerAttachments
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
 import io.element.android.features.messages.impl.fixtures.aTelematChat
 import io.element.android.features.messages.impl.fixtures.aVoiceTranscriber
 import io.element.android.features.messages.impl.fixtures.anAnonymousViewing
+import io.element.android.features.messages.impl.fixtures.anAttachmentsSender
+import io.element.android.features.messages.impl.fixtures.someComposerAttachments
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.roundvideo.RoundVideoProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
@@ -44,13 +46,9 @@ import io.element.android.libraries.emoji.api.recentemojis.EmptyGetRecentEmojis
 import io.element.android.libraries.emoji.test.FakeEmojiPickerState
 import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenter
 import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenterFactory
-import io.element.android.libraries.featureflag.api.FeatureFlags
-import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
-import io.element.android.libraries.matrix.api.media.ImageInfo
-import io.element.android.libraries.matrix.api.media.VideoInfo
 import io.element.android.libraries.matrix.api.permalink.MentionLinkBuilder
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.IntentionalMention
@@ -79,7 +77,6 @@ import io.element.android.libraries.matrix.test.A_USER_ID_3
 import io.element.android.libraries.matrix.test.A_USER_ID_4
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.draft.FakeDraftSync
-import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
 import io.element.android.libraries.matrix.test.permalink.FakeMentionLinkBuilder
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
@@ -95,7 +92,6 @@ import io.element.android.libraries.mediapickers.test.FakePickerProvider
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaPreProcessor
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
-import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import io.element.android.libraries.mediaupload.impl.DefaultMediaSender
 import io.element.android.libraries.mediaupload.test.FakeMediaOptimizationConfigProvider
 import io.element.android.libraries.mediaupload.test.FakeMediaPreProcessor
@@ -129,9 +125,9 @@ import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import io.element.android.tests.testutils.waitForPredicate
 import io.mockk.mockk
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -139,7 +135,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import uniffi.wysiwyg_composer.MentionsState
-import java.io.File
 
 class MessageComposerPresenterTest : RobolectricTest() {
     @get:Rule
@@ -786,186 +781,105 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - Pick image from gallery`() = runTest {
-        val room = FakeJoinedRoom(
-            typingNoticeResult = { Result.success(Unit) }
-        )
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(
-            room = room,
-            navigator = navigator,
-        )
+    fun `present - picked photos and files collect in the message box`() = runTest {
+        val presenter = createPresenter()
         pickerProvider.givenMimeType(MimeTypes.Images)
-        mediaPreProcessor.givenResult(
-            Result.success(
-                MediaUploadInfo.Image(
-                    file = File("/some/path"),
-                    imageInfo = ImageInfo(
-                        width = null,
-                        height = null,
-                        mimetype = null,
-                        size = null,
-                        thumbnailInfo = null,
-                        thumbnailSource = null,
-                        blurhash = null,
-                    ),
-                    thumbnailFile = File("/some/path")
-                )
-            )
-        )
-        presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
-        }
-    }
-
-    @Test
-    fun `present - Pick video from gallery`() = runTest {
-        val room = FakeJoinedRoom(
-            typingNoticeResult = { Result.success(Unit) }
-        )
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(
-            room = room,
-            navigator = navigator,
-        )
-        pickerProvider.givenMimeType(MimeTypes.Videos)
-        mediaPreProcessor.givenResult(
-            Result.success(
-                MediaUploadInfo.Video(
-                    file = File("/some/path"),
-                    videoInfo = VideoInfo(
-                        width = null,
-                        height = null,
-                        mimetype = null,
-                        duration = null,
-                        size = null,
-                        thumbnailInfo = null,
-                        thumbnailSource = null,
-                        blurhash = null,
-                    ),
-                    thumbnailFile = File("/some/path")
-                )
-            )
-        )
-        presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
-        }
-    }
-
-    @Test
-    fun `present - Pick media from gallery while editing keeps the edit pending`() = runTest {
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(navigator = navigator)
-        pickerProvider.givenMimeType(MimeTypes.Images)
-        presenter.test {
-            var state = awaitFirstItem()
-            val editMode = anEditMode()
-            state.eventSink(MessageComposerEvent.SetMode(editMode))
-            state = awaitItem()
-            assertThat(state.mode).isEqualTo(editMode)
-            // The media is sent as a new message while the edit stays active. If the mode reset,
-            // a Normal-mode state would be emitted and expectNoEvents() below would fail.
-            state.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
-            expectNoEvents()
-            assertThat(state.mode).isEqualTo(editMode)
-        }
-    }
-
-    @Test
-    fun `present - Pick media from gallery while replying clears the reply mode`() = runTest {
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(navigator = navigator)
-        pickerProvider.givenMimeType(MimeTypes.Images)
-        presenter.test {
-            var state = awaitFirstItem()
-            state.eventSink(MessageComposerEvent.SetMode(aReplyMode()))
-            state = awaitItem()
-            assertThat(state.mode).isInstanceOf(MessageComposerMode.Reply::class.java)
-            // The media becomes the reply, so the reply intent is consumed and the composer resets.
-            state.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
-            state = awaitItem()
-            assertThat(state.mode).isEqualTo(MessageComposerMode.Normal)
-        }
-    }
-
-    @Test
-    fun `present - Pick multiple media from gallery while editing keeps the edit pending`() = runTest {
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(
-            navigator = navigator,
-            featureFlagService = FakeFeatureFlagService(
-                initialState = mapOf(FeatureFlags.SendGalleryMessages.key to true)
-            ),
-        )
-        pickerProvider.givenMimeType(MimeTypes.Images)
-        // Two Uris take the multi-item branch (handlePickedMediaList) instead of delegating to the
-        // single-item path, so the edit is preserved for gallery messages too.
         pickerProvider.givenMultipleResults(listOf(mockk(), mockk()))
         presenter.test {
-            var state = awaitFirstItem()
-            val editMode = anEditMode()
-            state.eventSink(MessageComposerEvent.SetMode(editMode))
-            state = awaitItem()
-            assertThat(state.mode).isEqualTo(editMode)
+            val initialState = awaitFirstItem()
+            assertThat(initialState.attachments).isEmpty()
+            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            assertThat(awaitItem().attachments.map { it.media.sendAsFile }).containsExactly(false, false)
+            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromFiles)
+            assertThat(awaitItem().attachments.map { it.media.sendAsFile }).containsExactly(false, false, true, true).inOrder()
+        }
+    }
+
+    @Test
+    fun `present - what's attached can be opened and removed`() = runTest {
+        val navigateToAttachedMedia = lambdaRecorder<String, Unit> { }
+        val presenter = createPresenter(navigator = FakeMessagesNavigator(navigateToAttachedMediaLambda = navigateToAttachedMedia))
+        pickerProvider.givenMultipleResults(listOf(mockk(), mockk(), mockk()))
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitItem()
+            val (first, second, third) = state.attachments
+            state.eventSink(MessageComposerEvent.OpenAttachment(second.id))
+            navigateToAttachedMedia.assertions().isCalledOnce().with(value(second.id))
+            state.eventSink(MessageComposerEvent.RemoveAttachment(second.id))
+            assertThat(awaitItem().attachments).containsExactly(first, third).inOrder()
+            state.eventSink(MessageComposerEvent.RemoveAllAttachments)
+            assertThat(awaitItem().attachments).isEmpty()
+        }
+    }
+
+    @Test
+    fun `present - attaching while replying keeps the reply`() = runTest {
+        val presenter = createPresenter()
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.SetMode(aReplyMode()))
+            val state = awaitItem()
             state.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
-            expectNoEvents()
-            assertThat(state.mode).isEqualTo(editMode)
+            val attachedState = awaitItem()
+            assertThat(attachedState.attachments).hasSize(1)
+            assertThat(attachedState.mode).isInstanceOf(MessageComposerMode.Reply::class.java)
+        }
+    }
+
+    @Test
+    fun `present - what's attached while editing waits for the next message`() = runTest {
+        val editMessageLambda = lambdaRecorder { _: EventOrTransactionId, _: String, _: String?, _: List<IntentionalMention> -> Result.success(Unit) }
+        val timeline = FakeTimeline().apply { this.editMessageLambda = editMessageLambda }
+        val presenter = createPresenter(
+            room = FakeJoinedRoom(liveTimeline = timeline, typingNoticeResult = { Result.success(Unit) }),
+        )
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.SetMode(anEditMode()))
+            val state = awaitItem()
+            state.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val attachedState = awaitItem()
+            assertThat(attachedState.mode).isEqualTo(anEditMode())
+            attachedState.eventSink(MessageComposerEvent.SendMessage)
+            advanceUntilIdle()
+            editMessageLambda.assertions().isCalledOnce()
+            assertThat(expectMostRecentItem().attachments).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `present - sending empties the message box, and what fails comes back with its text and reply`() = runTest {
+        mediaPreProcessor.givenResult(Result.failure(Exception("Can't read it")))
+        val presenter = createPresenter(slashCommandService = FakeSlashCommandService(parseResult = { _, _, _ -> SlashCommand.NotACommand }))
+        pickerProvider.givenMultipleResults(listOf(Uri.parse("content://a"), Uri.parse("content://b")))
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.SetMode(aReplyMode()))
+            awaitItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            val state = awaitItem()
+            state.textEditorState.setHtml(A_MESSAGE)
+            state.eventSink(MessageComposerEvent.SendMessage)
+            // Sent twice by mistake.
+            state.eventSink(MessageComposerEvent.SendMessage)
+            advanceUntilIdle()
+            val finalState = expectMostRecentItem()
+            assertThat(mediaPreProcessor.processCallCount).isEqualTo(2)
+            assertThat(finalState.attachments).containsExactlyElementsIn(state.attachments).inOrder()
+            assertThat(finalState.preparingAttachments).isEmpty()
+            assertThat(finalState.textEditorState.messageHtml()).isEqualTo(A_MESSAGE)
+            assertThat(finalState.mode).isInstanceOf(MessageComposerMode.Reply::class.java)
+            assertThat(snackbarDispatcher.snackbarMessage.first()?.text).isEqualTo(
+                "2 files weren't sent. Something went wrong. You'll find what wasn't sent in the message box."
+            )
         }
     }
 
     @Test
     fun `present - Pick media from gallery & cancel does nothing`() = runTest {
         val presenter = createPresenter()
-        with(pickerProvider) {
-            givenResult(null) // Simulate a user canceling the flow
-            givenMimeType(MimeTypes.Images)
-        }
+        pickerProvider.givenMultipleResults(emptyList())
         presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
-            // No crashes here, otherwise it fails
-        }
-    }
-
-    @Test
-    fun `present - Pick file from storage will open the preview`() = runTest {
-        val room = FakeJoinedRoom(
-            typingNoticeResult = { Result.success(Unit) }
-        )
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(
-            room = room,
-            navigator = navigator,
-        )
-        presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.FromFiles)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            advanceUntilIdle()
+            expectNoEvents()
         }
     }
 
@@ -1005,95 +919,47 @@ class MessageComposerPresenterTest : RobolectricTest() {
 
     @Test
     fun `present - Take photo`() = runTest {
-        val room = FakeJoinedRoom(
-            typingNoticeResult = { Result.success(Unit) }
-        )
         val permissionPresenter = FakePermissionsPresenter().apply { setPermissionGranted() }
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(
-            room = room,
-            permissionPresenter = permissionPresenter,
-            navigator = navigator,
-        )
+        val presenter = createPresenter(permissionPresenter = permissionPresenter)
         presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.PhotoFromCamera)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.PhotoFromCamera)
+            advanceUntilIdle()
+            assertThat(expectMostRecentItem().attachments).hasSize(1)
         }
     }
 
     @Test
     fun `present - Take photo with permission request`() = runTest {
-        val room = FakeJoinedRoom(
-            typingNoticeResult = { Result.success(Unit) }
-        )
         val permissionPresenter = FakePermissionsPresenter()
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(
-            room = room,
-            permissionPresenter = permissionPresenter,
-            navigator = navigator,
-        )
+        val presenter = createPresenter(permissionPresenter = permissionPresenter)
         presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.PhotoFromCamera)
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.PhotoFromCamera)
             permissionPresenter.setPermissionGranted()
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
-            cancelAndIgnoreRemainingEvents()
+            advanceUntilIdle()
+            assertThat(expectMostRecentItem().attachments).hasSize(1)
         }
     }
 
     @Test
     fun `present - Record video`() = runTest {
-        val room = FakeJoinedRoom(
-            typingNoticeResult = { Result.success(Unit) }
-        )
         val permissionPresenter = FakePermissionsPresenter().apply { setPermissionGranted() }
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(
-            room = room,
-            permissionPresenter = permissionPresenter,
-            navigator = navigator,
-        )
+        val presenter = createPresenter(permissionPresenter = permissionPresenter)
         presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.VideoFromCamera)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.VideoFromCamera)
+            advanceUntilIdle()
+            assertThat(expectMostRecentItem().attachments).hasSize(1)
         }
     }
 
     @Test
     fun `present - Record video with permission request`() = runTest {
-        val room = FakeJoinedRoom(
-            typingNoticeResult = { Result.success(Unit) }
-        )
         val permissionPresenter = FakePermissionsPresenter()
-        val onPreviewAttachmentLambda = lambdaRecorder { _: ImmutableList<Attachment>, _: EventId? -> }
-        val navigator = FakeMessagesNavigator(
-            onPreviewAttachmentLambda = onPreviewAttachmentLambda
-        )
-        val presenter = createPresenter(
-            room = room,
-            permissionPresenter = permissionPresenter,
-            navigator = navigator,
-        )
+        val presenter = createPresenter(permissionPresenter = permissionPresenter)
         presenter.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink(MessageComposerEvent.PickAttachmentSource.VideoFromCamera)
-            val permissionState = awaitItem()
-            assertThat(permissionState.showAttachmentSourcePicker).isFalse()
+            awaitFirstItem().eventSink(MessageComposerEvent.PickAttachmentSource.VideoFromCamera)
             permissionPresenter.setPermissionGranted()
-            skipItems(1)
-            onPreviewAttachmentLambda.assertions().isCalledOnce()
+            advanceUntilIdle()
+            assertThat(expectMostRecentItem().attachments).hasSize(1)
         }
     }
 
@@ -1384,6 +1250,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
                 hasAtRoomMention = false
             )
 
+            initialState.textEditorState.setHtml(A_MESSAGE)
             initialState.eventSink(MessageComposerEvent.SendMessage)
             advanceUntilIdle()
 
@@ -1414,24 +1281,11 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
-    fun `present - send uri`() = runTest {
-        val presenter = createPresenter(
-            room = FakeJoinedRoom(
-                typingNoticeResult = { Result.success(Unit) },
-                liveTimeline = FakeTimeline().apply {
-                    sendFileLambda = { _, _, _, _, _ ->
-                        Result.success(FakeMediaUploadHandler())
-                    }
-                }
-            ),
-        )
-        moleculeFlow(RecompositionMode.Immediate) {
-            val state = presenter.present()
-            remember(state, state.textEditorState.messageHtml()) { state }
-        }.test {
-            val initialState = awaitFirstItem()
-            initialState.eventSink.invoke(MessageComposerEvent.SendUri(Uri.parse("content://uri")))
-            waitForPredicate { mediaPreProcessor.processCallCount == 1 }
+    fun `present - what the keyboard sends is attached`() = runTest {
+        val presenter = createPresenter()
+        presenter.test {
+            awaitFirstItem().eventSink(MessageComposerEvent.SendUri(Uri.parse("content://uri")))
+            assertThat(awaitItem().attachments).hasSize(1)
         }
     }
 
@@ -1764,7 +1618,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         mediaOptimizationConfigProvider: FakeMediaOptimizationConfigProvider = FakeMediaOptimizationConfigProvider(),
         threadRoot: ThreadId? = null,
         slashCommandService: SlashCommandService = FakeSlashCommandService(),
-        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        composerAttachments: ComposerAttachments = someComposerAttachments(),
         emojiPickerPresenter: EmojiPickerPresenter = fakeEmojiPickerPresenter(),
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { Result.success(Unit) },
     ) = MessageComposerPresenter(
@@ -1810,7 +1664,6 @@ class MessageComposerPresenterTest : RobolectricTest() {
         mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
         notificationConversationService = notificationConversationService,
         slashCommandService = slashCommandService,
-        featureFlagService = featureFlagService,
         contentScannerService = { _, _ -> },
         contentValidationCache = InMemoryEventContentValidationCache(),
         roundVideoProcessor = RoundVideoProcessor(mockk(relaxed = true)),
@@ -1818,6 +1671,8 @@ class MessageComposerPresenterTest : RobolectricTest() {
         draftSync = FakeDraftSync(),
         voiceTranscriber = aVoiceTranscriber(room),
         telematChat = aTelematChat(room),
+        composerAttachments = composerAttachments,
+        attachmentsSender = anAttachmentsSender(composerAttachments, snackbarDispatcher),
         dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(emojiPickerPresenter),
         getRecentEmojis = EmptyGetRecentEmojis,

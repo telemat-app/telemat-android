@@ -68,7 +68,7 @@ private data class RecentMedia(val uri: Uri, val isVideo: Boolean)
 
 /**
  * The most recent photos and videos of the device, like the top of Telegram's attachment menu: a camera tile first,
- * then a tap selects items, numbered in the order they'll be sent, and [onSend] sends them. Without the permission
+ * then a tap selects items, numbered in the order they'll be sent, and [onSend] puts them in the message box. Without the permission
  * to read the photos, a button asks for it.
  */
 @Composable

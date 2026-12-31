@@ -145,6 +145,8 @@ fun TextComposer(
     onAddEmoji: (() -> Unit)? = null,
     onVideoNoteEvent: ((VideoNoteEvent) -> Unit)? = null,
     onScheduleMessage: (() -> Unit)? = null,
+    // Telemat: photos or files are waiting to be sent with the text.
+    hasAttachments: Boolean = false,
 ) {
     // Like Telegram: a tap on the record button switches between voice and video messages, holding it records.
     var isVideoNoteMode by rememberSaveable { mutableStateOf(false) }
@@ -169,20 +171,21 @@ fun TextComposer(
         .fillMaxSize()
         .height(IntrinsicSize.Min)
 
+    val isSendingAttachments = hasAttachments && !composerMode.isEditing
     val placeholder = if (composerMode.inThread || composerMode is MessageComposerMode.Normal && isInThreadTimeline) {
         stringResource(id = CommonStrings.action_reply_in_thread)
-    } else if (composerMode is MessageComposerMode.Attachment || composerMode is MessageComposerMode.EditCaption) {
+    } else if (isSendingAttachments || composerMode is MessageComposerMode.Attachment || composerMode is MessageComposerMode.EditCaption) {
         stringResource(id = R.string.rich_text_editor_composer_caption_placeholder)
     } else {
         LocalComposerHint.current ?: stringResource(id = R.string.rich_text_editor_composer_placeholder)
     }
-    val canSendTextMessage = markdown.isNotBlank() || composerMode is MessageComposerMode.Attachment
+    val canSendTextMessage = markdown.isNotBlank() || isSendingAttachments || composerMode is MessageComposerMode.Attachment
 
     val textInput: @Composable () -> Unit = when (state) {
         is TextEditorState.Rich -> {
             val coroutineScope = rememberCoroutineScope()
             val view = LocalView.current
-            remember(state.richTextEditorState, composerMode, onResetComposerMode, onError) {
+            remember(state.richTextEditorState, composerMode, placeholder, onResetComposerMode, onError) {
                 @Composable {
                     TextInputBox(
                         modifier = Modifier

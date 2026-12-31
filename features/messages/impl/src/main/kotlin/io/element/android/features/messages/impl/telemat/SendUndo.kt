@@ -82,10 +82,7 @@ class SendUndo(
             return@withLock
         }
         // The one before goes first, not to be stopped again with this one.
-        hold?.let { previous ->
-            letGo()
-            withTimeoutOrNull(PATIENCE) { previous.timeline.awaitSent(previous.transactionId) }
-        }
+        releaseHeld()
         val before = timeline.beingSent().first()
         room.setSendQueueEnabled(false)
         try {
@@ -138,6 +135,15 @@ class SendUndo(
     fun release() {
         if (hold == null) return
         scope.launch { changing.withLock { letGo() } }
+    }
+
+    /** Lets the message go, and waits until it's sent: what's sent next comes after it. */
+    suspend fun releaseNow() = changing.withLock { releaseHeld() }
+
+    private suspend fun releaseHeld() {
+        val held = hold ?: return
+        letGo()
+        withTimeoutOrNull(PATIENCE) { held.timeline.awaitSent(held.transactionId) }
     }
 
     private suspend fun letGo(isTaken: Boolean = false) {

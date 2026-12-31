@@ -146,7 +146,8 @@ enum class FeatureFlags(
         description = "Allow sending multiple media items in a single message.",
         defaultValue = { false },
         isFinished = false,
-        isInLabs = true,
+        // Telemat: several can always be picked, and they are sent as an album.
+        isInLabs = false,
     ),
     Knock(
         key = "feature.knock",

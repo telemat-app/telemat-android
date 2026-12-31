@@ -10,15 +10,16 @@ package io.element.android.features.messages.impl.messagecomposer
 
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.ImageBitmap
+import io.element.android.features.messages.impl.attachments.tray.AttachedMedia
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.emoji.api.picker.EmojiPickerState
+import io.element.android.libraries.matrix.api.scheduled.ScheduledMessage
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
-import io.element.android.libraries.matrix.api.scheduled.ScheduledMessage
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @Stable
 data class MessageComposerState(
@@ -47,6 +48,8 @@ data class MessageComposerState(
     val scheduledMessages: ImmutableList<ScheduledMessage> = persistentListOf(),
     // Recorded video messages being made ready to send, until they show in the timeline.
     val sendingVideoMessages: ImmutableList<SendingVideoMessage> = persistentListOf(),
+    val attachments: ImmutableList<AttachedMedia> = persistentListOf(),
+    val preparingAttachments: ImmutableList<AttachedMedia> = persistentListOf(),
 )
 
 /** A recorded video message on its way to the timeline: [frame] is its first frame, once read. */

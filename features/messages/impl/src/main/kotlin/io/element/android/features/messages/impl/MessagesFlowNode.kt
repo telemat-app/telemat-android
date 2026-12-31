@@ -45,6 +45,7 @@ import io.element.android.features.location.api.ShowLocationMode
 import io.element.android.features.messages.api.MessagesEntryPoint
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.AttachmentsPreviewNode
+import io.element.android.features.messages.impl.attachments.tray.AttachedMediaNode
 import io.element.android.features.messages.impl.chatsearch.ChatSearchNode
 import io.element.android.features.messages.impl.chatsearch.FoundContent
 import io.element.android.features.messages.impl.chatsearch.FoundItem
@@ -129,7 +130,6 @@ import io.element.android.libraries.textcomposer.mentions.MentionSpanTheme
 import io.element.android.libraries.textcomposer.mentions.MentionSpanUpdater
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
@@ -137,6 +137,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
+import kotlin.time.Duration.Companion.milliseconds
 
 @ContributesNode(RoomScope::class)
 @AssistedInject
@@ -203,6 +204,10 @@ class MessagesFlowNode(
 
         @Parcelize
         data class AttachmentPreview(val timelineMode: Timeline.Mode, val attachments: ImmutableList<Attachment>, val inReplyToEventId: EventId?) : NavTarget
+
+        /** Something attached in the message box. */
+        @Parcelize
+        data class AttachedMedia(val id: String, val threadRoot: ThreadId?) : NavTarget
 
         @Parcelize
         data class LocationViewer(val mode: ShowLocationMode) : NavTarget
@@ -323,6 +328,10 @@ class MessagesFlowNode(
                                 inReplyToEventId = inReplyToEventId,
                             )
                         )
+                    }
+
+                    override fun navigateToAttachedMedia(id: String) {
+                        backstack.push(NavTarget.AttachedMedia(id, threadRoot = null))
                     }
 
                     override fun navigateToRoomMemberDetails(userId: UserId) {
@@ -486,6 +495,9 @@ class MessagesFlowNode(
                     inReplyToEventId = navTarget.inReplyToEventId,
                 )
                 createNode<AttachmentsPreviewNode>(buildContext, listOf(inputs))
+            }
+            is NavTarget.AttachedMedia -> {
+                createNode<AttachedMediaNode>(buildContext, listOf(AttachedMediaNode.Inputs(navTarget.id, navTarget.threadRoot)))
             }
             is NavTarget.LocationViewer -> {
                 val inputs = ShowLocationEntryPoint.Inputs(navTarget.mode)
@@ -652,6 +664,10 @@ class MessagesFlowNode(
                                 inReplyToEventId = inReplyToEventId,
                             )
                         )
+                    }
+
+                    override fun navigateToAttachedMedia(id: String) {
+                        backstack.push(NavTarget.AttachedMedia(id, threadRoot = navTarget.threadRootId))
                     }
 
                     override fun navigateToRoomMemberDetails(userId: UserId) {

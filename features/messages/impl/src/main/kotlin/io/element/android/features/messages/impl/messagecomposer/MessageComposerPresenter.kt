@@ -42,6 +42,11 @@ import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
+import io.element.android.features.messages.impl.attachments.tray.AttachedMedia
+import io.element.android.features.messages.impl.attachments.tray.AttachmentsMessage
+import io.element.android.features.messages.impl.attachments.tray.AttachmentsSender
+import io.element.android.features.messages.impl.attachments.tray.ComposerAttachments
+import io.element.android.features.messages.impl.attachments.tray.ComposerPlace
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
@@ -60,8 +65,6 @@ import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.emoji.api.picker.EmojiPickerPresenter
 import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
-import io.element.android.libraries.featureflag.api.FeatureFlagService
-import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.ThreadId
@@ -111,7 +114,6 @@ import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import io.element.android.wysiwyg.compose.RichTextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -126,6 +128,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -168,7 +171,6 @@ class MessageComposerPresenter(
     private val mediaOptimizationConfigProvider: MediaOptimizationConfigProvider,
     private val notificationConversationService: NotificationConversationService,
     private val slashCommandService: SlashCommandService,
-    private val featureFlagService: FeatureFlagService,
     private val contentScannerService: ContentScannerService,
     private val contentValidationCache: EventContentValidationCache,
     private val dispatchers: CoroutineDispatchers,
@@ -180,6 +182,8 @@ class MessageComposerPresenter(
     private val draftSync: DraftSync,
     private val voiceTranscriber: VoiceTranscriber,
     private val telematChat: TelematChat,
+    private val composerAttachments: ComposerAttachments,
+    private val attachmentsSender: AttachmentsSender,
 ) : Presenter<MessageComposerState> {
     @AssistedFactory
     interface Factory {
@@ -191,6 +195,7 @@ class MessageComposerPresenter(
     }
 
     private val isInThread = threadRoot != null
+    private val place = ComposerPlace(room.roomId, threadRoot)
     private val mediaSender = mediaSenderFactory.create(timelineMode = timelineController.mainTimelineMode())
 
     private val cameraPermissionPresenter = permissionsPresenterFactory.create(Manifest.permission.CAMERA)
@@ -249,26 +254,19 @@ class MessageComposerPresenter(
 
         val canShareLocation by remember { locationService.isServiceAvailable() }.collectAsState()
 
-        val isSendGalleryMessagesEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.SendGalleryMessages)
-            .collectAsState(initial = false)
+        val tray by remember { composerAttachments.tray(place) }.collectAsState(composerAttachments.current(place))
 
-        val galleryMediaPicker = mediaPickerProvider.registerGalleryPicker { uri, mimeType ->
-            localCoroutineScope.handlePickedMedia(uri, mimeType)
-        }
-        val galleryMultiMediaPicker = mediaPickerProvider.registerGalleryMultiPicker { uris ->
-            localCoroutineScope.handlePickedMediaList(uris)
+        val galleryPicker = mediaPickerProvider.registerGalleryMultiPicker { uris ->
+            localCoroutineScope.attach(uris)
         }
         val filesPicker = mediaPickerProvider.registerFileMultiPicker(AnyMimeTypes) { uris ->
-            localCoroutineScope.handlePickedMediaList(uris, sendAsFile = true)
-        }
-        val fileSinglePicker = mediaPickerProvider.registerFilePicker(AnyMimeTypes) { uri, mimeType ->
-            localCoroutineScope.handlePickedMedia(uri, mimeType ?: MimeTypes.OctetStream, sendAsFile = true)
+            localCoroutineScope.attach(uris, sendAsFile = true)
         }
         val cameraPhotoPicker = mediaPickerProvider.registerCameraPhotoPicker { uri ->
-            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Jpeg)
+            localCoroutineScope.attachCopy(uri, MimeTypes.Jpeg)
         }
         val cameraVideoPicker = mediaPickerProvider.registerCameraVideoPicker { uri ->
-            localCoroutineScope.handlePickedMedia(uri, MimeTypes.Mp4)
+            localCoroutineScope.attachCopy(uri, MimeTypes.Mp4)
         }
         val isFullScreen = rememberSaveable {
             mutableStateOf(false)
@@ -339,6 +337,11 @@ class MessageComposerPresenter(
             if (draft != null) {
                 applyDraft(draft, markdownTextEditorState, richTextEditorState)
             }
+            // The text of files that couldn't be sent, or were stopped.
+            composerAttachments.tray(place).filter { it.returnedTexts.isNotEmpty() }.collect {
+                snapshotFlow { messageComposerContext.composerMode.isEditing }.first { isEditing -> !isEditing }
+                composerAttachments.takeReturnedTexts(place).asReversed().forEach { putBack(it, markdownTextEditorState, richTextEditorState) }
+            }
         }
 
         fun handleEvent(event: MessageComposerEvent) {
@@ -377,20 +380,13 @@ class MessageComposerPresenter(
                     )
                 }
                 is MessageComposerEvent.SendUri -> {
-                    val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
-                    sessionCoroutineScope.launch {
-                        val localMedia = createLocalMedia(
-                            uri = event.uri,
-                            mimeType = null,
-                        )
-                        sendAttachment(
-                            attachment = Attachment.Media(localMedia),
-                            inReplyToEventId = inReplyToEventId,
-                        )
-                    }
-
-                    resetComposerModeAfterAttaching()
+                    // The keyboard may delete it as soon as it's handed over.
+                    sessionCoroutineScope.attachCopy(event.uri)
                 }
+                is MessageComposerEvent.OpenAttachment -> navigator.navigateToAttachedMedia(event.id)
+                is MessageComposerEvent.RemoveAttachment -> composerAttachments.remove(place, event.id)
+                MessageComposerEvent.RemoveAllAttachments -> composerAttachments.removeAll(place)
+                MessageComposerEvent.CancelSendingAttachments -> attachmentsSender.cancel(place)
                 is MessageComposerEvent.SetMode -> {
                     localCoroutineScope.setMode(event.composerMode, markdownTextEditorState, richTextEditorState)
                 }
@@ -422,23 +418,15 @@ class MessageComposerPresenter(
                 }
                 is MessageComposerEvent.PickAttachmentSource.Media -> {
                     showAttachmentSourcePicker = false
-                    localCoroutineScope.handlePickedMediaList(event.uris)
+                    localCoroutineScope.attach(event.uris)
                 }
                 MessageComposerEvent.PickAttachmentSource.FromGallery -> localCoroutineScope.launch {
                     showAttachmentSourcePicker = false
-                    if (isSendGalleryMessagesEnabled) {
-                        galleryMultiMediaPicker.launch()
-                    } else {
-                        galleryMediaPicker.launch()
-                    }
+                    galleryPicker.launch()
                 }
                 MessageComposerEvent.PickAttachmentSource.FromFiles -> localCoroutineScope.launch {
                     showAttachmentSourcePicker = false
-                    if (isSendGalleryMessagesEnabled) {
-                        filesPicker.launch()
-                    } else {
-                        fileSinglePicker.launch()
-                    }
+                    filesPicker.launch()
                 }
                 MessageComposerEvent.PickAttachmentSource.PhotoFromCamera -> localCoroutineScope.launch {
                     showAttachmentSourcePicker = false
@@ -603,6 +591,8 @@ class MessageComposerPresenter(
             slashCommandAction = slashCommandAction.value,
             scheduledMessages = scheduledMessages,
             sendingVideoMessages = sendingVideoMessages.toImmutableList(),
+            attachments = tray.items.toImmutableList(),
+            preparingAttachments = tray.preparing.toImmutableList(),
             eventSink = ::handleEvent,
         )
     }
@@ -746,10 +736,15 @@ class MessageComposerPresenter(
             }
         }
 
+        val attached = if (capturedMode.isEditing) emptyList() else composerAttachments.take(place)
+        // Send was tapped twice.
+        if (attached.isEmpty() && message.markdown.isBlank() && !capturedMode.isEditing) return@launch
         val sent = createDraftFromState(markdownTextEditorState, richTextEditorState)
         // Reset composer right away
         resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = capturedMode is MessageComposerMode.Edit)
-        when (capturedMode) {
+        if (attached.isNotEmpty()) {
+            sendAttachments(attached, message, capturedMode, sent)
+        } else when (capturedMode) {
             is MessageComposerMode.Attachment,
             is MessageComposerMode.Normal -> timelineController.invokeOnCurrentTimeline {
                 telematChat.undoSend.send(timeline = this, putBack = { putBack(sent, markdownTextEditorState, richTextEditorState) }) {
@@ -822,19 +817,30 @@ class MessageComposerPresenter(
         )
     }
 
-    private fun CoroutineScope.sendAttachment(
-        attachment: Attachment,
-        inReplyToEventId: EventId?,
-    ) = when (attachment) {
-        is Attachment.Media -> {
-            launch {
-                sendMedia(
-                    uri = attachment.localMedia.uri,
-                    mimeType = attachment.localMedia.info.mimeType,
-                    inReplyToEventId = inReplyToEventId,
-                )
-            }
-        }
+    private fun sendAttachments(
+        items: List<AttachedMedia>,
+        message: Message,
+        mode: MessageComposerMode,
+        sent: ComposerDraft?,
+    ) {
+        val inReplyToEventId = (mode as? MessageComposerMode.Reply)?.eventId
+        val hasText = message.markdown.isNotBlank()
+        attachmentsSender.send(
+            message = AttachmentsMessage(
+                place = place,
+                items = items,
+                caption = message.markdown.takeIf { hasText },
+                formattedCaption = message.html.takeIf { hasText },
+                inReplyToEventId = inReplyToEventId,
+                // Without a text there's no draft, but there's a reply to put back.
+                draft = sent ?: inReplyToEventId?.let { ComposerDraft(plainText = "", htmlText = null, draftType = ComposerDraftType.Reply(it)) },
+            ),
+            room = room,
+            mediaSender = mediaSender,
+            // A message that can still be taken back was written before.
+            beforeSending = { telematChat.undoSend.releaseNow() },
+            onSent = { inReplyToEventId?.let(telematChat.reminders::onReply) },
+        )
     }
 
     // Creating the LocalMedia queries the ContentResolver and can decode the media, so do it off the main thread
@@ -850,53 +856,22 @@ class MessageComposerPresenter(
         )
     }
 
-    private fun CoroutineScope.handlePickedMedia(
-        uri: Uri?,
-        mimeType: String? = null,
-        sendAsFile: Boolean = false,
-    ) = launch {
-        uri ?: return@launch
-        val localMedia = createLocalMedia(
-            uri = uri,
-            mimeType = mimeType,
-        )
-        val mediaAttachment = Attachment.Media(localMedia, sendAsFile = sendAsFile)
-        val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
-        navigator.navigateToPreviewAttachments(persistentListOf(mediaAttachment), inReplyToEventId)
-
-        resetComposerModeAfterAttaching()
-    }
-
-    private fun CoroutineScope.handlePickedMediaList(
+    /** Puts what was picked in the message box, to be sent with the text. */
+    private fun CoroutineScope.attach(
         uris: List<Uri>,
         sendAsFile: Boolean = false,
-    ) {
-        if (uris.isEmpty()) return
-        if (uris.size == 1) {
-            handlePickedMedia(uris.first(), sendAsFile = sendAsFile)
-            return
-        }
-        launch {
-            val attachments = uris.map { uri ->
-                val localMedia = createLocalMedia(
-                    uri = uri,
-                    mimeType = null,
-                )
-                Attachment.Media(localMedia, sendAsFile = sendAsFile)
-            }.toImmutableList()
-            val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
-            navigator.navigateToPreviewAttachments(attachments, inReplyToEventId)
-
-            resetComposerModeAfterAttaching()
-        }
+    ) = launch {
+        val items = uris.map { uri -> AttachedMedia(Attachment.Media(createLocalMedia(uri, mimeType = null), sendAsFile = sendAsFile)) }
+        composerAttachments.add(place, items)
     }
 
-    private fun resetComposerModeAfterAttaching() {
-        // An attachment is sent as its own message, so a Reply/Normal mode is consumed and reset.
-        // An in-progress edit must survive: the typed text still edits the original on the next send.
-        if (!messageComposerContext.composerMode.isEditing) {
-            messageComposerContext.composerMode = MessageComposerMode.Normal
-        }
+    /** Like [attach], for what won't stay at [uri]: the camera saves the next photo there too. */
+    private fun CoroutineScope.attachCopy(
+        uri: Uri?,
+        mimeType: String? = null,
+    ) = launch {
+        uri ?: return@launch
+        composerAttachments.add(place, listOf(composerAttachments.copyOf(createLocalMedia(uri, mimeType))))
     }
 
     /** Sends a recorded video message as a circle (MSC4546), which the Telegram bridge turns into a Telegram video message. */
@@ -958,28 +933,6 @@ class MessageComposerPresenter(
             snackbarDispatcher.post(SnackbarMessage(sendAttachmentError(cause)))
         }
 
-    private suspend fun sendMedia(
-        uri: Uri,
-        mimeType: String,
-        inReplyToEventId: EventId?,
-    ) = runCatchingExceptions {
-        mediaSender.sendMedia(
-            uri = uri,
-            mimeType = mimeType,
-            mediaOptimizationConfig = mediaOptimizationConfigProvider.get(),
-            inReplyToEventId = inReplyToEventId,
-        ).getOrThrow()
-    }
-        .onFailure { cause ->
-            Timber.e(cause, "Failed to send attachment")
-            if (cause is CancellationException) {
-                throw cause
-            } else {
-                val snackbarMessage = SnackbarMessage(sendAttachmentError(cause))
-                snackbarDispatcher.post(snackbarMessage)
-            }
-        }
-
     private fun CoroutineScope.updateDraft(
         draft: ComposerDraft?,
         isVolatile: Boolean,
@@ -1001,12 +954,12 @@ class MessageComposerPresenter(
         sent ?: return@withContext
         val since = createDraftFromState(markdownTextEditorState, richTextEditorState)?.takeIf { it.draftType !is ComposerDraftType.Edit }
         val html = if (since != null && (sent.htmlText != null || since.htmlText != null)) {
-            listOf(sent, since).joinToString("<br>") { it.htmlText ?: TextUtils.htmlEncode(it.plainText) }
+            listOf(sent, since).filter { it.plainText.isNotEmpty() }.joinToString("<br>") { it.htmlText ?: TextUtils.htmlEncode(it.plainText) }
         } else {
             sent.htmlText
         }
         val draft = sent.copy(
-            plainText = listOfNotNull(sent, since).joinToString("\n") { it.plainText },
+            plainText = listOfNotNull(sent, since).filter { it.plainText.isNotEmpty() }.joinToString("\n") { it.plainText },
             htmlText = html,
         )
         applyDraft(draft, markdownTextEditorState, richTextEditorState)

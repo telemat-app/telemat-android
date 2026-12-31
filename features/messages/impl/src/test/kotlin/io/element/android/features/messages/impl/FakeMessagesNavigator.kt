@@ -23,6 +23,7 @@ class FakeMessagesNavigator(
     private val onReportContentClickLambda: (eventId: EventId, senderId: UserId) -> Unit = { _, _ -> lambdaError() },
     private val onEditPollClickLambda: (eventId: EventId) -> Unit = { _ -> lambdaError() },
     private val onPreviewAttachmentLambda: (attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?) -> Unit = { _, _ -> lambdaError() },
+    private val navigateToAttachedMediaLambda: (id: String) -> Unit = { lambdaError() },
     private val onNavigateToRoomLambda: (roomId: RoomId, threadId: EventId?, serverNames: List<String>) -> Unit = { _, _, _ -> lambdaError() },
     private val navigateToMemberLambda: (userId: UserId) -> Unit = { lambdaError() },
     private val navigateToDeveloperSettingsLambda: () -> Unit = { lambdaError() },
@@ -48,6 +49,10 @@ class FakeMessagesNavigator(
 
     override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?) {
         onPreviewAttachmentLambda(attachments, inReplyToEventId)
+    }
+
+    override fun navigateToAttachedMedia(id: String) {
+        navigateToAttachedMediaLambda(id)
     }
 
     override fun navigateToRoom(roomId: RoomId, eventId: EventId?, serverNames: List<String>) {

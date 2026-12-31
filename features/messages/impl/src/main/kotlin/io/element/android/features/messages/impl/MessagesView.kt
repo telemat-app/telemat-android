@@ -72,6 +72,7 @@ import io.element.android.features.messages.api.timeline.voicemessages.composer.
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListView
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
+import io.element.android.features.messages.impl.attachments.tray.AttachmentsTray
 import io.element.android.features.messages.impl.crypto.identity.IdentityChangeStateView
 import io.element.android.features.messages.impl.link.LinkEvent
 import io.element.android.features.messages.impl.link.LinkView
@@ -834,6 +835,15 @@ private fun MessagesViewComposerBottomSheetContents(
                             state.composerState.eventSink(MessageComposerEvent.EditScheduledMessage(delayId, body, sendAt))
                         },
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                    AttachmentsTray(
+                        // An edit is only text: what's attached waits for the next message.
+                        items = if (state.composerState.mode.isEditing) persistentListOf() else state.composerState.attachments,
+                        preparing = state.composerState.preparingAttachments,
+                        onOpen = { state.composerState.eventSink(MessageComposerEvent.OpenAttachment(it)) },
+                        onRemove = { state.composerState.eventSink(MessageComposerEvent.RemoveAttachment(it)) },
+                        onRemoveAll = { state.composerState.eventSink(MessageComposerEvent.RemoveAllAttachments) },
+                        onCancelSending = { state.composerState.eventSink(MessageComposerEvent.CancelSendingAttachments) },
                     )
                     MessageComposerView(
                         state = state.composerState,

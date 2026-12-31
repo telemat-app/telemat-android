@@ -28,7 +28,7 @@
     <string name="screen_room_menu_pinned_messages">Pinned messages</string>
     <string name="screen_room_menu_info">Chat info</string>
     <string name="screen_room_attachment_allow_photos">Show recent photos</string>
-    <string name="screen_room_attachment_send_selected">Send %1$d</string>
+    <string name="screen_room_attachment_send_selected">Add %1$d</string>
     <string name="screen_room_attachment_tab_gallery">Gallery</string>
     <string name="screen_room_attachment_tab_file">File</string>
     <string name="screen_room_attachment_tab_location">Location</string>

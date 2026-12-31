@@ -149,6 +149,7 @@ class MessagesNode(
         fun handleEventClick(timelineMode: Timeline.Mode, event: TimelineItem.Event, canUseOverlay: Boolean): Boolean
         fun handleGalleryItemClick(event: TimelineItem.Event, galleryItemIndex: Int, canUseOverlay: Boolean): Boolean
         fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?)
+        fun navigateToAttachedMedia(id: String)
         fun navigateToRoomMemberDetails(userId: UserId)
         fun handlePermalinkClick(data: PermalinkData)
 
@@ -258,6 +259,10 @@ class MessagesNode(
 
     override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?) {
         callback.navigateToPreviewAttachments(attachments, inReplyToEventId)
+    }
+
+    override fun navigateToAttachedMedia(id: String) {
+        callback.navigateToAttachedMedia(id)
     }
 
     override fun navigateToRoom(roomId: RoomId, eventId: EventId?, serverNames: List<String>) {

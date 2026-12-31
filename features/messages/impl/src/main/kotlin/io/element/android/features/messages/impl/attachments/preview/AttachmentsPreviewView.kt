@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -98,6 +99,8 @@ fun AttachmentsPreviewView(
     state: AttachmentsPreviewState,
     localMediaRenderer: LocalMediaRenderer,
     modifier: Modifier = Modifier,
+    // Telemat: it's in the message box, which has the text and sends it.
+    isAttached: Boolean = false,
 ) {
     val canShowEditAction = when (state.sendActionState) {
         is SendActionState.Sending.Uploading -> false
@@ -173,7 +176,13 @@ fun AttachmentsPreviewView(
                             modifier = Modifier.semantics {
                                 heading()
                             },
-                            text = stringResource(R.string.screen_media_upload_preview_title),
+                            text = if (isAttached) {
+                                (state.attachments.first() as Attachment.Media).localMedia.info.filename
+                            } else {
+                                stringResource(R.string.screen_media_upload_preview_title)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     actions = {
@@ -196,6 +205,7 @@ fun AttachmentsPreviewView(
                 state = state,
                 localMediaRenderer = localMediaRenderer,
                 onSendClick = ::postSendAttachment,
+                isAttached = isAttached,
             )
         }
     }
@@ -274,6 +284,7 @@ private fun AttachmentPreviewContent(
     localMediaRenderer: LocalMediaRenderer,
     onSendClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isAttached: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -370,15 +381,17 @@ private fun AttachmentPreviewContent(
             }
         }
 
-        AttachmentsPreviewBottomActions(
-            state = state,
-            onSendClick = onSendClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(ElementTheme.colors.bgCanvasDefault)
-                .height(IntrinsicSize.Min)
-                .imePadding(),
-        )
+        if (!isAttached) {
+            AttachmentsPreviewBottomActions(
+                state = state,
+                onSendClick = onSendClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ElementTheme.colors.bgCanvasDefault)
+                    .height(IntrinsicSize.Min)
+                    .imePadding(),
+            )
+        }
     }
 }
 

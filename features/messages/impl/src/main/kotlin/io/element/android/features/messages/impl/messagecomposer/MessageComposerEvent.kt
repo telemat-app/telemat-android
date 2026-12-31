@@ -23,6 +23,10 @@ sealed interface MessageComposerEvent {
     data class CancelScheduledMessage(val delayId: String) : MessageComposerEvent
     data class SendScheduledMessageNow(val delayId: String) : MessageComposerEvent
     data class EditScheduledMessage(val delayId: String, val body: String, val sendAtMillis: Long) : MessageComposerEvent
+    data class OpenAttachment(val id: String) : MessageComposerEvent
+    data class RemoveAttachment(val id: String) : MessageComposerEvent
+    data object RemoveAllAttachments : MessageComposerEvent
+    data object CancelSendingAttachments : MessageComposerEvent
     data class SendUri(val uri: Uri) : MessageComposerEvent
     data object CloseSpecialMode : MessageComposerEvent
     data class SetMode(val composerMode: MessageComposerMode) : MessageComposerEvent
