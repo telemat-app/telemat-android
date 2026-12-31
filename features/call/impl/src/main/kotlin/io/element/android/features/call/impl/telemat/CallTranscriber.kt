@@ -69,6 +69,7 @@ class CallTranscriber(
     private val scope: CoroutineScope,
     private val wantsSummary: () -> Boolean,
     private val assistantLanguages: () -> List<String>,
+    private val tell: (String) -> Unit,
     private val onChange: () -> Unit,
 ) {
     private data class Segment(val start: Long, val end: Long, val text: String)
@@ -81,6 +82,7 @@ class CallTranscriber(
     private val transcribing = AtomicInteger()
 
     @Volatile private var hasFailed = false
+    @Volatile private var hasToldWhy = false
     private var worker: Job? = null
     private var flusher: Job? = null
 
@@ -167,7 +169,18 @@ class CallTranscriber(
         if (wantsSummary()) content.put("summary", true)
         room.sendRaw(CALL_TRANSCRIPT_TYPE, content.toString())
             .onSuccess { lock.withLock { pending.subList(0, segments.size).clear() } }
-            .onFailure { Timber.w(it, "Couldn't share the call transcript") }
+            .onFailure {
+                Timber.w(it, "Couldn't share the call transcript")
+                tellWhy(it)
+            }
+    }
+
+    /** Once in a call: without this, the transcript would just never come. */
+    private fun tellWhy(failure: Throwable) {
+        if (hasToldWhy) return
+        hasToldWhy = true
+        val isUnverified = failure.message.orEmpty().contains("unsigned devices")
+        tell(if (isUnverified) "No transcript: one of your devices isn't verified. Check your devices in the settings." else "The transcript couldn't be sent")
     }
 
     /** The message with the last call's transcript. */
@@ -212,7 +225,10 @@ class CallTranscriber(
         if (lastPosted()?.id != last?.id) return
         transcriptMessages(lines, summary).forEach { content ->
             room.sendRaw("m.room.message", content.toString())
-                .onFailure { Timber.w(it, "Couldn't post the call transcript") }
+                .onFailure {
+                    Timber.w(it, "Couldn't post the call transcript")
+                    tellWhy(it)
+                }
         }
     }
 

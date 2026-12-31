@@ -148,7 +148,7 @@ class CallTools(
             val room = client.getJoinedRoom(roomId) ?: return@launch
             this@CallTools.room = room
             files = CallFiles(context, client, mediaSenderFactory, room, ::tell).also { files -> launch { files.rescue() } }
-            transcriber = CallTranscriber(room, server, scope, ::wantsSummary, { assistantLanguages }) { changed.tryEmit(Unit) }.also { it.start() }
+            transcriber = CallTranscriber(room, server, scope, ::wantsSummary, { assistantLanguages }, ::tell) { changed.tryEmit(Unit) }.also { it.start() }
             launch { for (action in work) runCatchingExceptions { action() }.onFailure { Timber.w(it, "A message of the call's page failed") } }
             canInvite = room.info().creators.none { BRIDGE_BOT.containsMatchIn(it.value) } &&
                 room.roomPermissions().getOrNull()?.use { it.canOwnUserInvite() } == true
