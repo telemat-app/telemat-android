@@ -72,6 +72,7 @@ import io.element.android.features.messages.api.timeline.voicemessages.composer.
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListView
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
+import io.element.android.features.messages.impl.attachments.tray.ATTACHMENTS_TRAY_HEIGHT
 import io.element.android.features.messages.impl.attachments.tray.AttachmentsTray
 import io.element.android.features.messages.impl.crypto.identity.IdentityChangeStateView
 import io.element.android.features.messages.impl.link.LinkEvent
@@ -206,7 +207,9 @@ fun MessagesView(
     val emojiPickerHeightPx = rememberComposerEmojiPickerHeightPx(isShown = isEmojiPickerShown, availableHeightPx = availableHeightPx)
     val emojiPickerHeight = with(density) { emojiPickerHeightPx.toDp() }
     // The composer may claim half the space above the emoji picker, i.e. the same share it receives above the soft keyboard.
-    val maxComposerHeightPx = (availableHeightPx - emojiPickerHeightPx) / 2 + emojiPickerHeightPx
+    // What's attached comes on top of that, so that it doesn't take the room of the text.
+    val attachmentsHeightPx = if (state.composerState.attachments.isEmpty()) 0 else with(density) { ATTACHMENTS_TRAY_HEIGHT.roundToPx() }
+    val maxComposerHeightPx = (availableHeightPx - emojiPickerHeightPx) / 2 + emojiPickerHeightPx + attachmentsHeightPx
 
     // This is needed because the composer is inside an AndroidView that can't be affected by the FocusManager in Compose
     val localView = LocalView.current

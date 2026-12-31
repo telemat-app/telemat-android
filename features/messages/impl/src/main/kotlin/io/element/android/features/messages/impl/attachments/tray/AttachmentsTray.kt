@@ -74,6 +74,9 @@ import kotlinx.coroutines.withContext
 
 private val TILE_SIZE = 72.dp
 
+/** About how high the tray is with something in it. */
+internal val ATTACHMENTS_TRAY_HEIGHT = 130.dp
+
 /** What's attached in the message box, above the text, and what's being prepared to be sent. */
 @Composable
 internal fun AttachmentsTray(
