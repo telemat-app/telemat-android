@@ -133,6 +133,7 @@ fun MarkdownTextInput(
             }
         },
         update = { editText ->
+            if (editText.hint?.toString() != placeholder) editText.hint = placeholder
             editText.contentDescription = placeholder
             editText.applyStyleInCompose(richTextEditorStyle)
             editText.onEnterKeyListener = {
