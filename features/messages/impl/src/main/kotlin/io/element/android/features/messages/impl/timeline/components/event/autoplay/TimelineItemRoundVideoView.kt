@@ -7,18 +7,26 @@
 
 package io.element.android.features.messages.impl.timeline.components.event.autoplay
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,8 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -41,14 +52,23 @@ import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.coroutines.delay
 import kotlin.time.Duration
 
 /** The diameter of a video message in the timeline, close to Telegram's. */
 private val ROUND_VIDEO_SIZE = 220.dp
 
+/** Its diameter while it plays with sound, if the bubble has room for it. */
+private val ROUND_VIDEO_EXPANDED_SIZE = 360.dp
+private const val EXPANDED_HEIGHT_SHARE = 0.6f
+private const val EXPAND_DURATION_MS = 250
+
+/** The video message which plays with sound: one at a time, in the whole app. */
+private val playingWithSound = mutableStateOf<Any?>(null)
+
 /**
  * A Telegram video message ("circle"): it plays muted in a loop, and a tap plays it from the start with sound,
- * with the progress drawn around the circle.
+ * larger and with the progress drawn around the circle.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -58,15 +78,39 @@ internal fun TimelineItemRoundVideoView(
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    var withSound by remember { mutableStateOf(false) }
+    val self = remember { Any() }
+    val withSound = playingWithSound.value === self
+    fun stop() {
+        if (playingWithSound.value === self) playingWithSound.value = null
+    }
+    DisposableEffect(Unit) {
+        onDispose { stop() }
+    }
+    val expandedSize = min(ROUND_VIDEO_EXPANDED_SIZE, LocalConfiguration.current.screenHeightDp.dp * EXPANDED_HEIGHT_SHARE)
+    val size by animateDpAsState(
+        targetValue = if (withSound) max(ROUND_VIDEO_SIZE, expandedSize) else ROUND_VIDEO_SIZE,
+        animationSpec = tween(EXPAND_DURATION_MS),
+        label = "roundVideoSize",
+    )
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    LaunchedEffect(withSound) {
+        if (withSound) {
+            // Once it has grown: at the edge of the screen it would be cut off.
+            delay(EXPAND_DURATION_MS.toLong())
+            bringIntoViewRequester.bringIntoView()
+        }
+    }
     var progress by remember { mutableFloatStateOf(0f) }
     Box(
         modifier = modifier
-            .size(ROUND_VIDEO_SIZE)
+            .bringIntoViewRequester(bringIntoViewRequester)
+            // The bubble may be narrower than that: it stays a circle.
+            .width(size)
+            .aspectRatio(1f)
             .clip(CircleShape)
             .combinedClickable(
                 onClick = {
-                    withSound = !withSound
+                    if (withSound) stop() else playingWithSound.value = self
                     progress = 0f
                 },
                 onLongClick = onLongClick,
@@ -84,7 +128,7 @@ internal fun TimelineItemRoundVideoView(
             AutoplayVideoPlayer(
                 path = path,
                 withSound = withSound,
-                onEnded = { withSound = false },
+                onEnded = { stop() },
                 onProgress = { progress = it },
                 modifier = Modifier.fillMaxSize(),
             )
