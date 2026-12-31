@@ -133,6 +133,8 @@ internal fun AttachmentsTray(
                 shownCount = items.size
             }
             LazyRow(
+                // Fixed, as the message box asks for the height before it's laid out, which a lazy row can't tell.
+                modifier = Modifier.height(TILE_SIZE + 12.dp),
                 state = listState,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
