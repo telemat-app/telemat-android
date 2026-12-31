@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.pushproviders.api.Distributor
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 data class NotificationSettingsState(
     val matrixSettings: MatrixSettings,
@@ -46,6 +47,7 @@ data class NotificationSettingsState(
      * Whether to show all activity indicators in the room list, using unread messages instead of notifications.
      */
     val showAllActivityInRoomList: Boolean,
+    val notifyHours: ImmutableList<TabNotifyHours> = persistentListOf(),
     val eventSink: (NotificationSettingsEvent) -> Unit,
 ) {
     sealed interface MatrixSettings {

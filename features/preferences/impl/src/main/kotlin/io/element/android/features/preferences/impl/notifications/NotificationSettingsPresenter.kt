@@ -35,6 +35,7 @@ import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermiss
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
+import io.element.android.libraries.matrix.api.telemat.ALL_CHATS
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.push.api.PushService
@@ -210,8 +211,18 @@ class NotificationSettingsPresenter(
                 .collect { value = it }
         }
 
+        val spaces by remember { matrixClient.spaceService.topLevelSpacesFlow }.collectAsState(emptyList())
+        val accountSettings by matrixClient.telemat.settings.flow.collectAsState()
+        val notifyHours = remember(spaces, accountSettings.notifyHours) {
+            val tabs = listOf(ALL_CHATS to "All chats") + spaces.map { it.roomId.value to it.displayName }
+            tabs.map { (tab, name) -> TabNotifyHours(tab, name, accountSettings.notifyHours[tab]) }.toImmutableList()
+        }
+
         fun handleEvent(event: NotificationSettingsEvent) {
             when (event) {
+                is NotificationSettingsEvent.SetNotifyHours -> sessionCoroutineScope.launch {
+                    matrixClient.telemat.settings.setNotifyHours(event.tab, event.hours)
+                }
                 is NotificationSettingsEvent.SetAtRoomNotificationsEnabled -> {
                     localCoroutineScope.setAtRoomNotificationsEnabled(event.enabled, changeNotificationSettingAction)
                 }
@@ -322,6 +333,7 @@ class NotificationSettingsPresenter(
             pendingMessageSoundPickerLaunch = pendingMessageSoundPickerLaunch,
             pendingCallRingtonePickerLaunch = pendingCallRingtonePickerLaunch,
             showAllActivityInRoomList = showAllActivityInRoomList,
+            notifyHours = notifyHours,
             eventSink = ::handleEvent,
         )
     }

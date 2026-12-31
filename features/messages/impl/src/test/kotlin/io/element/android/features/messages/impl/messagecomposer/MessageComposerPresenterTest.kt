@@ -27,6 +27,7 @@ import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
+import io.element.android.features.messages.impl.fixtures.aTelematChat
 import io.element.android.features.messages.impl.fixtures.aVoiceTranscriber
 import io.element.android.features.messages.impl.fixtures.anAnonymousViewing
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
@@ -76,6 +77,7 @@ import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.A_USER_ID_3
 import io.element.android.libraries.matrix.test.A_USER_ID_4
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.draft.FakeDraftSync
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
 import io.element.android.libraries.matrix.test.permalink.FakeMentionLinkBuilder
@@ -137,7 +139,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import uniffi.wysiwyg_composer.MentionsState
-import io.element.android.libraries.matrix.test.FakeMatrixClient
 import java.io.File
 
 class MessageComposerPresenterTest : RobolectricTest() {
@@ -1816,6 +1817,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         anonymousViewing = anAnonymousViewing(room),
         draftSync = FakeDraftSync(),
         voiceTranscriber = aVoiceTranscriber(room),
+        telematChat = aTelematChat(room),
         dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(emojiPickerPresenter),
         getRecentEmojis = EmptyGetRecentEmojis,

@@ -25,6 +25,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +92,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureView
+import io.element.android.features.messages.impl.telemat.CatchUpPill
+import io.element.android.features.messages.impl.telemat.CatchUpSheet
+import io.element.android.features.messages.impl.telemat.LocalTelematChat
+import io.element.android.features.messages.impl.telemat.isWorthCatchingUp
 import io.element.android.features.messages.impl.timeline.components.FloatingDateBadgeOverlay
 import io.element.android.features.messages.impl.timeline.components.TimelineItemRow
 import io.element.android.features.messages.impl.timeline.components.toText
@@ -347,6 +353,7 @@ fun TimelineView(
                 focusRequestState = state.focusRequestState,
                 displayJumpToUnread = state.displayJumpToUnread,
                 jumpToUnread = state.jumpToUnread,
+                canCatchUp = remember(state.timelineItems, state.jumpToUnread) { isWorthCatchingUp(state.timelineItems, state.jumpToUnread) },
                 areTimelineAnimationsEnabled = state.areTimelineAnimationsEnabled,
                 onScrollFinishAt = ::onScrollFinishAt,
                 onJumpToLive = ::onJumpToLive,
@@ -543,6 +550,7 @@ private fun BoxScope.TimelineScrollHelper(
     focusRequestState: FocusRequestState,
     displayJumpToUnread: Boolean,
     jumpToUnread: JumpToUnreadState,
+    canCatchUp: Boolean,
     areTimelineAnimationsEnabled: Boolean,
     onScrollFinishAt: (Int) -> Unit,
     onJumpToLive: () -> Unit,
@@ -670,18 +678,31 @@ private fun BoxScope.TimelineScrollHelper(
     Column(
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(end = 24.dp, bottom = 16.dp)
+            .padding(end = 24.dp, bottom = 16.dp),
+        horizontalAlignment = Alignment.End,
     ) {
-        JumpToPositionButton(
-            icon = CompoundIcons.ChevronUp(),
-            contentDescription = stringResource(id = CommonStrings.a11y_jump_to_unread_messages),
+        Row(
             modifier = Modifier.padding(bottom = 12.dp),
-            isVisible = isJumpToUnreadVisible,
-            hasUnread = true,
-            onClick = ::jumpToReadMarker,
-            onMarkAsRead = onMarkAllAsRead,
-            testTag = TestTags.jumpToUnreadButton,
-        )
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LocalTelematChat.current?.assistant?.let { assistant ->
+                val isOffered by assistant.isOffered.collectAsState(false)
+                if (isOffered && isLive && canCatchUp && isJumpToUnreadVisible) {
+                    CatchUpPill(onClick = assistant::startCatchUp)
+                }
+                CatchUpSheet(assistant = assistant, onGoToFirstUnread = ::jumpToReadMarker)
+            }
+            JumpToPositionButton(
+                icon = CompoundIcons.ChevronUp(),
+                contentDescription = stringResource(id = CommonStrings.a11y_jump_to_unread_messages),
+                isVisible = isJumpToUnreadVisible,
+                hasUnread = true,
+                onClick = ::jumpToReadMarker,
+                onMarkAsRead = onMarkAllAsRead,
+                testTag = TestTags.jumpToUnreadButton,
+            )
+        }
         // Reserves space for the jump to bottom button so the jump to unread button above
         // stays in the same position regardless of whether the jump to bottom button is visible.
         Box(modifier = Modifier.size(36.dp)) {

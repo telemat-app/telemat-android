@@ -75,7 +75,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import java.io.File
 import io.element.android.libraries.matrix.api.scheduled.ScheduledMessagesService
+import io.element.android.libraries.matrix.api.telemat.AccountDataStore
+import io.element.android.libraries.matrix.api.telemat.Telemat
 import io.element.android.libraries.matrix.test.scheduled.FakeScheduledMessagesService
+import io.element.android.libraries.matrix.test.telemat.FakeAccountDataStore
 import java.util.Optional
 
 class FakeMatrixClient(
@@ -101,6 +104,7 @@ class FakeMatrixClient(
     override val isMessageSearchAvailable: Boolean = false,
     override val messageSearchService: MessageSearchService = FakeMessageSearchService(),
     override val scheduledMessagesService: ScheduledMessagesService = FakeScheduledMessagesService(),
+    accountDataStore: AccountDataStore = FakeAccountDataStore(),
     override val mediaPreviewService: MediaPreviewService = FakeMediaPreviewService(),
     override val roomMembershipObserver: RoomMembershipObserver = RoomMembershipObserver(),
     private val homeserverCapabilitiesProvider: FakeHomeserverCapabilitiesProvider = FakeHomeserverCapabilitiesProvider(),
@@ -143,6 +147,7 @@ class FakeMatrixClient(
     override val contentScanner: ContentScanner? = null,
     private val isShuttingDownResult: () -> Boolean = { false },
 ) : MatrixClient {
+    override val telemat = Telemat(accountDataStore, roomListService.allRooms.summaries, sessionCoroutineScope)
     override val totalUnreadCountFlow = MutableStateFlow(0L)
     var setDisplayNameCalled: Boolean = false
         private set

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -35,7 +36,7 @@ import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.roomlist.ArchivedChat
 import io.element.android.features.home.impl.roomlist.ArchivedChatsSummary
-import io.element.android.features.home.impl.scheduled.ScheduledSummary
+import io.element.android.features.home.impl.scheduled.LaterSummary
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -76,18 +77,21 @@ internal fun ArchivedChatsRow(
     )
 }
 
-/** The "Scheduled messages" entry at the top of the room list, while there are any: when the next is sent, and where. */
+/** The entry for later at the top of the room list, while there is anything: what's due, or what comes next, and when. */
 @Composable
-internal fun ScheduledMessagesRow(
-    summary: ScheduledSummary,
+internal fun LaterRow(
+    summary: LaterSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDue = summary.dueNames.isNotEmpty()
+    val next = listOfNotNull(summary.nextAtMillis?.let { formatSendAt(it) }, summary.nextRoomName)
     ListTopRow(
         icon = CompoundIcons.Time(),
-        title = "Scheduled messages",
-        subtitle = AnnotatedString(listOfNotNull(formatSendAt(summary.nextAtMillis), summary.nextRoomName).joinToString(": ")),
+        title = summary.title,
+        subtitle = AnnotatedString(if (isDue) "Due: ${summary.dueNames.joinToString()}" else next.joinToString(": ")),
         count = summary.count,
+        countColor = if (isDue) ElementTheme.colors.textActionAccent else ElementTheme.colors.iconQuaternary,
         onClick = onClick,
         modifier = modifier,
     )
@@ -101,6 +105,8 @@ private fun ListTopRow(
     count: Int,
     onClick: () -> Unit,
     modifier: Modifier,
+    // Grey, like Telegram: these should not compete for attention.
+    countColor: Color = ElementTheme.colors.iconQuaternary,
 ) {
     Row(
         modifier = modifier
@@ -139,10 +145,9 @@ private fun ListTopRow(
             )
         }
         if (count > 0) {
-            // Grey, like Telegram: these should not compete for attention.
             UnreadIndicatorAtom(
                 count = count.toLong(),
-                color = ElementTheme.colors.iconQuaternary,
+                color = countColor,
             )
         }
     }
@@ -166,9 +171,9 @@ internal fun ArchivedChatsRowPreview() = ElementPreview {
 
 @PreviewsDayNight
 @Composable
-internal fun ScheduledMessagesRowPreview() = ElementPreview {
-    ScheduledMessagesRow(
-        summary = ScheduledSummary(count = 4, nextAtMillis = 0, nextRoomName = "Alice"),
+internal fun LaterRowPreview() = ElementPreview {
+    LaterRow(
+        summary = LaterSummary(title = "Reminders and scheduled", count = 4, nextAtMillis = 0, nextRoomName = "Alice"),
         onClick = {},
     )
 }

@@ -8,13 +8,14 @@
 
 package io.element.android.features.preferences.impl.root
 
-import io.element.android.features.preferences.impl.TelematSettings
-import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import io.element.android.features.preferences.impl.R
+import io.element.android.features.preferences.impl.TelematSettings
 import io.element.android.features.preferences.impl.account.PreferencesAccountState
+import io.element.android.features.preferences.impl.accounts.BridgeAccess
+import io.element.android.features.preferences.impl.assistant.AssistantSettings
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
 import io.element.android.features.preferences.impl.whatsappmedia.WhatsAppMediaRecoveryState
 import io.element.android.libraries.designsystem.components.preferences.DropdownOption
@@ -33,6 +34,8 @@ data class PreferencesRootState(
     val sendVoiceTranscript: Boolean = false,
     val serverTranscription: Boolean = false,
     val transcriptionLanguages: TelematSettings.Languages = TelematSettings.Languages(),
+    val undoSend: UndoSendOption = UndoSendOption.Bridged,
+    val assistant: AssistantSettings = AssistantSettings(),
     /** For the Accounts screen to reach the bridges: null until the session is read. */
     val bridgeAccess: BridgeAccess? = null,
     /** Whether the user is an admin of the homeserver, who can make invite links to it. */

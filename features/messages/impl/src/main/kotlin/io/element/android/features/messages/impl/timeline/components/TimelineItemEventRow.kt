@@ -72,6 +72,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.messages.impl.telemat.LocalTelematChat
+import io.element.android.features.messages.impl.telemat.MessageExtrasView
+import io.element.android.features.messages.impl.telemat.messageExtras
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
@@ -92,6 +95,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemImageContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLegacyCallInviteContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemLocationContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemPollContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRedactedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
@@ -100,7 +104,6 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
-import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
@@ -670,6 +673,21 @@ private fun TimelineItemEventRowContent(
                     )
             )
         }
+
+        // Telemat: what's under the message, e.g. its translation or its reminder
+        LocalTelematChat.current?.let { chat ->
+            val extras = messageExtras(chat, event)
+            if (!extras.isEmpty) {
+                MessageExtrasView(
+                    chat = chat,
+                    event = event,
+                    extras = extras,
+                    modifier = Modifier
+                        .layoutId(EventRowLayoutId.Extras)
+                        .padding(start = if (event.isMine || timelineRoomInfo.isDm) 16.dp else 16.dp + BUBBLE_INCOMING_OFFSET, end = 16.dp),
+                )
+            }
+        }
     }
 }
 
@@ -694,6 +712,7 @@ private fun TimelineItemEventRowContentLayout(
         val pinIconPlaceable = measure(EventRowLayoutId.PinIcon)
         val reactionsPlaceable = measure(EventRowLayoutId.Reactions)
         val selectionIndicatorPlaceable = measure(EventRowLayoutId.SelectionIndicator)
+        val extrasPlaceable = measure(EventRowLayoutId.Extras)
 
         // The message bubble is placed below the sender, and overlaps it if the top start corner is cut out
         val messageTopMargin = if (cutTopStart) NEGATIVE_MARGIN_FOR_BUBBLE.roundToPx() else 0
@@ -707,6 +726,7 @@ private fun TimelineItemEventRowContentLayout(
         val messageBottom = messageY + messagePlaceable.height
         // Reactions slightly overlap the bottom of the message bubble
         val reactionsY = messageBottom + (-4).dp.roundToPx()
+        val extrasY = reactionsPlaceable?.let { reactionsY + it.height } ?: messageBottom
         // The selection indicator is vertically centered on the message bubble
         val selectionIndicatorY = selectionIndicatorPlaceable?.let {
             messageY + ((messagePlaceable.height - it.height) / 2f).roundToInt()
@@ -718,6 +738,7 @@ private fun TimelineItemEventRowContentLayout(
             .coerceAtLeast(senderPlaceable?.height ?: 0)
             .coerceAtLeast(pinIconPlaceable?.let { messageY + it.height } ?: 0)
             .coerceAtLeast(reactionsPlaceable?.let { reactionsY + it.height } ?: 0)
+            .coerceAtLeast(extrasPlaceable?.let { extrasY + it.height } ?: 0)
             .coerceAtLeast(selectionIndicatorPlaceable?.let { selectionIndicatorY + it.height } ?: 0)
             .coerceIn(constraints.minHeight, constraints.maxHeight)
 
@@ -737,6 +758,10 @@ private fun TimelineItemEventRowContentLayout(
                 x = if (isMine) width - reactionsPlaceable.width else 0,
                 y = reactionsY,
             )
+            extrasPlaceable?.placeRelative(
+                x = if (isMine) width - extrasPlaceable.width else 0,
+                y = extrasY,
+            )
         }
     }
 }
@@ -747,6 +772,7 @@ private enum class EventRowLayoutId {
     PinIcon,
     Reactions,
     SelectionIndicator,
+    Extras,
 }
 
 @Composable

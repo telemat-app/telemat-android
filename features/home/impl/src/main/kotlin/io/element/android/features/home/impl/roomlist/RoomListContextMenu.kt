@@ -52,7 +52,7 @@ fun RoomListContextMenu(
             canReportRoom = canReportRoom,
             onRoomMarkReadClick = {
                 eventSink(RoomListEvent.HideContextMenu)
-                eventSink(RoomListEvent.MarkAsRead(contextMenu.roomId))
+                contextMenu.chatIds.forEach { eventSink(RoomListEvent.MarkAsRead(it)) }
             },
             onRoomMarkUnreadClick = {
                 eventSink(RoomListEvent.HideContextMenu)
@@ -71,11 +71,23 @@ fun RoomListContextMenu(
                 eventSink(RoomListEvent.LeaveRoom(contextMenu.roomId, needsConfirmation = true))
             },
             onFavoriteChange = { isFavorite ->
-                eventSink(RoomListEvent.SetRoomIsFavorite(contextMenu.roomId, isFavorite))
+                contextMenu.chatIds.forEach { eventSink(RoomListEvent.SetRoomIsFavorite(it, isFavorite)) }
             },
             onArchiveClick = {
                 eventSink(RoomListEvent.HideContextMenu)
-                eventSink(RoomListEvent.SetRoomIsArchived(contextMenu.roomId, !contextMenu.isArchived))
+                contextMenu.chatIds.forEach { eventSink(RoomListEvent.SetRoomIsArchived(it, !contextMenu.isArchived)) }
+            },
+            onNoAnswerNeededClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                eventSink(RoomListEvent.NoAnswerNeeded(contextMenu.chatIds))
+            },
+            onSamePersonClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                eventSink(RoomListEvent.PickSamePerson(contextMenu.roomId))
+            },
+            onSeparateClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                eventSink(RoomListEvent.SeparateChats(contextMenu.roomId))
             },
             onReportRoomClick = {
                 eventSink(RoomListEvent.HideContextMenu)
@@ -97,7 +109,12 @@ private fun RoomListModalBottomSheetContent(
     onRoomMarkReadClick: () -> Unit,
     onRoomMarkUnreadClick: () -> Unit,
     onReportRoomClick: () -> Unit,
+    onNoAnswerNeededClick: () -> Unit,
+    onSamePersonClick: () -> Unit,
+    onSeparateClick: () -> Unit,
 ) {
+    // What's about one chat, like leaving it, is in that chat when the row stands for several.
+    val isSeveral = contextMenu.chatIds.size > 1
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -139,18 +156,34 @@ private fun RoomListModalBottomSheetContent(
                 ),
             )
         }
-        ListItem(
-            content = {
-                Text(
-                    text = stringResource(id = R.string.screen_roomlist_view_anonymously),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            },
-            onClick = onViewAnonymouslyClick,
-            leadingContent = ListItemContent.Icon(
-                iconSource = IconSource.Vector(CompoundIcons.VisibilityOff())
-            ),
-        )
+        if (contextMenu.isUnanswered) {
+            ListItem(
+                content = {
+                    Text(
+                        text = "No answer needed",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                onClick = onNoAnswerNeededClick,
+                leadingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(CompoundIcons.CheckCircle())
+                ),
+            )
+        }
+        if (!isSeveral) {
+            ListItem(
+                content = {
+                    Text(
+                        text = stringResource(id = R.string.screen_roomlist_view_anonymously),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                onClick = onViewAnonymouslyClick,
+                leadingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(CompoundIcons.VisibilityOff())
+                ),
+            )
+        }
         // A favourite is pinned to the top of the chat list, like in Telegram: on the server, so it works for bridged
         // chats too, whether or not their network gets the pin.
         val (textResId, icon) = if (contextMenu.isFavorite) {
@@ -191,6 +224,35 @@ private fun RoomListModalBottomSheetContent(
                 iconSource = IconSource.Vector(CompoundIcons.ExportArchive())
             ),
         )
+        if (contextMenu.isOneToOne) {
+            ListItem(
+                content = {
+                    Text(
+                        text = "Same person as…",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                onClick = onSamePersonClick,
+                leadingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(CompoundIcons.UserProfile())
+                ),
+            )
+        }
+        if (isSeveral) {
+            ListItem(
+                content = {
+                    Text(
+                        text = "Separate the ${contextMenu.chatIds.size} chats",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                onClick = onSeparateClick,
+                leadingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(CompoundIcons.Link())
+                ),
+            )
+            return@Column
+        }
         ListItem(
             content = {
                 Text(

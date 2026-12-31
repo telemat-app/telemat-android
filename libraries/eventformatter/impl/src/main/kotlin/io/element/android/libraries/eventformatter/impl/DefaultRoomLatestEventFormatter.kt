@@ -180,6 +180,8 @@ class DefaultRoomLatestEventFormatter(
                 messageType.body.prefixWith(sp.getString(CommonStrings.common_gallery))
             }
             is NoticeMessageType -> {
+                // The bridge's bot says it, but it's about the user's own message.
+                if (UNDELIVERED.containsMatchIn(messageType.body)) return "⚠️ Not delivered"
                 callPreview(messageType.body) ?: bridgeFailurePreview(messageType.body) ?: messageType.body
             }
         }
@@ -250,6 +252,7 @@ class DefaultRoomLatestEventFormatter(
         val RINGING = Regex("^Incoming (video )?call\\. Use the WhatsApp app to answer\\.$")
         val DURATION_PART = Regex("(\\d+) (hour|minute|second)")
         val BRIDGE_FAILURE = Regex("^Failed to (?:bridge|download|reupload) ([a-z ]+?)(?:,| after|:| from|\\.|$)")
+        val UNDELIVERED = Regex("^\u26a0\ufe0f? Your message (was not|may not have been) bridged: ")
         val BRIDGE_PENDING = Regex("^Old ([a-z ]+?)\\. Media will be requested")
     }
 

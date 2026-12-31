@@ -261,7 +261,13 @@ class InboxDataSource(
             .toMap()
     }
 
-    private val loadedInboxesFlow: Flow<Inboxes> = combine(spaceRoomsFlow, allRoomList.summaries, handlesFlow) { spaceRooms, rooms, handles ->
+    private val loadedInboxesFlow: Flow<Inboxes> = combine(
+        spaceRoomsFlow,
+        allRoomList.summaries,
+        handlesFlow,
+        client.telemat.people.groups,
+    ) { spaceRooms, rooms, handles, people ->
+        fun List<RoomSummary>.countUnread(isInInbox: (RoomId) -> Boolean) = countUnread(people, isInInbox)
         if (rooms.isEmpty()) return@combine Inboxes.NONE.copy(isLoading = true)
         // The chats with the bridges' bots have a tab of their own, like the Bots space on the web, and leave the others.
         val botRoomIds = rooms.filter { it.isBridgeBotChat() }.map { it.roomId }.toSet()
@@ -437,11 +443,14 @@ class InboxDataSource(
         return result
     }
 
-    private fun List<RoomSummary>.countUnread(isInInbox: (RoomId) -> Boolean): Int = count { room ->
+    /** The unread chats; those with the same person, who has one row, count once. */
+    private fun List<RoomSummary>.countUnread(people: Map<RoomId, List<RoomId>>, isInInbox: (RoomId) -> Boolean): Int = filter { room ->
         isInInbox(room.roomId) &&
             !room.info.isLowPriority &&
             (room.info.numUnreadNotifications > 0 || room.info.isMarkedUnread)
     }
+        .distinctBy { people[it.roomId]?.first() ?: it.roomId }
+        .size
 
     /** A chat where the only other member is a bridge's bot; the bridged chats have the people of the chat too. */
     private fun RoomSummary.isBridgeBotChat(): Boolean =

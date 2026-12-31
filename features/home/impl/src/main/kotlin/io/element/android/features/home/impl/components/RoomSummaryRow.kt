@@ -8,7 +8,6 @@
 
 package io.element.android.features.home.impl.components
 
-import io.element.android.features.home.impl.inbox.InboxBadgedAvatar
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -42,10 +41,12 @@ import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
+import io.element.android.features.home.impl.inbox.InboxBadgedAvatar
 import io.element.android.features.home.impl.model.LatestEvent
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomListRoomSummaryPreviewParam
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
+import io.element.android.features.home.impl.people.MessengerIcons
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.libraries.core.extensions.toSafeLength
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
@@ -67,6 +68,8 @@ import io.element.android.libraries.matrix.ui.components.DisplayNameWithStatus
 import io.element.android.libraries.matrix.ui.components.InviteSenderView
 import io.element.android.libraries.matrix.ui.model.InviteSender
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import timber.log.Timber
 
 // Denser than upstream, closer to Telegram, to fit more chats on screen.
@@ -132,6 +135,7 @@ internal fun RoomSummaryRow(
                 ) {
                     NameAndTimestampRow(
                         name = room.name,
+                        personChats = room.personChats,
                         timestamp = room.timestamp,
                         isHighlighted = room.isHighlighted,
                         dmUserStatus = room.dmUserStatus,
@@ -207,7 +211,7 @@ private fun RoomSummaryScaffoldRow(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .height(IntrinsicSize.Min),
     ) {
-        InboxBadgedAvatar(roomId = room.roomId, avatarSize = room.avatarData.size.dp) {
+        val avatar = @Composable {
             Avatar(
                 avatarData = room.avatarData,
                 avatarType = if (room.isSpace) {
@@ -220,6 +224,12 @@ private fun RoomSummaryScaffoldRow(
                 },
                 hideImage = hideAvatarImage,
             )
+        }
+        // The row of a person with several chats has all their messengers beside the name instead.
+        if (room.personChats.isEmpty()) {
+            InboxBadgedAvatar(roomId = room.roomId, avatarSize = room.avatarData.size.dp, avatar = avatar)
+        } else {
+            avatar()
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(
@@ -235,7 +245,8 @@ private fun NameAndTimestampRow(
     timestamp: String?,
     isHighlighted: Boolean,
     dmUserStatus: DisplayedStatus?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    personChats: ImmutableList<RoomListRoomSummary> = persistentListOf(),
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -250,6 +261,8 @@ private fun NameAndTimestampRow(
             nameColor = ElementTheme.colors.roomListRoomName,
             nameFontStyle = FontStyle.Italic.takeIf { name == null },
         )
+        // Where the person has chats: tapping the row asks which one to open.
+        if (personChats.isNotEmpty()) MessengerIcons(personChats, Modifier.align(Alignment.CenterVertically))
         // Timestamp
         Text(
             text = timestamp.orEmpty(),

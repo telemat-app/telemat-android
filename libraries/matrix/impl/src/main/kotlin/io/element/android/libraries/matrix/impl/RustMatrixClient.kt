@@ -55,6 +55,8 @@ import io.element.android.libraries.matrix.api.scanner.ContentScanner
 import io.element.android.libraries.matrix.api.search.SearchBackfillStrategy
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.sync.SyncState
+import io.element.android.libraries.matrix.api.telemat.AccountDataStore
+import io.element.android.libraries.matrix.api.telemat.Telemat
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.api.user.UserStatus
@@ -132,6 +134,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.matrix.rustcomponents.sdk.BeaconInfoListener
@@ -143,6 +146,7 @@ import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.NotificationProcessSetup
 import org.matrix.rustcomponents.sdk.PowerLevels
 import org.matrix.rustcomponents.sdk.ProfileListener
+import org.matrix.rustcomponents.sdk.RawAccountDataListener
 import org.matrix.rustcomponents.sdk.RoomInfoListener
 import org.matrix.rustcomponents.sdk.SendQueueRoomErrorListener
 import org.matrix.rustcomponents.sdk.TaskHandle
@@ -263,6 +267,25 @@ class RustMatrixClient(
             localReads = localReads,
         ),
         roomSyncSubscriber = roomSyncSubscriber,
+    )
+
+    override val telemat = Telemat(
+        store = object : AccountDataStore {
+            override suspend fun get(type: String) = getAccountData(type)
+            override suspend fun set(type: String, content: String) = setAccountData(type, content)
+            override fun changes(type: String): Flow<String> = mxCallbackFlow {
+                innerClient.observeRawAccountData(
+                    type,
+                    object : RawAccountDataListener {
+                        override fun onChange(content: String) {
+                            trySend(content)
+                        }
+                    }
+                )
+            }
+        },
+        rooms = roomListService.allRooms.summaries,
+        scope = sessionCoroutineScope + dispatchers.computation,
     )
 
     override val spaceService: SpaceService = RustSpaceService(

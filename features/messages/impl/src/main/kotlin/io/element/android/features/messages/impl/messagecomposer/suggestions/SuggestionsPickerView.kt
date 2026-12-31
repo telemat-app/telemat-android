@@ -69,6 +69,7 @@ fun SuggestionsPickerView(
                     is ResolvedSuggestion.Member -> suggestion.roomMember.userId.value
                     is ResolvedSuggestion.Alias -> suggestion.roomId.value
                     is ResolvedSuggestion.Command -> suggestion.command.command
+                    is ResolvedSuggestion.QuickReply -> "reply:${suggestion.text}"
                 }
             }
         ) {
@@ -106,29 +107,34 @@ private fun SuggestionItemView(
             is ResolvedSuggestion.AtRoom -> roomAvatar?.copy(size = avatarSize) ?: AvatarData(roomId, roomName, null, avatarSize)
             is ResolvedSuggestion.Member -> suggestion.roomMember.getAvatarData(avatarSize)
             is ResolvedSuggestion.Alias -> suggestion.getAvatarData(avatarSize)
-            is ResolvedSuggestion.Command -> null
+            is ResolvedSuggestion.Command,
+            is ResolvedSuggestion.QuickReply -> null
         }
         val avatarType = when (suggestion) {
             is ResolvedSuggestion.Alias -> Room()
             ResolvedSuggestion.AtRoom,
             is ResolvedSuggestion.Member -> AvatarType.User
-            is ResolvedSuggestion.Command -> null
+            is ResolvedSuggestion.Command,
+            is ResolvedSuggestion.QuickReply -> null
         }
         val title: String? = when (suggestion) {
             is ResolvedSuggestion.AtRoom -> stringResource(R.string.screen_room_mentions_at_room_title)
             is ResolvedSuggestion.Member -> suggestion.roomMember.getBestName()
             is ResolvedSuggestion.Alias -> suggestion.roomName
             is ResolvedSuggestion.Command -> suggestion.command.command
+            is ResolvedSuggestion.QuickReply -> suggestion.text
         }
         val status = when (suggestion) {
             is ResolvedSuggestion.Member -> suggestion.roomMember.displayedStatus
             ResolvedSuggestion.AtRoom,
             is ResolvedSuggestion.Alias,
-            is ResolvedSuggestion.Command -> null
+            is ResolvedSuggestion.Command,
+            is ResolvedSuggestion.QuickReply -> null
         }
         val details = when (suggestion) {
             is ResolvedSuggestion.AtRoom,
             is ResolvedSuggestion.Member,
+            is ResolvedSuggestion.QuickReply,
             is ResolvedSuggestion.Alias -> null
             is ResolvedSuggestion.Command -> suggestion.command.parameters
         }
@@ -137,6 +143,7 @@ private fun SuggestionItemView(
             is ResolvedSuggestion.Member -> suggestion.roomMember.userId.value
             is ResolvedSuggestion.Alias -> suggestion.roomAlias.value
             is ResolvedSuggestion.Command -> suggestion.command.description
+            is ResolvedSuggestion.QuickReply -> "Quick reply"
         }
         if (avatarData != null && avatarType != null) {
             Avatar(

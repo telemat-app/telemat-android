@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.matrix.ui.scheduled
 
+import android.content.Context
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
@@ -22,11 +23,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,12 +59,14 @@ import kotlinx.coroutines.delay
 
 /** When a scheduled message is sent, as "today at 20:00", "tomorrow at 09:00" or "12 Dec at 09:00". */
 @Composable
-fun formatSendAt(sendAtMillis: Long): String {
-    val context = LocalContext.current
+fun formatSendAt(sendAtMillis: Long): String = formatSendAt(LocalContext.current, sendAtMillis)
+
+fun formatSendAt(context: Context, sendAtMillis: Long): String {
     val time = DateFormat.getTimeFormat(context).format(sendAtMillis)
     val day = when {
         DateUtils.isToday(sendAtMillis) -> "today"
         DateUtils.isToday(sendAtMillis - DateUtils.DAY_IN_MILLIS) -> "tomorrow"
+        DateUtils.isToday(sendAtMillis + DateUtils.DAY_IN_MILLIS) -> "yesterday"
         else -> DateUtils.formatDateTime(context, sendAtMillis, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
     }
     return "$day at $time"
@@ -104,11 +104,8 @@ fun ScheduleMessageSheet(
     onDismiss: () -> Unit,
     initial: Long? = null,
 ) {
-    val context = LocalContext.current
     val presets = remember { presets() }
     var sendAt by rememberSaveable { mutableLongStateOf(initial ?: presets.first().second) }
-    var pickDate by rememberSaveable { mutableStateOf(false) }
-    var pickTime by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         scrollable = true,
@@ -127,22 +124,7 @@ fun ScheduleMessageSheet(
                 onClick = { sendAt = time },
             ) { Text(label) }
         }
-        ListItem(
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Calendar())),
-            trailingContent = ListItemContent.Text(
-                DateUtils.formatDateTime(
-                    context,
-                    sendAt,
-                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL,
-                )
-            ),
-            onClick = { pickDate = true },
-        ) { Text("Date") }
-        ListItem(
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Time())),
-            trailingContent = ListItemContent.Text(DateFormat.getTimeFormat(context).format(sendAt)),
-            onClick = { pickTime = true },
-        ) { Text("Time") }
+        DateAndTimeItems(at = sendAt, onChange = { sendAt = it })
         val valid = sendAt > System.currentTimeMillis()
         Button(
             text = if (valid) "Send ${formatSendAt(sendAt)}" else "Pick a time in the future",
@@ -153,10 +135,35 @@ fun ScheduleMessageSheet(
                 .padding(16.dp),
         )
     }
+}
+
+/** When something happens, to change its date and its time. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DateAndTimeItems(at: Long, onChange: (Long) -> Unit) {
+    val context = LocalContext.current
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    var pickTime by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Calendar())),
+        trailingContent = ListItemContent.Text(
+            DateUtils.formatDateTime(
+                context,
+                at,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL,
+            )
+        ),
+        onClick = { pickDate = true },
+    ) { Text("Date") }
+    ListItem(
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Time())),
+        trailingContent = ListItemContent.Text(DateFormat.getTimeFormat(context).format(at)),
+        onClick = { pickTime = true },
+    ) { Text("Time") }
     if (pickDate) {
         // The date picker's days are midnights UTC; the time is the phone's.
         val dateState = rememberDatePickerState(
-            initialSelectedDateMillis = sendAt + TimeZone.getDefault().getOffset(sendAt),
+            initialSelectedDateMillis = at + TimeZone.getDefault().getOffset(at),
             selectableDates = object : androidx.compose.material3.SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= System.currentTimeMillis() - DateUtils.DAY_IN_MILLIS
             },
@@ -167,10 +174,10 @@ fun ScheduleMessageSheet(
                 TextButton(text = "OK", onClick = {
                     dateState.selectedDateMillis?.let { picked ->
                         val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = picked }
-                        sendAt = Calendar.getInstance().apply {
-                            timeInMillis = sendAt
+                        onChange(Calendar.getInstance().apply {
+                            timeInMillis = at
                             set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
-                        }.timeInMillis
+                        }.timeInMillis)
                     }
                     pickDate = false
                 })
@@ -181,39 +188,22 @@ fun ScheduleMessageSheet(
         }
     }
     if (pickTime) {
-        val picked = remember { Calendar.getInstance().apply { timeInMillis = sendAt } }
-        val timeState = rememberTimePickerState(
-            initialHour = picked.get(Calendar.HOUR_OF_DAY),
-            initialMinute = picked.get(Calendar.MINUTE),
-            is24Hour = DateFormat.is24HourFormat(context),
+        val picked = remember { Calendar.getInstance().apply { timeInMillis = at } }
+        TimePickerDialog(
+            hour = picked.get(Calendar.HOUR_OF_DAY),
+            minute = picked.get(Calendar.MINUTE),
+            onPick = { hour, minute ->
+                onChange(Calendar.getInstance().apply {
+                    timeInMillis = at
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis)
+                pickTime = false
+            },
+            onDismiss = { pickTime = false },
         )
-        Dialog(onDismissRequest = { pickTime = false }) {
-            Surface(shape = RoundedCornerShape(28.dp)) {
-                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TimePicker(
-                        state = timeState,
-                        // By default the part that isn't being changed is the one that stands out.
-                        colors = TimePickerDefaults.colors(
-                            timeSelectorSelectedContainerColor = ElementTheme.colors.bgActionPrimaryRest,
-                            timeSelectorSelectedContentColor = ElementTheme.colors.textOnSolidPrimary,
-                        ),
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(text = "Cancel", onClick = { pickTime = false })
-                        TextButton(text = "OK", onClick = {
-                            sendAt = Calendar.getInstance().apply {
-                                timeInMillis = sendAt
-                                set(Calendar.HOUR_OF_DAY, timeState.hour)
-                                set(Calendar.MINUTE, timeState.minute)
-                                set(Calendar.SECOND, 0)
-                                set(Calendar.MILLISECOND, 0)
-                            }.timeInMillis
-                            pickTime = false
-                        })
-                    }
-                }
-            }
-        }
     }
 }
 

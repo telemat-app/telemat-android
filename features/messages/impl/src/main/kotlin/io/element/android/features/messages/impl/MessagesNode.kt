@@ -8,8 +8,6 @@
 
 package io.element.android.features.messages.impl
 
-import androidx.lifecycle.lifecycleScope
-import io.element.android.features.messages.impl.nativechat.NativeChats
 import android.app.Activity
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -23,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import com.bumble.appyx.core.lifecycle.subscribe
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
@@ -38,6 +37,10 @@ import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerPresenter
 import io.element.android.features.messages.impl.messagecomposer.composerEmojiPickerContent
+import io.element.android.features.messages.impl.nativechat.NativeChats
+import io.element.android.features.messages.impl.telemat.LocalTelematChat
+import io.element.android.features.messages.impl.telemat.TelematChat
+import io.element.android.features.messages.impl.telemat.TelematChatHost
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelinePresenter
@@ -80,6 +83,7 @@ import io.element.android.libraries.matrix.ui.media.contentvalidation.EventConte
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
 import io.element.android.libraries.matrix.ui.model.getBestName
 import io.element.android.libraries.mediaplayer.api.MediaPlayer
+import io.element.android.libraries.textcomposer.LocalComposerHint
 import io.element.android.libraries.ui.utils.a11y.hasExternalKeyboard
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.LoadMessagesUi
@@ -105,6 +109,7 @@ class MessagesNode(
     actionListPresenterFactory: ActionListPresenter.Factory,
     private val timelineItemPresenterFactories: TimelineItemPresenterFactories,
     private val voiceTranscriber: VoiceTranscriber,
+    private val telematChat: TelematChat,
     private val nativeChats: NativeChats,
     private val mediaPlayer: MediaPlayer,
     private val permalinkParser: PermalinkParser,
@@ -146,6 +151,9 @@ class MessagesNode(
         fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?)
         fun navigateToRoomMemberDetails(userId: UserId)
         fun handlePermalinkClick(data: PermalinkData)
+
+        /** Opens another chat in place of this one. */
+        fun switchToRoom(roomId: RoomId)
         fun navigateToEventDebugInfo(eventId: EventId?, debugInfo: TimelineItemDebugInfo)
         fun forwardEvents(eventIds: List<EventId>)
         fun navigateToReportMessage(eventId: EventId, senderId: UserId)
@@ -293,9 +301,16 @@ class MessagesNode(
             LocalEventContentValidationState provides eventContentValidationCache,
             LocalVoiceTranscriptions provides voiceTranscriber.transcriptionsFlow,
             LocalVoiceTranscriber provides voiceTranscriber,
+            LocalTelematChat provides telematChat,
+            LocalComposerHint provides telematChat.person.network?.let { "Message on $it" },
         ) {
             TranscriptionConsent(voiceTranscriber)
             val state = presenter.present()
+            TelematChatHost(
+                chat = telematChat,
+                onOpenChat = callback::switchToRoom,
+                onQuickReply = { state.composerState.eventSink(MessageComposerEvent.InsertText(it)) },
+            )
 
             BackHandler {
                 state.eventSink(MessagesEvent.MarkAsFullyReadAndExit)

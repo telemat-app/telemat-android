@@ -8,7 +8,6 @@
 
 package io.element.android.appnav.loggedin
 
-import io.element.android.libraries.matrix.api.draft.DraftSync
 import android.Manifest
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +30,7 @@ import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.draft.DraftSync
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
@@ -43,6 +43,7 @@ import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPer
 import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPermissionDialog
 import io.element.android.libraries.push.api.PushService
 import io.element.android.libraries.push.api.PusherRegistrationFailure
+import io.element.android.libraries.push.api.reminders.ReminderAlarms
 import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
@@ -65,6 +66,7 @@ class LoggedInPresenter(
     private val localNetworkPermissionAdvisor: LocalNetworkPermissionAdvisor,
     private val draftSync: DraftSync,
     private val verificationHandshake: VerificationHandshake,
+    private val reminderAlarms: ReminderAlarms,
     permissionsPresenterFactory: PermissionsPresenter.Factory,
 ) : Presenter<LoggedInState> {
     private val localNetworkPermissionsPresenter: PermissionsPresenter =
@@ -80,6 +82,7 @@ class LoggedInPresenter(
         LaunchedEffect(Unit) { preloadAccountManagementUrl() }
         LaunchedEffect(Unit) { draftSync.start() }
         LaunchedEffect(Unit) { verificationHandshake.start() }
+        LaunchedEffect(Unit) { reminderAlarms.follow(matrixClient) }
         LaunchedEffect(Unit) {
             sessionVerificationService.sessionVerifiedStatus
                 .onEach { sessionVerifiedStatus ->

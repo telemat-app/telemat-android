@@ -42,6 +42,7 @@ import io.element.android.libraries.permissions.test.FakePermissionsPresenterFac
 import io.element.android.libraries.push.api.PushService
 import io.element.android.libraries.push.api.PusherRegistrationFailure
 import io.element.android.libraries.push.test.FakePushService
+import io.element.android.libraries.push.test.reminders.FakeReminderAlarms
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.test.FakePushProvider
@@ -154,6 +155,7 @@ class LoggedInPresenterTest {
             permissionsPresenterFactory = FakePermissionsPresenterFactory(),
             draftSync = FakeDraftSync(),
             verificationHandshake = FakeVerificationHandshake(),
+            reminderAlarms = FakeReminderAlarms(),
         ).test {
             encryptionService.emitRecoveryState(RecoveryState.UNKNOWN)
             encryptionService.emitRecoveryState(RecoveryState.INCOMPLETE)
@@ -397,6 +399,7 @@ class LoggedInPresenterTest {
             permissionsPresenterFactory = FakePermissionsPresenterFactory(),
             draftSync = FakeDraftSync(),
             verificationHandshake = FakeVerificationHandshake(),
+            reminderAlarms = FakeReminderAlarms(),
         )
     }
 }

@@ -41,6 +41,9 @@ enum class TimelineItemAction(
     SaveVoiceAsMp3(R.string.screen_room_timeline_save_voice_mp3, CompoundDrawables.ic_compound_download),
     SaveVoiceOriginal(R.string.screen_room_timeline_save_voice_original, CompoundDrawables.ic_compound_download),
     SaveVideoMessage(R.string.screen_room_timeline_save_video, CompoundDrawables.ic_compound_download),
+    RemindMe(R.string.screen_room_timeline_remind_me, CompoundDrawables.ic_compound_time),
+    Translate(R.string.screen_room_timeline_translate, CompoundDrawables.ic_compound_translate),
+    HideTranslation(R.string.screen_room_timeline_hide_translation, CompoundDrawables.ic_compound_translate),
 
     // Note: these actions are not used in UI for now
     RetrySending(CommonStrings.action_retry, CompoundDrawables.ic_compound_send_solid),

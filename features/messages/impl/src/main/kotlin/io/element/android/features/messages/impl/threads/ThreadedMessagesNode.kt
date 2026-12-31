@@ -39,6 +39,9 @@ import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerPresenter
 import io.element.android.features.messages.impl.messagecomposer.composerEmojiPickerContent
+import io.element.android.features.messages.impl.telemat.LocalTelematChat
+import io.element.android.features.messages.impl.telemat.TelematChat
+import io.element.android.features.messages.impl.telemat.TelematChatHost
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelinePresenter
@@ -78,6 +81,7 @@ import io.element.android.libraries.matrix.api.room.alias.matches
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.TimelineItemDebugInfo
 import io.element.android.libraries.matrix.ui.model.getBestName
+import io.element.android.libraries.textcomposer.LocalComposerHint
 import io.element.android.libraries.ui.utils.a11y.hasExternalKeyboard
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
 import io.element.android.services.analytics.api.AnalyticsService
@@ -99,6 +103,7 @@ class ThreadedMessagesNode(
     private val actionListPresenterFactory: ActionListPresenter.Factory,
     private val timelineItemPresenterFactories: TimelineItemPresenterFactories,
     private val voiceTranscriber: VoiceTranscriber,
+    private val telematChat: TelematChat,
     private val permalinkParser: PermalinkParser,
     private val appNavigationStateService: AppNavigationStateService,
     private val roomMemberModerationRenderer: RoomMemberModerationRenderer,
@@ -296,10 +301,17 @@ class ThreadedMessagesNode(
             LocalTimelineItemPresenterFactories provides timelineItemPresenterFactories,
             LocalVoiceTranscriptions provides voiceTranscriber.transcriptionsFlow,
             LocalVoiceTranscriber provides voiceTranscriber,
+            LocalTelematChat provides telematChat,
+            LocalComposerHint provides telematChat.person.network?.let { "Message on $it" },
         ) {
             TranscriptionConsent(voiceTranscriber)
             // Only display the actual UI and lifecycle logic if the presenter is loaded
             presenter?.present()?.let { state ->
+                TelematChatHost(
+                    chat = telematChat,
+                    onOpenChat = {},
+                    onQuickReply = { state.composerState.eventSink(MessageComposerEvent.InsertText(it)) },
+                )
                 OnLifecycleEvent { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_PAUSE -> state.composerState.eventSink(MessageComposerEvent.SaveDraft)

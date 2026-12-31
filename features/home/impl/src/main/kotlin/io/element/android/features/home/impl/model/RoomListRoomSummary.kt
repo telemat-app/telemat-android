@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.ui.model.InviteSender
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @Immutable
 data class RoomListRoomSummary(
@@ -49,6 +50,8 @@ data class RoomListRoomSummary(
     val typing: String? = null,
     /** When the latest event was sent, to put the communities among the chats by recency. */
     val latestEventTimestamp: Long? = null,
+    /** The chats of a person who has several, the newest first: the row then stands for all of them. */
+    val personChats: ImmutableList<RoomListRoomSummary> = persistentListOf(),
 ) {
     val isHighlighted = userDefinedNotificationMode != RoomNotificationMode.MUTE &&
         (numberOfUnreadNotifications > 0 || numberOfUnreadMentions > 0) ||

@@ -8,14 +8,10 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
-import io.element.android.features.messages.impl.R
-import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
-import kotlinx.coroutines.flow.drop
-import androidx.compose.runtime.snapshotFlow
-import io.element.android.libraries.matrix.api.draft.DraftSync
 import android.Manifest
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.text.TextUtils
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,14 +19,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -42,12 +39,14 @@ import io.element.android.features.location.api.LocationService
 import io.element.android.features.messages.api.timeline.TextPillificator
 import io.element.android.features.messages.impl.AnonymousViewing
 import io.element.android.features.messages.impl.MessagesNavigator
+import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.roundvideo.RoundVideoProcessor
+import io.element.android.features.messages.impl.telemat.TelematChat
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
 import io.element.android.libraries.architecture.AsyncAction
@@ -55,7 +54,6 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.mimetype.MimeTypes
-import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
@@ -64,9 +62,11 @@ import io.element.android.libraries.emoji.api.recentemojis.AddRecentEmoji
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.draft.DraftSync
 import io.element.android.libraries.matrix.api.permalink.MentionLinkBuilder
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.IntentionalMention
@@ -83,6 +83,7 @@ import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
 import io.element.android.libraries.matrix.ui.messages.reply.content
 import io.element.android.libraries.matrix.ui.messages.reply.eventId
 import io.element.android.libraries.matrix.ui.messages.reply.map
+import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
@@ -105,13 +106,11 @@ import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.VideoNoteEvent
 import io.element.android.libraries.textcomposer.model.rememberMarkdownTextEditorState
+import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import io.element.android.wysiwyg.compose.RichTextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
-import java.io.File
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
@@ -125,14 +124,17 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.element.android.libraries.matrix.api.MatrixClient
-import io.element.android.libraries.ui.strings.CommonStrings
 import timber.log.Timber
+import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
 
 // How long the circle saying a video message is being sent stays once it's queued: until its echo is in the timeline.
 private val VIDEO_MESSAGE_ECHO_DELAY = 500.milliseconds
@@ -177,6 +179,7 @@ class MessageComposerPresenter(
     private val anonymousViewing: AnonymousViewing,
     private val draftSync: DraftSync,
     private val voiceTranscriber: VoiceTranscriber,
+    private val telematChat: TelematChat,
 ) : Presenter<MessageComposerState> {
     @AssistedFactory
     interface Factory {
@@ -399,8 +402,15 @@ class MessageComposerPresenter(
                 MessageComposerEvent.DismissEmojiPicker -> showEmojiPicker = false
                 MessageComposerEvent.DeleteBackward -> markdownTextEditorState.deleteBackward()
                 is MessageComposerEvent.InsertText -> {
-                    markdownTextEditorState.insertText(event.text)
-                    markdownTextEditorState.requestFocusAction()
+                    if (showTextFormatting) {
+                        localCoroutineScope.launch {
+                            richTextEditorState.setHtml(richTextEditorState.messageHtml + TextUtils.htmlEncode(event.text))
+                            richTextEditorState.requestFocus()
+                        }
+                    } else {
+                        markdownTextEditorState.insertText(event.text)
+                        markdownTextEditorState.requestFocusAction()
+                    }
                 }
                 is MessageComposerEvent.InsertEmoji -> {
                     markdownTextEditorState.insertText(event.emoji)
@@ -532,6 +542,7 @@ class MessageComposerPresenter(
                                 is ResolvedSuggestion.Command -> {
                                     richTextEditorState.replaceSuggestion(suggestion.command.command)
                                 }
+                                is ResolvedSuggestion.QuickReply -> richTextEditorState.replaceSuggestion(suggestion.text)
                             }
                         } else if (markdownTextEditorState.currentSuggestion != null) {
                             markdownTextEditorState.insertSuggestion(
@@ -638,6 +649,9 @@ class MessageComposerPresenter(
                     isInThread = isInThread,
                 )
                 suggestions.clear()
+                if (suggestion?.type == SuggestionType.Command && suggestion.start == 0) {
+                    suggestions.addAll(telematChat.quickReplies.matching(suggestion.text).map(ResolvedSuggestion::QuickReply))
+                }
                 suggestions.addAll(result)
             }
                 .collect()
@@ -730,16 +744,19 @@ class MessageComposerPresenter(
             }
         }
 
+        val sent = createDraftFromState(markdownTextEditorState, richTextEditorState)
         // Reset composer right away
         resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = capturedMode is MessageComposerMode.Edit)
         when (capturedMode) {
             is MessageComposerMode.Attachment,
             is MessageComposerMode.Normal -> timelineController.invokeOnCurrentTimeline {
-                sendMessage(
-                    body = message.markdown,
-                    htmlBody = message.html,
-                    intentionalMentions = message.intentionalMentions
-                )
+                telematChat.undoSend.send(timeline = this, putBack = { putBack(sent, markdownTextEditorState, richTextEditorState) }) {
+                    sendMessage(
+                        body = message.markdown,
+                        htmlBody = message.html,
+                        intentionalMentions = message.intentionalMentions
+                    )
+                }
             }
             is MessageComposerMode.Edit -> {
                 timelineController.invokeOnCurrentTimeline {
@@ -765,12 +782,16 @@ class MessageComposerPresenter(
             }
             is MessageComposerMode.Reply -> {
                 timelineController.invokeOnCurrentTimeline {
-                    with(capturedMode) {
+                    telematChat.undoSend.send(
+                        timeline = this,
+                        putBack = { putBack(sent, markdownTextEditorState, richTextEditorState) },
+                        onSent = { telematChat.reminders.onReply(capturedMode.eventId) },
+                    ) {
                         replyMessage(
                             body = message.markdown,
                             htmlBody = message.html,
                             intentionalMentions = message.intentionalMentions,
-                            repliedToEventId = eventId,
+                            repliedToEventId = capturedMode.eventId,
                         )
                     }
                 }
@@ -967,6 +988,26 @@ class MessageComposerPresenter(
             isVolatile = isVolatile,
             threadRoot = threadRoot,
         )
+    }
+
+    /** Puts a message that was taken back in the message box, before what was written since. */
+    private suspend fun putBack(
+        sent: ComposerDraft?,
+        markdownTextEditorState: MarkdownTextEditorState,
+        richTextEditorState: RichTextEditorState,
+    ) = withContext(dispatchers.main) {
+        sent ?: return@withContext
+        val since = createDraftFromState(markdownTextEditorState, richTextEditorState)?.takeIf { it.draftType !is ComposerDraftType.Edit }
+        val html = if (since != null && (sent.htmlText != null || since.htmlText != null)) {
+            listOf(sent, since).joinToString("<br>") { it.htmlText ?: TextUtils.htmlEncode(it.plainText) }
+        } else {
+            sent.htmlText
+        }
+        val draft = sent.copy(
+            plainText = listOfNotNull(sent, since).joinToString("\n") { it.plainText },
+            htmlText = html,
+        )
+        applyDraft(draft, markdownTextEditorState, richTextEditorState)
     }
 
     private suspend fun applyDraft(

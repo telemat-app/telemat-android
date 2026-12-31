@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,9 +23,10 @@ import dev.zacsweers.metro.Inject
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.roomlist.RoomListState
-import io.element.android.features.home.impl.scheduled.ScheduledSummary
+import io.element.android.features.home.impl.scheduled.laterSummary
 import io.element.android.features.home.impl.spaces.HomeSpacesState
 import io.element.android.features.home.impl.update.AppUpdateChecker
+import io.element.android.features.preferences.impl.TelematSettings
 import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
@@ -34,19 +36,22 @@ import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.indicator.api.IndicatorService
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
+import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.sessionstorage.api.SessionStore
-import java.util.Optional
-import kotlin.jvm.optionals.getOrNull
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
-import io.element.android.features.preferences.impl.TelematSettings
-import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.util.Optional
+import kotlin.jvm.optionals.getOrNull
 
 @Inject
 class HomePresenter(
@@ -122,14 +127,28 @@ class HomePresenter(
         }
         LaunchedEffect(Unit) {
             // Telemat's settings kept on the account, which the web app or another device may have changed.
-            TelematSettings.pull(client, appPreferencesStore)
+            TelematSettings.follow(client, appPreferencesStore)
         }
         val appUpdates by appUpdateChecker.updatesFlow.collectAsState()
         val scheduledMessages = rememberScheduledMessages(client.scheduledMessagesService)
-        val nextScheduled = scheduledMessages.firstOrNull()
-        val nextScheduledRoom by remember(nextScheduled?.roomId) {
-            nextScheduled?.let { client.getRoomInfoFlow(it.roomId) } ?: flowOf(Optional.empty())
-        }.collectAsState(Optional.empty())
+        val reminders by client.telemat.reminders.state.collectAsState()
+        // Moves on when the next reminder is due.
+        val now by produceState(System.currentTimeMillis(), reminders) {
+            while (true) {
+                value = System.currentTimeMillis()
+                val next = reminders.all.mapNotNull { it.at }.filter { it > value }.minOrNull() ?: break
+                delay(next - value)
+            }
+        }
+        val laterRooms = remember(scheduledMessages, reminders) {
+            (scheduledMessages.map { it.roomId } + reminders.all.filter { it.at != null }.map { it.roomId }).toSet()
+        }
+        val laterRoomNames by produceState(emptyMap<RoomId, String?>(), laterRooms) {
+            if (laterRooms.isEmpty()) return@produceState
+            combine(laterRooms.map { roomId -> client.getRoomInfoFlow(roomId).map { roomId to it.getOrNull()?.name } }) { it.toMap() }
+                .distinctUntilChanged()
+                .collect { value = it }
+        }
         // Avatar indicator
         val showAvatarIndicator by indicatorService.showRoomListTopBarIndicator()
 
@@ -163,13 +182,7 @@ class HomePresenter(
             totalUnreadCount = (totalUnreadCount - roomListState.archivedNotificationCount).coerceAtLeast(0),
             eventSink = ::handleEvent,
             appUpdates = appUpdates,
-            scheduled = nextScheduled?.let {
-                ScheduledSummary(
-                    count = scheduledMessages.size,
-                    nextAtMillis = it.sendAtMillis,
-                    nextRoomName = nextScheduledRoom.getOrNull()?.name,
-                )
-            },
+            later = laterSummary(scheduledMessages, reminders.all, now, laterRoomNames::get),
         )
     }
 }

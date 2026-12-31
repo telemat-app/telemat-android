@@ -8,13 +8,6 @@
 
 package io.element.android.features.preferences.impl.root
 
-import io.element.android.features.preferences.impl.accounts.AccountsDialog
-import io.element.android.features.preferences.impl.feedback.FeedbackDialog
-import io.element.android.features.preferences.impl.invite.InviteDialog
-import io.element.android.features.preferences.impl.transcription.ServerTranscriptionDialog
-import io.element.android.features.preferences.impl.transcription.TranscriptionLanguagesDialog
-import io.element.android.features.preferences.impl.transcription.summary
-import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -38,16 +31,23 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
-import io.element.android.features.preferences.impl.whatsappmedia.WhatsAppMediaRecoveryItem
 import io.element.android.features.preferences.impl.account.ManageAccountItems
 import io.element.android.features.preferences.impl.account.ModerationItem
 import io.element.android.features.preferences.impl.account.NotificationsAndBackupItems
 import io.element.android.features.preferences.impl.account.ReportProblemItem
 import io.element.android.features.preferences.impl.account.SignOutItems
+import io.element.android.features.preferences.impl.accounts.AccountsDialog
+import io.element.android.features.preferences.impl.assistant.AssistantSection
+import io.element.android.features.preferences.impl.feedback.FeedbackDialog
+import io.element.android.features.preferences.impl.invite.InviteDialog
+import io.element.android.features.preferences.impl.transcription.ServerTranscriptionDialog
+import io.element.android.features.preferences.impl.transcription.TranscriptionLanguagesDialog
+import io.element.android.features.preferences.impl.transcription.summary
 import io.element.android.features.preferences.impl.user.ShareContactBottomSheet
 import io.element.android.features.preferences.impl.user.UserPreferences
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
 import io.element.android.features.preferences.impl.userstatus.UserStatusView
+import io.element.android.features.preferences.impl.whatsappmedia.WhatsAppMediaRecoveryItem
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.coverage.ExcludeFromCoverage
 import io.element.android.libraries.designsystem.components.async.AsyncActionIndicator
@@ -74,6 +74,7 @@ import io.element.android.libraries.matrix.ui.components.switchaccount.AccountSw
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.toImmutableList
 
 @Composable
 fun PreferencesRootView(
@@ -187,6 +188,11 @@ fun PreferencesRootView(
                 onOpenMediaSettings = onOpenMediaSettings,
             )
             VoiceMessagesSection(state = state)
+            AssistantSection(
+                settings = state.assistant,
+                onAllowedChange = { state.eventSink(PreferencesRootEvent.SetAssistantAllowed(it)) },
+                onLanguageChange = { state.eventSink(PreferencesRootEvent.SetAssistantLanguage(it)) },
+            )
             PreferenceCategory(title = stringResource(R.string.screen_settings_section_account)) {
                 ManageAccountItems(
                     state = state.preferencesAccountState,
@@ -333,6 +339,16 @@ private fun ChatsSection(
             selectedOption = state.photoGroups,
             options = PhotoGroupOption.entries.toImmutableList(),
             onSelectOption = { state.eventSink(PreferencesRootEvent.SetPhotoGroups(it)) },
+        )
+        PreferenceDropdown(
+            icon = CompoundIcons.Send(),
+            dropDownIcon = CompoundIcons.ChevronUpDown(),
+            title = "Undo sending",
+            supportingText = "A text waits 5 seconds before it goes, with “Undo” next to it. Most useful in chats on other " +
+                "messengers, where a sent message can't always be taken back.",
+            selectedOption = state.undoSend,
+            options = UndoSendOption.entries.toImmutableList(),
+            onSelectOption = { state.eventSink(PreferencesRootEvent.SetUndoSend(it)) },
         )
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_media_upload_quality)) },

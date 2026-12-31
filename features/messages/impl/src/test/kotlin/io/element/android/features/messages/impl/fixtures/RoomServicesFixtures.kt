@@ -8,7 +8,17 @@
 package io.element.android.features.messages.impl.fixtures
 
 import io.element.android.features.messages.impl.AnonymousViewing
+import io.element.android.features.messages.impl.telemat.Assistant
+import io.element.android.features.messages.impl.telemat.DeliveryRetry
+import io.element.android.features.messages.impl.telemat.MessageReminders
+import io.element.android.features.messages.impl.telemat.PersonChats
+import io.element.android.features.messages.impl.telemat.QuickReplies
+import io.element.android.features.messages.impl.telemat.SendUndo
+import io.element.android.features.messages.impl.telemat.TelematChat
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
+import io.element.android.libraries.dateformatter.test.FakeDateFormatter
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
+import io.element.android.libraries.eventformatter.test.FakeRoomLatestEventFormatter
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.test.FakeHomeserverTokens
 import io.element.android.libraries.matrix.test.FakeMatrixClient
@@ -17,6 +27,7 @@ import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import io.mockk.mockk
 import kotlinx.coroutines.test.TestScope
 import okhttp3.OkHttpClient
 
@@ -42,4 +53,25 @@ internal fun TestScope.aVoiceTranscriber(
     client = client,
     appPreferencesStore = InMemoryAppPreferencesStore(),
     okHttpClient = OkHttpClient(),
+)
+
+internal fun TestScope.aTelematChat(
+    room: JoinedRoom,
+    client: FakeMatrixClient = FakeMatrixClient(sessionCoroutineScope = backgroundScope),
+    snackbarDispatcher: SnackbarDispatcher = SnackbarDispatcher(),
+) = TelematChat(
+    reminders = MessageReminders(client, room, snackbarDispatcher, mockk(relaxed = true)),
+    undoSend = SendUndo(client, room, snackbarDispatcher),
+    assistant = Assistant(
+        sessionId = client.sessionId,
+        sessionStore = InMemorySessionStore(),
+        dispatchers = testCoroutineDispatchers(),
+        homeserverTokens = FakeHomeserverTokens(),
+        room = room,
+        client = client,
+        okHttpClient = OkHttpClient(),
+    ),
+    delivery = DeliveryRetry(client, room, snackbarDispatcher),
+    person = PersonChats(client, room, FakeDateFormatter(), FakeRoomLatestEventFormatter()),
+    quickReplies = QuickReplies(client, snackbarDispatcher),
 )

@@ -44,6 +44,7 @@ import io.element.android.libraries.matrix.api.search.MessageSearchService
 import io.element.android.libraries.matrix.api.search.SearchBackfillService
 import io.element.android.libraries.matrix.api.spaces.SpaceService
 import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.matrix.api.telemat.Telemat
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
@@ -124,6 +125,9 @@ interface MatrixClient {
 
     /** The messages the user scheduled, which the homeserver sends later. */
     val scheduledMessagesService: ScheduledMessagesService
+
+    /** What Telemat keeps on the account: reminders, people with several chats, settings. */
+    val telemat: Telemat
 
     /** Reads and writes the account settings controlling whether media previews and avatars are shown. */
     val mediaPreviewService: MediaPreviewService

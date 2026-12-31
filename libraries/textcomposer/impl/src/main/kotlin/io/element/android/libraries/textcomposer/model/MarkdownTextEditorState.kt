@@ -135,6 +135,13 @@ class MarkdownTextEditorState(
                 val length = resolvedSuggestion.command.command.length + 1
                 selection = IntRange(length, length)
             }
+            is ResolvedSuggestion.QuickReply -> {
+                val currentText = SpannableStringBuilder(text.value())
+                currentText.replace(suggestion.start, suggestion.end, resolvedSuggestion.text)
+                text.update(currentText, true)
+                val end = suggestion.start + resolvedSuggestion.text.length
+                selection = IntRange(end, end)
+            }
         }
     }
 

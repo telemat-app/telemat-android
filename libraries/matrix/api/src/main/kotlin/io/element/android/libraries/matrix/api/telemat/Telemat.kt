@@ -1,0 +1,23 @@
+/*
+ * Copyright (c) 2026 Vsevolod Hulchuk.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.libraries.matrix.api.telemat
+
+import io.element.android.libraries.matrix.api.roomlist.RoomSummary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+
+/** What Telemat keeps on the account for every device and app, the web one included (telemat-server docs/FORMAT.md). */
+class Telemat(
+    store: AccountDataStore,
+    rooms: Flow<List<RoomSummary>>,
+    scope: CoroutineScope,
+) {
+    val settings = AccountSettings(AccountDataDocument("app.telemat.settings", store, scope), scope)
+    val people = People(AccountDataDocument("app.telemat.people", store, scope), rooms, scope)
+    val reminders = Reminders(AccountDataDocument("app.telemat.reminders", store, scope), rooms, scope)
+}

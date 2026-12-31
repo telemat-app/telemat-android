@@ -37,4 +37,7 @@ sealed interface ResolvedSuggestion {
     data class Command(
         val command: SlashCommandSuggestion,
     ) : ResolvedSuggestion
+
+    /** A text the user sends often. */
+    data class QuickReply(val text: String) : ResolvedSuggestion
 }

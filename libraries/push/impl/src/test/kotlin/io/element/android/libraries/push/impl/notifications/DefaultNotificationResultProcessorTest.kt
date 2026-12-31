@@ -21,6 +21,7 @@ import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
+import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.FakePushHistoryService
 import io.element.android.libraries.push.impl.notifications.channels.FakeNotificationChannels
@@ -33,6 +34,7 @@ import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEv
 import io.element.android.libraries.push.impl.push.FakeMutableBatteryOptimizationStore
 import io.element.android.libraries.push.impl.push.FakeOnNotifiableEventReceived
 import io.element.android.libraries.push.impl.push.FakeOnRedactedEventReceived
+import io.element.android.libraries.push.test.reminders.FakeReminderAlarms
 import io.element.android.libraries.pushstore.test.userpushstore.FakeUserPushStoreFactory
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.any
@@ -367,6 +369,7 @@ class DefaultNotificationResultProcessorTest {
         onNotifiableEventsReceived: (List<NotifiableEvent>) -> Unit = {},
         elementCallEntryPoint: FakeElementCallEntryPoint = FakeElementCallEntryPoint(),
         notificationChannels: FakeNotificationChannels = FakeNotificationChannels(),
+        matrixClientProvider: FakeMatrixClientProvider = FakeMatrixClientProvider { Result.failure(Exception()) },
         coroutineScope: CoroutineScope = backgroundScope,
     ) = DefaultNotificationResultProcessor(
         pushHistoryService = pushHistoryService,
@@ -377,6 +380,9 @@ class DefaultNotificationResultProcessorTest {
         onNotifiableEventReceived = FakeOnNotifiableEventReceived(onNotifiableEventsReceived),
         elementCallEntryPoint = elementCallEntryPoint,
         notificationChannels = notificationChannels,
+        quietHours = QuietHours(matrixClientProvider, systemClock),
+        matrixClientProvider = matrixClientProvider,
+        reminderAlarms = FakeReminderAlarms(),
         coroutineScope = coroutineScope,
     )
 }

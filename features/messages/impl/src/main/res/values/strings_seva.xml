@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_room_timeline_transcribe">Transcribe</string>
+    <string name="screen_room_timeline_remind_me">Remind me</string>
+    <string name="screen_room_timeline_translate">Translate</string>
+    <string name="screen_room_timeline_hide_translation">Hide translation</string>
     <string name="screen_room_timeline_transcribing">Transcribing…</string>
     <string name="screen_room_timeline_transcription_failed">Couldn\'t transcribe this message</string>
     <string name="screen_room_attachment_source_video_message">Video message</string>

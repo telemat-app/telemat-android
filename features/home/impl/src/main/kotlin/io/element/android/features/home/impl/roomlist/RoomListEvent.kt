@@ -42,4 +42,17 @@ sealed interface RoomListEvent {
     data class MarkAsUnread(val roomId: RoomId) : ContextMenuEvent
     data class SetRoomIsFavorite(val roomId: RoomId, val isFavorite: Boolean) : ContextMenuEvent
     data class SetRoomIsArchived(val roomId: RoomId, val isArchived: Boolean) : ContextMenuEvent
+
+    /** Whoever waits for an answer in the chats doesn't need one. */
+    data class NoAnswerNeeded(val roomIds: List<RoomId>) : ContextMenuEvent
+
+    /** Asks which other chat is with the same person. */
+    data class PickSamePerson(val roomId: RoomId) : ContextMenuEvent
+
+    /** The chats that share a row get one each. */
+    data class SeparateChats(val roomId: RoomId) : ContextMenuEvent
+    data object HideSamePerson : RoomListEvent
+
+    /** The two chats are with the same person, so they share a row. */
+    data class JoinChats(val roomId: RoomId, val other: RoomId) : RoomListEvent
 }

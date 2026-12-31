@@ -161,6 +161,10 @@ private fun NotificationSettingsContentView(
             showAllActivityInRoomList = state.showAllActivityInRoomList,
             onShowAllActivityInRoomListChange = { newValue -> state.eventSink(NotificationSettingsEvent.ToggleShowAllActivityInRoomList(newValue)) },
         )
+        QuietHoursCategory(
+            tabs = state.notifyHours,
+            onChange = { tab, hours -> state.eventSink(NotificationSettingsEvent.SetNotifyHours(tab, hours)) },
+        )
         SoundsPreferenceCategory(state = state)
         // TODO We are removing the call notification toggle until support for call notifications has been added
         // PreferenceSwitch(

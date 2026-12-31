@@ -19,6 +19,7 @@ import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
+import io.element.android.features.messages.impl.fixtures.aTelematChat
 import io.element.android.features.messages.impl.fixtures.aVoiceTranscriber
 import io.element.android.features.messages.impl.fixtures.anAnonymousViewing
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
@@ -39,6 +40,7 @@ import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.A_FAILURE_REASON
 import io.element.android.libraries.matrix.test.A_MESSAGE
 import io.element.android.libraries.matrix.test.A_USER_ID
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.draft.FakeDraftSync
 import io.element.android.libraries.matrix.test.permalink.FakeMentionLinkBuilder
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
@@ -78,7 +80,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
-import io.element.android.libraries.matrix.test.FakeMatrixClient
 import org.junit.Test
 
 class MessageComposerPresenterSlashCommandTest {
@@ -335,6 +336,7 @@ class MessageComposerPresenterSlashCommandTest {
         anonymousViewing = anAnonymousViewing(room),
         draftSync = FakeDraftSync(),
         voiceTranscriber = aVoiceTranscriber(room),
+        telematChat = aTelematChat(room),
         dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = EmptyGetRecentEmojis,

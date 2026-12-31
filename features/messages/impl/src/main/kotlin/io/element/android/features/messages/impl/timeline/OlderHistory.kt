@@ -8,10 +8,10 @@
 package io.element.android.features.messages.impl.timeline
 
 import androidx.compose.runtime.Immutable
+import io.element.android.features.messages.impl.telemat.bridgeOf
 import io.element.android.features.preferences.impl.accounts.Backfill
 import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.accounts.BridgeApi
-import io.element.android.features.preferences.impl.accounts.NETWORKS
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -19,9 +19,6 @@ import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import timber.log.Timber
-
-// The bridges' bots, which create the rooms of the chats they bridge, e.g. @whatsappbot:server.
-private val BRIDGE_BOT = Regex("^@(telegram|whatsapp|signal|instagram|messenger)bot:")
 
 /**
  * What the start of a bridged chat says about its older messages, which its bridge is asked for when the user scrolls
@@ -51,10 +48,7 @@ class OlderHistory(
     val state: StateFlow<OlderHistoryState?> = _state
 
     /** The bridge of the chat and its messenger's name, from the bot that created it; null for a Matrix chat. */
-    fun network(creators: List<UserId>): Pair<String, String>? {
-        val bridge = creators.firstNotNullOfOrNull { BRIDGE_BOT.find(it.value)?.groupValues?.get(1) } ?: return null
-        return NETWORKS.firstOrNull { it.first == bridge }
-    }
+    fun network(creators: List<UserId>): Pair<String, String>? = bridgeOf(creators)
 
     /** Returns whether the timeline should paginate backwards, to bring in the older messages now there. */
     suspend fun load(creators: List<UserId>): Boolean {

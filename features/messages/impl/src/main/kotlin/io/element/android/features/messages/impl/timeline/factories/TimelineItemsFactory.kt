@@ -8,13 +8,14 @@
 
 package io.element.android.features.messages.impl.timeline.factories
 
-import io.element.android.features.messages.impl.timeline.groups.AlbumRules
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.messages.impl.telemat.withDeliveryFailures
 import io.element.android.features.messages.impl.timeline.diff.TimelineItemsCacheInvalidator
 import io.element.android.features.messages.impl.timeline.factories.event.TimelineItemEventFactory
 import io.element.android.features.messages.impl.timeline.factories.virtual.TimelineItemVirtualFactory
+import io.element.android.features.messages.impl.timeline.groups.AlbumRules
 import io.element.android.features.messages.impl.timeline.groups.TimelineItemGrouper
 import io.element.android.features.messages.impl.timeline.groups.withAlbumsMerged
 import io.element.android.features.messages.impl.timeline.groups.withoutCallStartedNotices
@@ -89,7 +90,7 @@ class TimelineItemsFactory(
                 newTimelineItemStates.add(cacheItem)
             }
         }
-        val result = timelineItemGrouper.group(newTimelineItemStates.withoutCallStartedNotices().withAlbumsMerged(
+        val result = timelineItemGrouper.group(newTimelineItemStates.withoutCallStartedNotices().withDeliveryFailures().withAlbumsMerged(
                 if (config.isWhatsApp) AlbumRules.WhatsApp else AlbumRules.Telegram
             ))
             .withoutReadMarkerAtTheBottom()

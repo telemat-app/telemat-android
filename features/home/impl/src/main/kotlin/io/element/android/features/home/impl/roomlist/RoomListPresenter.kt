@@ -27,40 +27,48 @@ import dev.zacsweers.metro.Inject
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
+import io.element.android.features.home.impl.datasource.BridgeAccounts
 import io.element.android.features.home.impl.datasource.InboxDataSource
 import io.element.android.features.home.impl.datasource.Inboxes
 import io.element.android.features.home.impl.datasource.RoomListDataSource
+import io.element.android.features.home.impl.datasource.Subspace
+import io.element.android.features.home.impl.filters.RoomListFilter as HomeRoomListFilter
 import io.element.android.features.home.impl.filters.RoomListFiltersEvent
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
-import io.element.android.features.home.impl.datasource.BridgeAccounts
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxPage
-import io.element.android.features.home.impl.inbox.SubspaceGroup
-import io.element.android.features.home.impl.datasource.Subspace
-import kotlinx.collections.immutable.persistentListOf
-import io.element.android.features.home.impl.inbox.InboxSummary
-import io.element.android.features.preferences.impl.accounts.accountStateText
-import io.element.android.features.preferences.impl.accounts.needsAttention
-import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.inbox.InboxState
+import io.element.android.features.home.impl.inbox.InboxSummary
+import io.element.android.features.home.impl.inbox.SubspaceGroup
+import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.people.PeopleRows
+import io.element.android.features.home.impl.people.SamePersonState
+import io.element.android.features.home.impl.people.byPerson
+import io.element.android.features.home.impl.people.samePersonState
+import io.element.android.features.home.impl.people.ungroupedRange
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchEvent
 import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.into
 import io.element.android.features.home.impl.spacefilters.selectedFilter
+import io.element.android.features.home.impl.unanswered.isUnanswered
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent.AcceptInvite
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent.DeclineInvite
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
 import io.element.android.features.leaveroom.api.LeaveRoomEvent
 import io.element.android.features.leaveroom.api.LeaveRoomState
+import io.element.android.features.preferences.impl.accounts.accountStateText
+import io.element.android.features.preferences.impl.accounts.needsAttention
 import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
@@ -74,33 +82,37 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.api.sync.SyncState
+import io.element.android.libraries.matrix.api.telemat.isOneToOne
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatcher
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration.Companion.seconds
 
 private const val ARCHIVED_NAMES_SHOWN = 5
 
@@ -132,8 +144,11 @@ class RoomListPresenter(
     private val globalSearchPresenter: Presenter<GlobalSearchState>,
     private val featureFlagService: FeatureFlagService,
     private val sessionStore: SessionStore,
+    private val snackbarDispatcher: SnackbarDispatcher,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
+    private val peopleRows = PeopleRows(client.telemat.people, inboxDataSource, roomListDataSource)
+    private val undoScope = client.sessionCoroutineScope
 
     @Composable
     override fun present(): RoomListState {
@@ -249,10 +264,44 @@ class RoomListPresenter(
             featureFlagService.isFeatureEnabledFlow(ShowAllActivityInRoomListFeature).collect { value = it }
         }
 
+        val chatsOfPeople by produceState(emptyMap<RoomId, List<RoomListRoomSummary>>()) {
+            peopleRows.chatsFlow.collect { value = it }
+        }
+        // The rows on screen, which the visible range is of.
+        val shownRows = remember { AtomicReference<List<RoomListRoomSummary>>(emptyList()) }
+        // Every room as it is now, for the menu of one.
+        val allRooms = remember { AtomicReference<List<RoomSummary>>(emptyList()) }
+        LaunchedEffect(Unit) {
+            inboxDataSource.allRoomsFlow.collect { allRooms.set(it) }
+        }
+        var samePerson by remember { mutableStateOf<SamePersonState?>(null) }
+
         fun handleEvent(event: RoomListEvent) {
             when (event) {
                 is RoomListEvent.UpdateVisibleRange -> coroutineScope.launch {
-                    roomListDataSource.updateVisibleRange(event.range)
+                    val rows = shownRows.get()
+                    val range = if (rows.none { it.personChats.isNotEmpty() }) {
+                        event.range
+                    } else {
+                        ungroupedRange(event.range, rows, roomListDataSource.roomSummariesFlow.first())
+                    }
+                    roomListDataSource.updateVisibleRange(range)
+                }
+                is RoomListEvent.NoAnswerNeeded -> undoScope.launch {
+                    client.telemat.reminders.setNoAnswer(event.roomIds).showUndoable("It's no longer under Unanswered")
+                }
+                is RoomListEvent.PickSamePerson -> coroutineScope.launch {
+                    samePerson = withContext(Dispatchers.Default) {
+                        samePersonState(event.roomId, allRooms.get(), client.telemat.people.groups.value, roomListDataSource::toListSummary)
+                    }
+                }
+                RoomListEvent.HideSamePerson -> samePerson = null
+                is RoomListEvent.JoinChats -> {
+                    samePerson = null
+                    undoScope.launch { client.telemat.people.join(event.roomId, event.other).showUndoable("Together in one row now") }
+                }
+                is RoomListEvent.SeparateChats -> undoScope.launch {
+                    client.telemat.people.separate(event.roomId).showUndoable("Each chat has its own row now")
                 }
                 RoomListEvent.DismissRequestVerificationPrompt -> securityBannerDismissed = true
                 RoomListEvent.DismissBanner -> securityBannerDismissed = true
@@ -264,7 +313,7 @@ class RoomListPresenter(
                 }
                 RoomListEvent.ToggleSearchResults -> searchState.eventSink(RoomListSearchEvent.ToggleSearchVisibility)
                 is RoomListEvent.ShowContextMenu -> {
-                    coroutineScope.showContextMenu(event, contextMenu)
+                    coroutineScope.showContextMenu(event, contextMenu, allRooms.get())
                 }
                 is RoomListEvent.HideContextMenu -> {
                     contextMenu.value = RoomListState.ContextMenu.Hidden
@@ -315,11 +364,34 @@ class RoomListPresenter(
             selectedSubspace == null &&
             spaceFiltersState.selectedFilter() == null
 
-        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), isShowingArchive, isPinFavoritesEnabled, inboxFilter) {
+        // The chats that wait for an answer, while only those are shown; none until they're known.
+        val isUnansweredSelected = HomeRoomListFilter.Unanswered in filtersState.selectedFilters()
+        val unanswered by produceState(RoomListFilter.Identifiers(emptyList()), isUnansweredSelected) {
+            if (!isUnansweredSelected) {
+                value = RoomListFilter.Identifiers(emptyList())
+                return@produceState
+            }
+            combine(inboxDataSource.allRoomsFlow, client.telemat.reminders.state) { rooms, reminders ->
+                RoomListFilter.Identifiers(rooms.filter { it.isUnanswered(reminders) }.map { it.roomId }.sortedBy { it.value })
+            }
+                .distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
+                .collect { value = it }
+        }
+        val unansweredFilter = unanswered.takeIf { isUnansweredSelected }
+
+        LaunchedEffect(
+            filtersState.filterSelectionStates,
+            spaceFiltersState.selectedFilter(),
+            isShowingArchive,
+            isPinFavoritesEnabled,
+            inboxFilter,
+            unansweredFilter,
+        ) {
             val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
             val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
             val allFilters = RoomListFilter.All(
-                selectedFilters + listOfNotNull(selectedSpaceFilter, inboxFilter) +
+                selectedFilters + listOfNotNull(selectedSpaceFilter, inboxFilter, unansweredFilter) +
                     if (isShowingArchive) RoomListFilter.LowPriority else RoomListFilter.NonLowPriority
             )
             roomListDataSource.updateFilter(allFilters, pinFavorites = isPlainChatList && isPinFavoritesEnabled)
@@ -359,12 +431,12 @@ class RoomListPresenter(
                 .orEmpty()
                 .toImmutableList()
         }
-        val pages by produceState(emptyMap<Inbox, InboxPage>(), pageInboxes, inboxes, pinFavorites, accountsWithChats) {
+        val pages by produceState(emptyMap<Inbox, InboxPage>(), pageInboxes, inboxes, pinFavorites, accountsWithChats, chatsOfPeople) {
             inboxDataSource.allRoomsFlow.collectLatest { rooms ->
                 value = withContext(Dispatchers.Default) {
                     pageInboxes.associateWith { inbox ->
                         val accounts = (inbox as? Inbox.Network)?.let { offeredAccounts(it.name) } ?: persistentListOf()
-                        inboxPage(rooms, inboxes.filters[inbox], withSubspaces(inboxes, inbox), pinFavorites, accounts)
+                        inboxPage(rooms, inboxes.filters[inbox], withSubspaces(inboxes, inbox), pinFavorites, accounts, chatsOfPeople)
                             .copy(subspaces = subspaceGroups(rooms, inboxes.subspaces[inbox].orEmpty()))
                     }
                 }
@@ -404,7 +476,10 @@ class RoomListPresenter(
             showPinnedFavorites = isPlainChatList && isPinFavoritesEnabled,
             isListOfInbox = { rooms -> appliedInbox == selectedInbox && (inboxRoomIds == null || rooms.all { it.roomId in inboxRoomIds }) },
             inboxPage = pages[selectedInbox],
+            chatsOfPeople = chatsOfPeople,
+            inTab = inboxRoomIds,
         )
+        shownRows.set((contentState as? RoomListContentState.Rooms)?.summaries.orEmpty())
 
         return RoomListState(
             contextMenu = contextMenu.value,
@@ -442,8 +517,15 @@ class RoomListPresenter(
             archivedNotificationCount = archivedRooms.sumOf { room ->
                 room.info.numUnreadNotifications.coerceAtLeast(if (room.info.isMarkedUnread) 1 else 0)
             },
+            samePerson = samePerson,
             eventSink = ::handleEvent,
         )
+    }
+
+    /** Says what was done, with a way back, or that it wasn't. */
+    private fun Result<suspend () -> Result<Unit>>.showUndoable(done: String) {
+        onSuccess { undo -> snackbarDispatcher.post(SnackbarMessage(done) { undoScope.launch { undo() } }) }
+        onFailure { snackbarDispatcher.post(SnackbarMessage("That didn't work. Are you online?")) }
     }
 
     @Composable
@@ -494,6 +576,8 @@ class RoomListPresenter(
         showPinnedFavorites: Boolean,
         isListOfInbox: (List<RoomListRoomSummary>) -> Boolean,
         inboxPage: InboxPage?,
+        chatsOfPeople: Map<RoomId, List<RoomListRoomSummary>>,
+        inTab: Set<RoomId>?,
     ): RoomListContentState {
         val archivedChats = if (!showArchivedChatsRow) {
             null
@@ -509,12 +593,14 @@ class RoomListPresenter(
         val loadingState by roomListDataSource.loadingState.collectAsState()
         val currentIsListOfInbox by rememberUpdatedState(isListOfInbox)
         val currentInboxPage by rememberUpdatedState(inboxPage?.rooms)
+        val currentChatsOfPeople by rememberUpdatedState(chatsOfPeople)
+        val currentInTab by rememberUpdatedState(inTab)
         // While the list still has another inbox's rooms, the first chats of this one are shown in their place.
         val summaries by remember {
             derivedStateOf {
                 val rooms = roomSummaries.dataOrNull()
                 val page = currentInboxPage
-                if (!page.isNullOrEmpty() && (rooms == null || !currentIsListOfInbox(rooms))) page else rooms
+                if (!page.isNullOrEmpty() && (rooms == null || !currentIsListOfInbox(rooms))) page else rooms?.byPerson(currentChatsOfPeople, currentInTab)
             }
         }
         val showEmpty by remember {
@@ -566,6 +652,7 @@ class RoomListPresenter(
         filterWithSubspaces: RoomListFilter.Identifiers?,
         pinFavorites: Boolean,
         accounts: ImmutableList<InboxSummary>,
+        chatsOfPeople: Map<RoomId, List<RoomListRoomSummary>>,
     ): InboxPage {
         val ids = (filter as? RoomListFilter.Identifiers)?.values?.toSet()
         val inInbox = rooms.filter { !it.info.isLowPriority && (ids == null || it.roomId in ids) }
@@ -574,7 +661,7 @@ class RoomListPresenter(
         val archived = rooms.filter { it.info.isLowPriority && (idsWithSubspaces == null || it.roomId in idsWithSubspaces) }
         val ordered = if (pinFavorites) inInbox.sortedByDescending { it.info.isFavorite } else inInbox
         return InboxPage(
-            rooms = ordered.take(INBOX_PAGE_SIZE).map(roomListDataSource::toListSummary).toImmutableList(),
+            rooms = ordered.take(INBOX_PAGE_SIZE).map(roomListDataSource::toListSummary).byPerson(chatsOfPeople, ids).toImmutableList(),
             archivedChats = archivedChatsSummary(archived),
             accounts = accounts,
         )
@@ -622,7 +709,13 @@ class RoomListPresenter(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun CoroutineScope.showContextMenu(event: RoomListEvent.ShowContextMenu, contextMenuState: MutableState<RoomListState.ContextMenu>) = launch {
+    private fun CoroutineScope.showContextMenu(
+        event: RoomListEvent.ShowContextMenu,
+        contextMenuState: MutableState<RoomListState.ContextMenu>,
+        allRooms: List<RoomSummary>,
+    ) = launch {
+        val chatIds = event.roomSummary.personChats.map { it.roomId }.ifEmpty { listOf(event.roomSummary.roomId) }
+        val chats = allRooms.filter { it.roomId in chatIds }
         val initialState = RoomListState.ContextMenu.Shown(
             roomId = event.roomSummary.roomId,
             roomName = event.roomSummary.name,
@@ -630,16 +723,19 @@ class RoomListPresenter(
             isFavorite = event.roomSummary.isFavorite,
             hasNewContent = event.roomSummary.hasNewContent,
             isArchived = event.roomSummary.isLowPriority,
+            chatIds = chatIds.toImmutableList(),
+            isOneToOne = chats.any { it.info.isOneToOne },
+            isUnanswered = chats.any { it.isUnanswered(client.telemat.reminders.state.value) },
         )
         contextMenuState.value = initialState
 
-        client.getRoom(event.roomSummary.roomId)?.use { room ->
-
+        val rooms = chatIds.mapNotNull { client.getRoom(it) }
+        if (rooms.isEmpty()) return@launch
+        try {
             val isShowingContextMenuFlow = snapshotFlow { contextMenuState.value is RoomListState.ContextMenu.Shown }
                 .distinctUntilChanged()
 
-            val tagsFlow = room.roomInfoFlow
-                .map { it.isFavorite to it.isLowPriority }
+            val tagsFlow = combine(rooms.map { it.roomInfoFlow }) { infos -> infos.any { it.isFavorite } to infos.all { it.isLowPriority } }
                 .distinctUntilChanged()
 
             tagsFlow
@@ -649,6 +745,8 @@ class RoomListPresenter(
                 .flatMapLatest { isShowingContextMenuFlow }
                 .takeWhile { isShowingContextMenu -> isShowingContextMenu }
                 .collect()
+        } finally {
+            rooms.forEach { it.close() }
         }
     }
 

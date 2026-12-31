@@ -14,11 +14,13 @@ import io.element.android.features.call.api.CallData
 import io.element.android.features.call.api.ElementCallEntryPoint
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.annotations.AppCoroutineScope
+import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.exception.NotificationResolverException
 import io.element.android.libraries.matrix.api.notification.CallIntent
+import io.element.android.libraries.push.api.reminders.ReminderAlarms
 import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.PushHistoryService
 import io.element.android.libraries.push.impl.history.onSuccess
@@ -67,6 +69,9 @@ class DefaultNotificationResultProcessor(
     private val onNotifiableEventReceived: OnNotifiableEventReceived,
     private val elementCallEntryPoint: ElementCallEntryPoint,
     private val notificationChannels: NotificationChannels,
+    private val quietHours: QuietHours,
+    private val matrixClientProvider: MatrixClientProvider,
+    private val reminderAlarms: ReminderAlarms,
     @AppCoroutineScope private val coroutineScope: CoroutineScope,
 ) : NotificationResultProcessor {
     private data class PendingResults(
@@ -243,8 +248,14 @@ class DefaultNotificationResultProcessor(
         }
 
         // Finally, process other notifications (messages, invites, generic notifications, etc.)
-        if (nonRingingCallEvents.isNotEmpty()) {
-            onNotifiableEventReceived.onNotifiableEventsReceived(nonRingingCallEvents)
+        val audibleEvents = quietHours.withoutQuiet(nonRingingCallEvents)
+        if (audibleEvents.isNotEmpty()) {
+            onNotifiableEventReceived.onNotifiableEventsReceived(audibleEvents)
+        }
+
+        // While the app isn't running, a push is when it learns of reminders set on another device.
+        for (sessionId in results.keys.map { SessionId(it.sessionId) }.distinct()) {
+            matrixClientProvider.getOrNull(sessionId)?.let(reminderAlarms::follow)
         }
     }
 

@@ -31,4 +31,7 @@
     <string name="screen_roomlist_empty_show_all_archived">Show all archived chats</string>
     <string name="screen_roomlist_empty_back_to_chats">Back to the chats</string>
     <string name="screen_roomlist_view_anonymously">View anonymously</string>
+    <string name="screen_roomlist_filter_unanswered">Unanswered</string>
+    <string name="screen_roomlist_filter_unanswered_empty_state_title">Everyone has an answer</string>
+    <string name="screen_roomlist_filter_unanswered_empty_state_subtitle">Chats with one person that wait for your answer show here, and messages you keep “to answer”.</string>
 </resources>

@@ -36,7 +36,7 @@ import io.element.android.features.home.api.HomeEntryPoint
 import io.element.android.features.home.impl.components.RoomListMenuAction
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.roomlist.RoomListEvent
-import io.element.android.features.home.impl.scheduled.ScheduledMessagesView
+import io.element.android.features.home.impl.scheduled.LaterView
 import io.element.android.features.invite.api.InviteData
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteView
 import io.element.android.features.invite.api.declineandblock.DeclineInviteAndBlockEntryPoint
@@ -263,12 +263,12 @@ class HomeFlowNode(
     }
 
     private fun scheduledMessagesNode(buildContext: BuildContext): Node = node(buildContext) { modifier ->
-        ScheduledMessagesView(
+        LaterView(
             client = matrixClient,
-            onRoomClick = { roomId ->
+            onRoomClick = { roomId, eventId ->
                 sessionCoroutineScope.launch {
                     val joinedRoom = runCatchingExceptions { matrixClient.getJoinedRoom(roomId) }.getOrNull()
-                    callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = joinedRoom, isAnonymous = false)
+                    callback.navigateToRoom(roomId = roomId, eventId = eventId, joinedRoom = joinedRoom, isAnonymous = false)
                 }
             },
             onBackClick = { backstack.pop() },

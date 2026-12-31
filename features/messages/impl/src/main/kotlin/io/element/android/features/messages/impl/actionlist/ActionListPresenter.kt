@@ -25,6 +25,9 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemActionPostProcessor
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailure
 import io.element.android.features.messages.impl.crypto.sendfailure.VerifiedUserSendFailureFactory
+import io.element.android.features.messages.impl.telemat.TelematChat
+import io.element.android.features.messages.impl.telemat.isTranslatable
+import io.element.android.features.messages.impl.telemat.writtenText
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAttachmentsContent
@@ -86,6 +89,7 @@ class DefaultActionListPresenter(
     private val dateFormatter: DateFormatter,
     private val featureFlagService: FeatureFlagService,
     private val getRecentEmojis: GetRecentEmojis,
+    private val telematChat: TelematChat,
 ) : ActionListPresenter {
     @AssistedFactory
     @ContributesBinding(RoomScope::class)
@@ -153,6 +157,7 @@ class DefaultActionListPresenter(
             isDeveloperModeEnabled = isDeveloperModeEnabled,
             isEventPinned = pinnedEventIds.contains(timelineItem.eventId),
             isThreadsEnabled = isThreadsEnabled,
+            isAssistantOffered = telematChat.assistant.isOfferedNow(),
         )
 
         val verifiedUserSendFailure = userSendFailureFactory.create(timelineItem.localSendState)
@@ -186,6 +191,7 @@ class DefaultActionListPresenter(
         isDeveloperModeEnabled: Boolean,
         isEventPinned: Boolean,
         isThreadsEnabled: Boolean,
+        isAssistantOffered: Boolean,
     ): List<TimelineItemAction> {
         val canRedact = timelineItem.isMine && usersEventPermissions.canRedactOwn || !timelineItem.isMine && usersEventPermissions.canRedactOther
         val actions = buildSet {
@@ -235,6 +241,14 @@ class DefaultActionListPresenter(
                 } else {
                     add(TimelineItemAction.Pin)
                 }
+            }
+            if (timelineItem.isRemote && timelineItem.canBeRepliedTo) {
+                add(TimelineItemAction.RemindMe)
+            }
+            val text = timelineItem.content.writtenText()
+            if (isAssistantOffered && timelineItem.isRemote && !timelineItem.isMine && text != null && isTranslatable(text)) {
+                val isTranslated = telematChat.assistant.translations.value[timelineItem.eventId]?.source == text
+                add(if (isTranslated) TimelineItemAction.HideTranslation else TimelineItemAction.Translate)
             }
             val isVideoMessage = (timelineItem.content as? TimelineItemVideoContent)?.isRound == true
             if (timelineItem.isRemote && (timelineItem.content is TimelineItemVoiceContent || isVideoMessage)) {

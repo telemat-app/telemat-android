@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.notifications
 
+import io.element.android.libraries.matrix.api.telemat.NotifyHours
 import io.element.android.libraries.preferences.api.store.NotificationSound
 
 sealed interface NotificationSettingsEvent {
@@ -34,5 +35,7 @@ sealed interface NotificationSettingsEvent {
     data object DismissCallRingtoneDialog : NotificationSettingsEvent
     data class SelectCallRingtonePreset(val sound: NotificationSound) : NotificationSettingsEvent
     data object LaunchCallRingtonePicker : NotificationSettingsEvent
+    /** @param hours null to always notify. */
+    data class SetNotifyHours(val tab: String, val hours: NotifyHours?) : NotificationSettingsEvent
     data class ToggleShowAllActivityInRoomList(val newValue: Boolean) : NotificationSettingsEvent
 }

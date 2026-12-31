@@ -17,6 +17,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListFilter as Matrix
  */
 enum class RoomListFilter(val stringResource: Int) {
     Unread(R.string.screen_roomlist_filter_unreads),
+    Unanswered(R.string.screen_roomlist_filter_unanswered),
     People(R.string.screen_roomlist_filter_people),
     Rooms(R.string.screen_roomlist_filter_rooms),
     Favourites(R.string.screen_roomlist_filter_favourites),
@@ -27,8 +28,9 @@ enum class RoomListFilter(val stringResource: Int) {
             Rooms -> setOf(People, Invites)
             People -> setOf(Rooms, Invites)
             Unread -> setOf(Invites)
+            Unanswered -> setOf(Invites)
             Favourites -> setOf(Invites)
-            Invites -> setOf(Rooms, People, Unread, Favourites)
+            Invites -> setOf(Rooms, People, Unread, Unanswered, Favourites)
         }
 }
 
@@ -37,6 +39,8 @@ fun RoomListFilter.into(): MatrixRoomListFilter {
         RoomListFilter.Rooms -> MatrixRoomListFilter.Category.Group
         RoomListFilter.People -> MatrixRoomListFilter.Category.People
         RoomListFilter.Unread -> MatrixRoomListFilter.Unread
+        // The list can't tell: the presenter picks the chats.
+        RoomListFilter.Unanswered -> MatrixRoomListFilter.All(emptyList())
         RoomListFilter.Favourites -> MatrixRoomListFilter.Favorite
         RoomListFilter.Invites -> MatrixRoomListFilter.Invite
     }

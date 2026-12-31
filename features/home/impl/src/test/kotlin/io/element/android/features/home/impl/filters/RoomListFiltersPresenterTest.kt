@@ -28,6 +28,7 @@ class RoomListFiltersPresenterTest {
                 assertThat(state.hasAnyFilterSelected).isFalse()
                 assertThat(state.filterSelectionStates).containsExactly(
                     filterSelectionState(RoomListFilter.Unread, false),
+                    filterSelectionState(RoomListFilter.Unanswered, false),
                     filterSelectionState(RoomListFilter.People, false),
                     filterSelectionState(RoomListFilter.Rooms, false),
                     filterSelectionState(RoomListFilter.Favourites, false),
@@ -49,6 +50,7 @@ class RoomListFiltersPresenterTest {
                 assertThat(state.filterSelectionStates).containsExactly(
                     filterSelectionState(RoomListFilter.Rooms, true),
                     filterSelectionState(RoomListFilter.Unread, false),
+                    filterSelectionState(RoomListFilter.Unanswered, false),
                     filterSelectionState(RoomListFilter.Favourites, false),
                 ).inOrder()
 
@@ -62,6 +64,7 @@ class RoomListFiltersPresenterTest {
                 assertThat(state.hasAnyFilterSelected).isFalse()
                 assertThat(state.filterSelectionStates).containsExactly(
                     filterSelectionState(RoomListFilter.Unread, false),
+                    filterSelectionState(RoomListFilter.Unanswered, false),
                     filterSelectionState(RoomListFilter.People, false),
                     filterSelectionState(RoomListFilter.Rooms, false),
                     filterSelectionState(RoomListFilter.Favourites, false),
@@ -87,6 +90,7 @@ class RoomListFiltersPresenterTest {
                 assertThat(state.filterSelectionStates).containsExactly(
                     filterSelectionState(RoomListFilter.Favourites, true),
                     filterSelectionState(RoomListFilter.Unread, false),
+                    filterSelectionState(RoomListFilter.Unanswered, false),
                     filterSelectionState(RoomListFilter.People, false),
                     filterSelectionState(RoomListFilter.Rooms, false),
                 ).inOrder()
@@ -109,6 +113,7 @@ class RoomListFiltersPresenterTest {
                 assertThat(state.filterSelectionStates).containsExactly(
                     filterSelectionState(RoomListFilter.People, true),
                     filterSelectionState(RoomListFilter.Unread, false),
+                    filterSelectionState(RoomListFilter.Unanswered, false),
                     filterSelectionState(RoomListFilter.Favourites, false),
                 ).inOrder()
             }

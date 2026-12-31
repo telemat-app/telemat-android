@@ -22,5 +22,8 @@ sealed interface PreferencesRootEvent {
     data class SetSendVoiceTranscript(val enabled: Boolean) : PreferencesRootEvent
     data class SetServerTranscription(val enabled: Boolean) : PreferencesRootEvent
     data class SetTranscriptionLanguages(val languages: TelematSettings.Languages) : PreferencesRootEvent
+    data class SetUndoSend(val option: UndoSendOption) : PreferencesRootEvent
+    data class SetAssistantAllowed(val isAllowed: Boolean) : PreferencesRootEvent
+    data class SetAssistantLanguage(val code: String) : PreferencesRootEvent
     data class RecoverWhatsAppMedia(val folder: Uri) : PreferencesRootEvent
 }

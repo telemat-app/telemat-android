@@ -8,11 +8,12 @@
 
 package io.element.android.features.home.impl.roomlist
 
-import io.element.android.features.home.impl.datasource.BridgeAccounts
 import androidx.compose.runtime.Immutable
+import io.element.android.features.home.impl.datasource.BridgeAccounts
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.inbox.InboxState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.people.SamePersonState
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
@@ -23,6 +24,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
 
 data class RoomListState(
     val contextMenu: ContextMenu,
@@ -45,6 +47,8 @@ data class RoomListState(
     val bridgeAccounts: BridgeAccounts = BridgeAccounts.NONE,
     /** Notifications in archived chats, which the Chats tab badge leaves out, like Telegram. */
     val archivedNotificationCount: Long = 0,
+    /** The other chats that may be with the same person as one, to pick from. */
+    val samePerson: SamePersonState? = null,
     val eventSink: (RoomListEvent) -> Unit,
 ) {
     val displayFilters = !isShowingArchive &&
@@ -59,6 +63,10 @@ data class RoomListState(
             val isFavorite: Boolean,
             val hasNewContent: Boolean,
             val isArchived: Boolean = false,
+            /** The chats the row stands for, which the actions are for. */
+            val chatIds: ImmutableList<RoomId> = persistentListOf(roomId),
+            val isOneToOne: Boolean = false,
+            val isUnanswered: Boolean = false,
         ) : ContextMenu
     }
 

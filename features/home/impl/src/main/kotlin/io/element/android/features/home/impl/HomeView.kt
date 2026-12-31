@@ -52,24 +52,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.home.impl.components.FiltersButton
 import io.element.android.features.home.impl.components.HomeTopBar
 import io.element.android.features.home.impl.components.MultiAccountAnnouncementBottomSheet
 import io.element.android.features.home.impl.components.RoomListContentView
 import io.element.android.features.home.impl.components.RoomListMenuAction
-import io.element.android.features.home.impl.components.ScheduledMessagesRow
+import io.element.android.features.home.impl.components.LaterRow
+import io.element.android.features.home.impl.filters.RoomListFiltersView
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxAccounts
 import io.element.android.features.home.impl.inbox.InboxPage
 import io.element.android.features.home.impl.inbox.InboxSwipe
 import io.element.android.features.home.impl.inbox.InlineSubspaces
+import io.element.android.features.home.impl.inbox.LocalAllRoomInboxes
 import io.element.android.features.home.impl.inbox.LocalInboxListHeader
 import io.element.android.features.home.impl.inbox.LocalInlineSubspaces
 import io.element.android.features.home.impl.inbox.LocalRoomInboxes
 import io.element.android.features.home.impl.inbox.SubspaceFilters
 import io.element.android.features.home.impl.inbox.title
-import io.element.android.features.home.impl.components.FiltersButton
-import io.element.android.features.home.impl.filters.RoomListFiltersView
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.people.PersonChooser
+import io.element.android.features.home.impl.people.SamePersonDialog
 import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContextMenu
 import io.element.android.features.home.impl.roomlist.RoomListDeclineInviteMenu
@@ -183,7 +186,10 @@ fun HomeView(
         )
 
         // Search starts in the open inbox and can switch to any other: the badges tell the chats with the same name apart.
-        CompositionLocalProvider(LocalRoomInboxes provides state.inboxState?.roomInboxes) {
+        CompositionLocalProvider(
+            LocalRoomInboxes provides state.inboxState?.roomInboxes,
+            LocalAllRoomInboxes provides state.inboxState?.roomInboxes,
+        ) {
         if (state.globalSearchState.isEnabled) {
             GlobalSearchView(
                 state = state.globalSearchState,
@@ -232,8 +238,27 @@ private fun HomeScaffold(
     onSwitchToAccount: (SessionId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // A person with chats on several messengers: which one to open is always asked.
+    var chosenPerson by remember { mutableStateOf<RoomListRoomSummary?>(null) }
     fun onRoomClick(room: RoomListRoomSummary) {
-        onRoomClick(room.roomId)
+        if (room.personChats.size > 1) chosenPerson = room else onRoomClick(room.roomId)
+    }
+    chosenPerson?.let { person ->
+        PersonChooser(
+            person = person,
+            onPick = { roomId ->
+                chosenPerson = null
+                onRoomClick(roomId)
+            },
+            onDismiss = { chosenPerson = null },
+        )
+    }
+    state.roomListState.samePerson?.let { samePerson ->
+        SamePersonDialog(
+            state = samePerson,
+            onPick = { other -> state.roomListState.eventSink(RoomListEvent.JoinChats(samePerson.roomId, other)) },
+            onDismiss = { state.roomListState.eventSink(RoomListEvent.HideSamePerson) },
+        )
     }
 
     val roomListAccess = state.roomListState.bridgeAccounts.access
@@ -411,10 +436,10 @@ private fun HomeScaffold(
                                     )
                                 }
                             },
-                        LocalScheduledRow provides state.scheduled
+                        LocalScheduledRow provides state.later
                             ?.takeIf { !roomListState.isShowingArchive }
-                            ?.let { scheduled ->
-                                { ScheduledMessagesRow(summary = scheduled, onClick = { onMenuActionClick(RoomListMenuAction.ScheduledMessages) }) }
+                            ?.let { later ->
+                                { LaterRow(summary = later, onClick = { onMenuActionClick(RoomListMenuAction.ScheduledMessages) }) }
                             },
                         // The tab's communities among its chats, each unfolding to its own; not when filtered, as the list
                         // then has their chats itself.

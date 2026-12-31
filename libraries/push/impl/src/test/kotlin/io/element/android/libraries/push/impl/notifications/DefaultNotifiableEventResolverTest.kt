@@ -44,6 +44,7 @@ import io.element.android.libraries.matrix.test.A_SPACE_NAME
 import io.element.android.libraries.matrix.test.A_TIMESTAMP
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.A_USER_NAME_2
+import io.element.android.libraries.matrix.test.FakeHomeserverTokens
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.FakeMatrixClientProvider
 import io.element.android.libraries.matrix.test.notification.FakeNotificationService
@@ -65,6 +66,7 @@ import io.element.android.services.toolbox.test.systemclock.A_FAKE_TIMESTAMP
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -1108,6 +1110,8 @@ class DefaultNotifiableEventResolverTest : RobolectricTest() {
             ),
             featureFlagService = FakeFeatureFlagService(),
             sessionStore = sessionStore,
+            homeserverTokens = FakeHomeserverTokens(),
+            okHttpClient = OkHttpClient(),
         )
     }
 }

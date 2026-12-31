@@ -90,7 +90,7 @@ private fun TimelineItem.Event.canBeInAlbum(): Boolean {
         is TimelineItemVideoContent -> !content.isGif && !content.isRound
         else -> false
     }
-    return isVisualMedia && inReplyTo == null && !failedToSend
+    return isVisualMedia && inReplyTo == null && !failedToSend && deliveryFailure == null
 }
 
 private fun TimelineItem.Event.caption(): String? = when (val content = content) {

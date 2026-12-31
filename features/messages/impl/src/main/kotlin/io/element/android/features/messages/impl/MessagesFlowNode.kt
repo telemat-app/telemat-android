@@ -333,6 +333,10 @@ class MessagesFlowNode(
                         callback.handlePermalinkClick(data, pushToBackstack = true)
                     }
 
+                    override fun switchToRoom(roomId: RoomId) {
+                        callback.handlePermalinkClick(PermalinkData.RoomLink(roomId.toRoomIdOrAlias()), pushToBackstack = false)
+                    }
+
                     override fun navigateToEventDebugInfo(eventId: EventId?, debugInfo: TimelineItemDebugInfo) {
                         backstack.push(NavTarget.EventDebugInfo(eventId, debugInfo))
                     }

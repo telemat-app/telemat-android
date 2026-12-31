@@ -20,6 +20,7 @@ import io.element.android.features.messages.impl.actionlist.anActionListState
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
 import io.element.android.features.messages.impl.crypto.identity.anIdentityChangeState
 import io.element.android.features.messages.impl.fixtures.aMessageEvent
+import io.element.android.features.messages.impl.fixtures.aTelematChat
 import io.element.android.features.messages.impl.fixtures.aVoiceTranscriber
 import io.element.android.features.messages.impl.fixtures.anAnonymousViewing
 import io.element.android.features.messages.impl.link.aLinkState
@@ -1654,6 +1655,7 @@ class MessagesPresenterTest {
             sessionCoroutineScope = backgroundScope,
             anonymousViewing = anAnonymousViewing(joinedRoom),
             voiceTranscriber = aVoiceTranscriber(joinedRoom),
+            telematChat = aTelematChat(joinedRoom),
             voiceMessageSaver = VoiceMessageSaver(mockk(relaxed = true), FakeMatrixMediaLoader(), coroutineDispatchers),
             notificationSettingsService = FakeNotificationSettingsService(),
         )

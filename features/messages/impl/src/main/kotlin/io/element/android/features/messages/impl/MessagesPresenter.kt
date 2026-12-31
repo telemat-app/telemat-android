@@ -8,9 +8,6 @@
 
 package io.element.android.features.messages.impl
 
-import io.element.android.features.messages.impl.nativechat.isNativeChat
-import io.element.android.libraries.matrix.api.room.RoomNotificationMode
-import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -39,7 +36,10 @@ import io.element.android.features.messages.impl.crypto.identity.IdentityChangeS
 import io.element.android.features.messages.impl.link.LinkState
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerState
+import io.element.android.features.messages.impl.nativechat.isNativeChat
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
+import io.element.android.features.messages.impl.telemat.TelematChat
+import io.element.android.features.messages.impl.telemat.writtenText
 import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.SelectionAction
 import io.element.android.features.messages.impl.timeline.SelectionState
@@ -96,11 +96,13 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.core.toThreadId
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
+import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.permalink.ShareableLinkBuilder
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMembersState
+import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
 import io.element.android.libraries.matrix.api.timeline.Timeline
@@ -114,7 +116,6 @@ import io.element.android.libraries.matrix.ui.room.getDirectRoomMember
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.analytics.api.AnalyticsService
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -124,6 +125,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 /** How long leaving a chat may wait to know its latest message. */
@@ -162,6 +164,7 @@ class MessagesPresenter(
     private val anonymousViewing: AnonymousViewing,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     private val voiceTranscriber: VoiceTranscriber,
+    private val telematChat: TelematChat,
     private val voiceMessageSaver: VoiceMessageSaver,
     private val notificationSettingsService: NotificationSettingsService,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
@@ -498,6 +501,11 @@ class MessagesPresenter(
             TimelineItemAction.EndPoll -> handleEndPollAction(targetEvent, timelineState)
             TimelineItemAction.Pin -> handlePinAction(targetEvent)
             TimelineItemAction.Unpin -> handleUnpinAction(targetEvent)
+            TimelineItemAction.RemindMe -> telematChat.reminders.pick(targetEvent.eventId ?: return@launch)
+            TimelineItemAction.Translate -> {
+                telematChat.assistant.translate(targetEvent.eventId ?: return@launch, targetEvent.content.writtenText() ?: return@launch)
+            }
+            TimelineItemAction.HideTranslation -> telematChat.assistant.hideTranslation(targetEvent.eventId ?: return@launch)
             TimelineItemAction.Transcribe -> {
                 val eventId = targetEvent.eventId ?: return@launch
                 when (val content = targetEvent.content) {
@@ -590,6 +598,7 @@ class MessagesPresenter(
     ) = launch(dispatchers.io) {
         timelineController.invokeOnCurrentTimeline {
             toggleReaction(emoji, eventOrTransactionId)
+                .onSuccess { added -> if (added) telematChat.reminders.onReaction() }
                 .flatMap { added -> if (added) addRecentEmoji(emoji) else Result.success(Unit) }
                 .onFailure { Timber.e(it) }
         }

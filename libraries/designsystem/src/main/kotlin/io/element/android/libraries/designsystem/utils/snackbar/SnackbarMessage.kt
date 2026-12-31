@@ -21,6 +21,8 @@ import kotlin.random.Random
  * @param isDisplayed Used to track if the current message is already displayed or not.
  * @param id The unique identifier of the message. The default value is a random long.
  * @param action The action to be performed when the action is clicked.
+ * @param text The message itself, in place of [messageResId], for texts that aren't resources.
+ * @param actionText The action's text itself, in place of [actionResId].
  */
 data class SnackbarMessage(
     @StringRes val messageResId: Int,
@@ -29,4 +31,15 @@ data class SnackbarMessage(
     val isDisplayed: AtomicBoolean = AtomicBoolean(false),
     val id: Long = Random.nextLong(),
     val action: () -> Unit = {},
-)
+    val text: String? = null,
+    val actionText: String? = null,
+) {
+    /** A [text] with a way to undo what it says, longer on screen, as there's something to decide. */
+    constructor(text: String, onUndo: (() -> Unit)? = null) : this(
+        messageResId = 0,
+        duration = if (onUndo == null) SnackbarDuration.Short else SnackbarDuration.Long,
+        action = onUndo ?: {},
+        text = text,
+        actionText = "Undo".takeIf { onUndo != null },
+    )
+}

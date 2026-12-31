@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -47,25 +49,40 @@ import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
+import io.element.android.libraries.designsystem.utils.snackbar.LocalSnackbarDispatcher
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
+import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
+import io.element.android.libraries.designsystem.utils.snackbar.rememberSnackbarHostState
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.scheduled.ScheduledMessage
+import io.element.android.libraries.matrix.api.telemat.Reminder
+import io.element.android.libraries.matrix.api.telemat.isOneToOne
+import io.element.android.libraries.matrix.api.telemat.messageExcerpt
 import io.element.android.libraries.matrix.ui.model.getAvatarData
+import io.element.android.libraries.matrix.ui.reminders.ReminderActions
+import io.element.android.libraries.matrix.ui.reminders.ReminderSheet
 import io.element.android.libraries.matrix.ui.scheduled.EditScheduledMessageDialog
 import io.element.android.libraries.matrix.ui.scheduled.formatSendAt
 import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.Optional
 
 private enum class Confirming { SendNow, Delete }
 
-/** The scheduled messages of every chat, by day, to change, send or delete them. */
+/**
+ * Everything put off, of every chat: the messages to come back to, the due ones first, then those to be sent by
+ * themselves, by day.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScheduledMessagesView(
+fun LaterView(
     client: MatrixClient,
-    onRoomClick: (RoomId) -> Unit,
+    onRoomClick: (RoomId, EventId?) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -91,19 +108,37 @@ fun ScheduledMessagesView(
         }
     }
 
+    val reminders by client.telemat.reminders.state.collectAsState()
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(10_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    val (withTime, toAnswer) = reminders.all.partition { it.at != null }
+    val (due, toCome) = withTime.partition { it.isDue(now) }
+    val reminderGroups = listOf("Due" to due, "Reminders" to toCome, "To answer" to toAnswer).filter { it.second.isNotEmpty() }
+    val snackbarDispatcher = LocalSnackbarDispatcher.current
+    val context = LocalContext.current
+    val reminderActions = remember { ReminderActions(client, snackbarDispatcher, context) }
+    val snackbarMessage by snackbarDispatcher.collectSnackbarMessageAsState()
+    val snackbarHostState = rememberSnackbarHostState(snackbarMessage)
+
     error?.let { ErrorDialog(content = it, onSubmit = { error = null }) }
 
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(titleStr = "Scheduled messages", navigationIcon = { BackButton(onClick = onBackClick) })
+            TopAppBar(titleStr = "Reminders and scheduled", navigationIcon = { BackButton(onClick = onBackClick) })
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        if (messages.isEmpty()) {
+        if (messages.isEmpty() && reminderGroups.isEmpty()) {
             if (loaded && error == null) {
                 Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "No scheduled messages. To schedule one, write it in a chat and hold the send button.",
+                        text = "“Remind me” in a message's menu brings it back here when you want it. " +
+                            "Holding the send button sends what you wrote later.",
                         color = ElementTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
@@ -112,20 +147,30 @@ fun ScheduledMessagesView(
             return@Scaffold
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            reminderGroups.forEach { (title, ofGroup) ->
+                item(key = title) { GroupTitle(title) }
+                items(ofGroup, key = { it.eventId.value }) { reminder ->
+                    ReminderItem(
+                        client = client,
+                        reminder = reminder,
+                        isDue = reminder.isDue(now),
+                        onClick = { onRoomClick(reminder.roomId, reminder.eventId) },
+                        onChange = { at -> reminderActions.set(reminder.roomId, reminder.eventId, at) },
+                        onRemove = { reminderActions.remove(reminder.eventId) },
+                        onDone = { reminderActions.remove(reminder.eventId, "Done") },
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+                }
+            }
             scheduledByDay(messages).forEach { (day, ofDay) ->
                 item(key = day.toString()) {
-                    Text(
-                        text = formatDay(ofDay.first().sendAtMillis),
-                        style = ElementTheme.typography.fontBodySmMedium,
-                        color = ElementTheme.colors.textSecondary,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                    )
+                    GroupTitle("To be sent · ${formatDay(ofDay.first().sendAtMillis)}")
                 }
                 items(ofDay, key = { it.delayId }) { message ->
                     ScheduledMessageItem(
                         client = client,
                         message = message,
-                        onClick = { onRoomClick(message.roomId) },
+                        onClick = { onRoomClick(message.roomId, null) },
                         onEdit = { body, sendAt -> run("Couldn't change the message") { service.replace(message.delayId, body, sendAt) } },
                         onSendNow = { run("Couldn't send the message") { service.sendNow(message.delayId) } },
                         onDelete = { run("Couldn't delete the message") { service.cancel(message.delayId) } },
@@ -134,6 +179,72 @@ fun ScheduledMessagesView(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GroupTitle(text: String) {
+    Text(
+        text = text,
+        style = ElementTheme.typography.fontBodySmMedium,
+        color = ElementTheme.colors.textSecondary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun ReminderItem(
+    client: MatrixClient,
+    reminder: Reminder,
+    isDue: Boolean,
+    onClick: () -> Unit,
+    onChange: (at: Long?) -> Unit,
+    onRemove: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val info by remember(reminder.roomId) { client.getRoomInfoFlow(reminder.roomId) }.collectAsState(Optional.empty())
+    val room = info.orElse(null)
+    val name = room?.name ?: "Chat"
+    val text by produceState("…", reminder.eventId) {
+        val excerpt = client.messageExcerpt(reminder.roomId, reminder.eventId)
+        value = when {
+            excerpt == null -> "The message can't be shown here"
+            client.getRoomInfo(reminder.roomId).getOrNull()?.isOneToOne != false -> excerpt.text
+            else -> "${excerpt.senderName}: ${excerpt.text}"
+        }
+    }
+    var changing by remember { mutableStateOf(false) }
+    if (changing) {
+        ReminderSheet(
+            current = reminder,
+            onPick = {
+                changing = false
+                onChange(it)
+            },
+            onRemove = {
+                changing = false
+                onRemove()
+            },
+            onDismiss = { changing = false },
+        )
+    }
+    LaterItem(
+        roomId = reminder.roomId,
+        room = room,
+        name = name,
+        time = reminder.at?.let { formatSendAt(it) }.orEmpty(),
+        text = text,
+        onClick = onClick,
+    ) {
+        TextButton(text = "Done", onClick = onDone)
+        TextButton(
+            text = when {
+                isDue -> "Remind me again"
+                reminder.at == null -> "Set a time"
+                else -> "Change"
+            },
+            onClick = { changing = true },
+        )
     }
 }
 
@@ -175,6 +286,30 @@ private fun ScheduledMessageItem(
             onDismiss = { confirming = null },
         )
     }
+    LaterItem(
+        roomId = message.roomId,
+        room = room,
+        name = name,
+        time = DateFormat.getTimeFormat(LocalContext.current).format(message.sendAtMillis),
+        text = message.body ?: "Encrypted on another device: its text can only be seen there",
+        onClick = onClick,
+    ) {
+        if (message.body != null) TextButton(text = "Edit", onClick = { editing = true })
+        TextButton(text = "Send now", onClick = { confirming = Confirming.SendNow })
+        TextButton(text = "Delete", destructive = true, onClick = { confirming = Confirming.Delete })
+    }
+}
+
+@Composable
+private fun LaterItem(
+    roomId: RoomId,
+    room: RoomInfo?,
+    name: String,
+    time: String,
+    text: String,
+    onClick: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -183,7 +318,7 @@ private fun ScheduledMessageItem(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Avatar(
-            avatarData = room?.getAvatarData(AvatarSize.UserListItem) ?: AvatarData(message.roomId.value, name, size = AvatarSize.UserListItem),
+            avatarData = room?.getAvatarData(AvatarSize.UserListItem) ?: AvatarData(roomId.value, name, size = AvatarSize.UserListItem),
             avatarType = AvatarType.Room(),
         )
         Column(Modifier.weight(1f)) {
@@ -195,23 +330,16 @@ private fun ScheduledMessageItem(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = DateFormat.getTimeFormat(LocalContext.current).format(message.sendAtMillis),
-                    style = ElementTheme.typography.fontBodyMdRegular,
-                )
+                Text(text = time, style = ElementTheme.typography.fontBodyMdRegular)
             }
             Text(
-                text = message.body ?: "Encrypted on another device: its text can only be seen there",
+                text = text,
                 style = ElementTheme.typography.fontBodyMdRegular,
                 color = ElementTheme.colors.textSecondary,
                 maxLines = 6,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (message.body != null) TextButton(text = "Edit", onClick = { editing = true })
-                TextButton(text = "Send now", onClick = { confirming = Confirming.SendNow })
-                TextButton(text = "Delete", destructive = true, onClick = { confirming = Confirming.Delete })
-            }
+            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), content = actions)
         }
     }
 }
