@@ -12,6 +12,7 @@ import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.RoomScope
+import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
@@ -25,10 +26,8 @@ import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWi
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisplayName
 import io.element.android.libraries.matrix.api.withAccessToken
 import io.element.android.libraries.sessionstorage.api.SessionStore
-import java.util.Locale
-import java.util.concurrent.TimeUnit
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,8 +43,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 // Served by the homeserver's Telemat module, which passes the text to a language model next to it.
 private const val ASSISTANT_PATH = "/_synapse/client/telemat"
@@ -79,6 +83,13 @@ sealed interface CatchUp {
     data class Done(val text: String, val count: Int, val since: Long?) : CatchUp
 }
 
+/** The languages the server's assistant knows, empty when it has none; the same in every chat, so asked only once. */
+@SingleIn(SessionScope::class)
+@Inject
+class AssistantLanguages {
+    val languages = MutableStateFlow<List<String>>(emptyList())
+}
+
 /**
  * Translates messages and sums up what was missed, with the language model on the homeserver, when it has one. In an
  * encrypted chat it's asked first, as the server works on the text unencrypted.
@@ -92,12 +103,13 @@ class Assistant(
     private val homeserverTokens: HomeserverTokens,
     private val room: JoinedRoom,
     private val client: MatrixClient,
+    assistantLanguages: AssistantLanguages,
     okHttpClient: OkHttpClient,
 ) {
     // Many messages on a busy GPU take a while.
     private val httpClient = okHttpClient.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
     private val scope = client.sessionCoroutineScope
-    private val languages = MutableStateFlow<List<String>>(emptyList())
+    private val languages = assistantLanguages.languages
 
     private val _translations = MutableStateFlow<Map<EventId, Translation>>(emptyMap())
     val translations: StateFlow<Map<EventId, Translation>> = _translations.asStateFlow()
@@ -120,12 +132,19 @@ class Assistant(
 
     private fun isOffered(languages: List<String>, settings: AccountSettingsValues) = languages.isNotEmpty() && settings.serverAssistant != false
 
-    /** Asks the server what it can do, once. */
+    /** Asks the server what it can do, once; again for as long as it can't be reached. */
     suspend fun load() {
-        if (languages.value.isNotEmpty()) return
-        runCatchingExceptions { request("assistant", null) }
-            .onSuccess { answer -> languages.value = answer.optJSONArray("languages").strings() }
-            .onFailure { Timber.d(it, "No assistant on the server") }
+        var wait = 2.seconds
+        while (languages.value.isEmpty()) {
+            val failure = runCatchingExceptions { request("assistant", null) }
+                .onSuccess { answer -> languages.value = answer.optJSONArray("languages").strings() }
+                .exceptionOrNull()
+            Timber.d(failure, "Asked what the server's assistant can do")
+            // It answered, if only that it has none.
+            if (failure == null || failure is IllegalStateException || failure is JSONException) return
+            delay(wait)
+            wait = (wait * 2).coerceAtMost(1.minutes)
+        }
     }
 
     fun translate(eventId: EventId, text: String) = withConsent {

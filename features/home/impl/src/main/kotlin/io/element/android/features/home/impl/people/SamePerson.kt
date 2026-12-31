@@ -181,7 +181,7 @@ private fun CandidateRow(person: Candidate, onClick: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     MessengerIcons(person.chats)
                     Text(
-                        text = person.chats.map { roomInboxes.of(it.roomId) }.distinct().map { it.title() }.joinToString(", "),
+                        text = person.chats.map { roomInboxes.of(it.roomId) }.distinct().sortedBy { it.key }.map { it.title() }.joinToString(", "),
                         style = ElementTheme.typography.fontBodyMdRegular,
                         color = ElementTheme.colors.textSecondary,
                         maxLines = 1,

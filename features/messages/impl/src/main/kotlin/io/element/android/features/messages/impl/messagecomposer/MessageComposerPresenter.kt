@@ -404,11 +404,13 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.InsertText -> {
                     if (showTextFormatting) {
                         localCoroutineScope.launch {
-                            richTextEditorState.setHtml(richTextEditorState.messageHtml + TextUtils.htmlEncode(event.text))
+                            richTextEditorState.setHtml(
+                                listOf(richTextEditorState.messageHtml, TextUtils.htmlEncode(event.text)).filter { it.isNotEmpty() }.joinToString(" ")
+                            )
                             richTextEditorState.requestFocus()
                         }
                     } else {
-                        markdownTextEditorState.insertText(event.text)
+                        markdownTextEditorState.insertTextApart(event.text)
                         markdownTextEditorState.requestFocusAction()
                     }
                 }

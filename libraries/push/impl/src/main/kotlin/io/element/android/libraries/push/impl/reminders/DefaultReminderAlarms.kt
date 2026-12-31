@@ -68,24 +68,28 @@ class DefaultReminderAlarms(
     }
 
     /** The alarm's time has come, or the phone started. */
-    suspend fun check() {
-        for (sessionId in store.sessions()) {
-            if (sessionStore.getSession(sessionId.value) == null) {
-                store.setTimed(sessionId, emptyList())
-                continue
-            }
-            if (store.unshown(sessionId).none { it.at <= clock.epochMillis() }) continue
-            val client = matrixClientProvider.getOrRestore(sessionId).getOrNull()
-            if (client == null) {
-                updating.withLock { showDue(sessionId, null) }
-                continue
-            }
-            // It may have been answered or moved on another device since.
-            withTimeoutOrNull(4.seconds) { client.roomListService.state.first { it == RoomListService.State.Running } }
-            update(client, client.telemat.reminders.load())
-            follow(client)
-        }
+    suspend fun check() = try {
+        for (sessionId in store.sessions()) checkSession(sessionId)
+    } finally {
+        // Also when the time for this ran out.
         schedule()
+    }
+
+    private suspend fun checkSession(sessionId: SessionId) {
+        if (sessionStore.getSession(sessionId.value) == null) {
+            store.setTimed(sessionId, emptyList())
+            return
+        }
+        if (store.unshown(sessionId).none { it.at <= clock.epochMillis() }) return
+        val client = matrixClientProvider.getOrRestore(sessionId).getOrNull()
+        if (client == null) {
+            updating.withLock { showDue(sessionId, null) }
+            return
+        }
+        // It may have been answered or moved on another device since.
+        withTimeoutOrNull(4.seconds) { client.roomListService.state.first { it == RoomListService.State.Running } }
+        update(client, client.telemat.reminders.load())
+        follow(client)
     }
 
     suspend fun done(sessionId: SessionId, eventId: EventId) {

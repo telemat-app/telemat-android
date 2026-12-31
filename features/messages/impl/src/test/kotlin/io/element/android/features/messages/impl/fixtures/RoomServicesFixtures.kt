@@ -9,6 +9,7 @@ package io.element.android.features.messages.impl.fixtures
 
 import io.element.android.features.messages.impl.AnonymousViewing
 import io.element.android.features.messages.impl.telemat.Assistant
+import io.element.android.features.messages.impl.telemat.AssistantLanguages
 import io.element.android.features.messages.impl.telemat.DeliveryRetry
 import io.element.android.features.messages.impl.telemat.MessageReminders
 import io.element.android.features.messages.impl.telemat.PersonChats
@@ -69,6 +70,7 @@ internal fun TestScope.aTelematChat(
         homeserverTokens = FakeHomeserverTokens(),
         room = room,
         client = client,
+        assistantLanguages = AssistantLanguages(),
         okHttpClient = OkHttpClient(),
     ),
     delivery = DeliveryRetry(client, room, snackbarDispatcher),

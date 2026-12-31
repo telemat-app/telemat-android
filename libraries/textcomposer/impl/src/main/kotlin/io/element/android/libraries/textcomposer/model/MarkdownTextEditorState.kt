@@ -57,6 +57,13 @@ class MarkdownTextEditorState(
         selection = IntRange(cursor, cursor)
     }
 
+    /** Inserts [value] as [insertText] does, with a space between it and what's written before it. */
+    fun insertTextApart(value: String) {
+        val currentText = text.value()
+        val before = currentText.getOrNull(selectionIn(currentText).first - 1)
+        insertText(if (before == null || before.isWhitespace()) value else " $value")
+    }
+
     /**
      * Removes the selected range, or the grapheme cluster immediately before the cursor when nothing is selected, so a multi-
      * code-point emoji is erased in one step; a mention that ends at the cursor is deleted in its entirety.
