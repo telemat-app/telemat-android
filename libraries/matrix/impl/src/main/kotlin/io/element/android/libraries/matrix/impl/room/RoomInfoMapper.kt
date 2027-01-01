@@ -27,6 +27,8 @@ import io.element.android.libraries.matrix.impl.user.from
 import io.element.android.libraries.matrix.impl.user.into
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.RoomHero
 import uniffi.matrix_sdk_base.EncryptionState
@@ -35,12 +37,15 @@ import org.matrix.rustcomponents.sdk.RoomInfo as RustRoomInfo
 import org.matrix.rustcomponents.sdk.RoomNotificationMode as RustRoomNotificationMode
 import org.matrix.rustcomponents.sdk.RoomPowerLevels as RustRoomPowerLevels
 
-class RoomInfoMapper {
+/** @property chatNames Telemat: the user's own names for chats, which they have instead of theirs. */
+class RoomInfoMapper(
+    val chatNames: StateFlow<Map<RoomId, String>> = MutableStateFlow(emptyMap()),
+) {
     fun map(rustRoomInfo: RustRoomInfo): RoomInfo = rustRoomInfo.let {
         return RoomInfo(
             id = RoomId(it.id),
             creators = it.creators.orEmpty().map(::UserId).toImmutableList(),
-            name = it.displayName,
+            name = chatNames.value[RoomId(it.id)] ?: it.displayName,
             rawName = it.rawName,
             topic = it.topic,
             avatarUrl = it.avatarUrl,

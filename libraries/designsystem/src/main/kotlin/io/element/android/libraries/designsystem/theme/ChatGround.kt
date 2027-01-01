@@ -13,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** The colour a chat with an ornament stands on, from its bar to its message box; null without an ornament. */
+/** The colour under a chat's ornament, for what has to keep the ornament away; null without an ornament. */
 val LocalChatGround = staticCompositionLocalOf<Color?> { null }
 
 /** The colours of a chat's bar. */

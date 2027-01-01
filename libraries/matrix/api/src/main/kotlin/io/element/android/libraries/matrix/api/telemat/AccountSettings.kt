@@ -75,6 +75,8 @@ data class AccountSettingsValues(
     val wallpaper: WallpaperSetting = WallpaperSetting(),
     /** The backgrounds of chats with their own, "none" for a plain one. */
     val chatWallpapers: Map<RoomId, String> = emptyMap(),
+    /** The user's own names for chats, which the chats have everywhere in the app. */
+    val chatNames: Map<RoomId, String> = emptyMap(),
     /** By a chat with the person. */
     val birthdays: Map<RoomId, Birthday> = emptyMap(),
     /** Whether to remind of birthdays the day before too. */
@@ -150,10 +152,20 @@ class AccountSettings internal constructor(private val document: AccountDataDocu
         JsonObject(settings + ("wallpaper" to JsonObject(others + wallpaper)))
     }
 
-    /** Gives a chat its own background, "none" for a plain one, or with null, takes it away. */
-    suspend fun setChatWallpaper(roomId: RoomId, id: String?) = document.change { settings ->
-        val others = (settings["chat_wallpapers"] as? JsonObject).orEmpty() - roomId.value
-        JsonObject(settings + ("chat_wallpapers" to JsonObject(if (id == null) others else others + (roomId.value to JsonPrimitive(id)))))
+    /** Gives [chats], one or all those with a person, their own background, "none" for a plain one, or with null, takes it away. */
+    suspend fun setChatWallpaper(chats: List<RoomId>, id: String?) = setForChats("chat_wallpapers", chats.associateWith { id })
+
+    /** Gives [chats], one or all those with a person, the user's own name, or with null, takes it away. Gives a way back. */
+    suspend fun setChatName(chats: List<RoomId>, name: String?): Result<suspend () -> Result<Unit>> {
+        val before = flow.value.chatNames
+        return setForChats("chat_names", chats.associateWith { name?.trim()?.ifEmpty { null } })
+            .map { suspend { setForChats("chat_names", chats.associateWith { before[it] }) } }
+    }
+
+    private suspend fun setForChats(key: String, values: Map<RoomId, String?>) = document.change { settings ->
+        val others = (settings[key] as? JsonObject).orEmpty() - values.keys.map { it.value }.toSet()
+        val own = values.mapNotNull { (roomId, value) -> value?.let { roomId.value to JsonPrimitive(it) } }
+        JsonObject(settings + (key to JsonObject(others + own)))
     }
 
     suspend fun changeCalm(edit: (CalmSetting) -> CalmSetting) = document.change { settings ->
@@ -227,10 +239,13 @@ private fun parseSettings(settings: JsonObject) = AccountSettingsValues(
         .toMap(),
     birthdayDayBefore = settings["birthday_day_before"].boolean() == true,
     calm = parseCalm(settings["calm"]),
-    chatWallpapers = (settings["chat_wallpapers"] as? JsonObject).orEmpty()
-        .mapNotNull { (roomId, id) -> id.string()?.let { RoomId(roomId) to it } }
-        .toMap(),
+    chatWallpapers = settings["chat_wallpapers"].byChat(),
+    chatNames = settings["chat_names"].byChat().filterValues { it.isNotBlank() },
 )
+
+private fun JsonElement?.byChat(): Map<RoomId, String> = (this as? JsonObject).orEmpty()
+    .mapNotNull { (roomId, value) -> value.string()?.let { RoomId(roomId) to it } }
+    .toMap()
 
 private fun parseCalm(element: JsonElement?): CalmSetting {
     val calm = (element as? JsonObject).orEmpty()

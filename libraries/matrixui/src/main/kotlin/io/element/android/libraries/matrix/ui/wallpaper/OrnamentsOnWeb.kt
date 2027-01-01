@@ -10,10 +10,13 @@ package io.element.android.libraries.matrix.ui.wallpaper
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +41,7 @@ import kotlin.time.TimeSource
 private const val ORNAMENTS_URL = "https://telemat.app/ornaments"
 private const val CATALOGUE = "catalogue.json"
 private const val MAX_BYTES = 2_000_000
+private const val MAX_CACHED_TILES = 6
 private val TIMEOUT = 15.seconds
 private val ID = Regex("[a-z0-9_]+")
 private val VERSION = Regex("[0-9a-f]+")
@@ -77,7 +81,15 @@ object Ornaments {
     }
 
     /** The tile of an ornament, which is kept once it's been downloaded; null when it can't be. */
-    internal suspend fun tile(context: Context, ornament: Ornament, isLight: Boolean): Bitmap? = withContext(Dispatchers.IO) {
+    internal suspend fun tile(context: Context, ornament: Ornament, isLight: Boolean): ImageBitmap? = cachedTile(ornament, isLight)
+        ?: readTile(context, ornament, isLight)?.asImageBitmap()?.also { tiles.put(ornament.tileName(isLight), it) }
+
+    /** A tile seen lately, for it to be there at once when a chat is opened. */
+    internal fun cachedTile(ornament: Ornament, isLight: Boolean): ImageBitmap? = tiles.get(ornament.tileName(isLight))
+
+    private val tiles = LruCache<String, ImageBitmap>(MAX_CACHED_TILES)
+
+    private suspend fun readTile(context: Context, ornament: Ornament, isLight: Boolean): Bitmap? = withContext(Dispatchers.IO) {
         val builtIn = if (isLight) ornament.light else ornament.dark
         if (builtIn != null) return@withContext BitmapFactory.decodeResource(context.resources, builtIn)
         runCatchingExceptions {
@@ -127,7 +139,6 @@ private fun java.io.InputStream.readNBytesUpTo(limit: Int): ByteArray {
 /** Reads the list; the tiles of a drawing that came with the app aren't downloaded. */
 internal fun parseOrnaments(json: String): List<OrnamentGroup> {
     val builtIn = BUILT_IN_ORNAMENTS.flatMap { it.ornaments }.associateBy { it.id to it.version }
-    fun color(hex: String) = 0xFF000000 or hex.removePrefix("#").toLong(16)
     val groups = JSONArray(json)
     return (0 until groups.length()).map { groups.getJSONObject(it) }.map { group ->
         val ornaments = group.getJSONArray("ornaments")
@@ -138,15 +149,12 @@ internal fun parseOrnaments(json: String): List<OrnamentGroup> {
                 val version = item.getString("version")
                 // They become names of files.
                 if (!ID.matches(id) || !VERSION.matches(version)) return@mapNotNull null
-                val ground = item.getJSONArray("ground")
                 Ornament(
                     id = id,
                     title = item.getString("title"),
                     about = item.getString("about"),
                     light = builtIn[id to version]?.light,
                     dark = builtIn[id to version]?.dark,
-                    lightGround = color(ground.getString(0)),
-                    darkGround = color(ground.getString(1)),
                     version = version,
                 )
             },

@@ -54,15 +54,16 @@ import kotlinx.coroutines.launch
 private const val COLUMNS = 3
 private val CORNERS = RoundedCornerShape(12.dp)
 
-/** Chooses the ornament behind the messages of all chats or, with [roomId], of one. */
+/** Chooses the ornament behind the messages of all chats or, with [chats], of one or of those with a person. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WallpaperSheet(
     settings: AccountSettings,
-    roomId: RoomId?,
+    chats: List<RoomId>?,
     onDismiss: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val roomId = chats?.first()
     val values by settings.flow.collectAsState()
     var hasFailed by remember { mutableStateOf(false) }
     val wallpaper = values.wallpaper
@@ -81,7 +82,11 @@ fun WallpaperSheet(
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
-                text = if (roomId == null) "Chat background" else "Background of this chat",
+                text = when (chats?.size) {
+                    null -> "Chat background"
+                    1 -> "Background of this chat"
+                    else -> "Background of your chats with them"
+                },
                 style = ElementTheme.typography.fontHeadingSmMedium,
             )
             Text(
@@ -132,7 +137,7 @@ fun WallpaperSheet(
             strength = wallpaper.strength,
             isSelected = selected == id,
             onClick = {
-                save { if (roomId == null) settings.setWallpaper(wallpaper.copy(id = id, since = hour.hourSince1970())) else settings.setChatWallpaper(roomId, id) }
+                save { if (chats == null) settings.setWallpaper(wallpaper.copy(id = id, since = hour.hourSince1970())) else settings.setChatWallpaper(chats, id) }
             },
             modifier = modifier,
         )

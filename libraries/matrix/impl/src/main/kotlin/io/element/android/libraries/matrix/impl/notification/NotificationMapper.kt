@@ -32,7 +32,8 @@ class NotificationMapper(
         sessionId: SessionId,
         eventId: EventId,
         roomId: RoomId,
-        notificationItem: NotificationItem
+        notificationItem: NotificationItem,
+        ownName: String? = null,
     ): Result<NotificationData> {
         return runCatchingExceptions {
             notificationItem.use { item ->
@@ -43,10 +44,10 @@ class NotificationMapper(
                     threadId = item.threadId?.let(::ThreadId),
                     roomId = roomId,
                     senderAvatarUrl = item.senderInfo.avatarUrl,
-                    senderDisplayName = item.senderInfo.displayName,
+                    senderDisplayName = ownName.takeIf { item.roomInfo.isDm } ?: item.senderInfo.displayName,
                     senderIsNameAmbiguous = item.senderInfo.isNameAmbiguous,
                     roomAvatarUrl = item.roomInfo.avatarUrl ?: item.senderInfo.avatarUrl.takeIf { item.roomInfo.isDm },
-                    roomDisplayName = item.roomInfo.displayName,
+                    roomDisplayName = ownName ?: item.roomInfo.displayName,
                     isDirect = item.roomInfo.isDirect,
                     isDm = item.roomInfo.isDm,
                     isSpace = item.roomInfo.isSpace,

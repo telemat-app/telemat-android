@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.matrix.impl.roomlist
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind
 import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.All
@@ -53,19 +54,21 @@ internal object RoomListFilterMapper {
     /**
      * Converts a RoomListFilter to a Rust SDK RoomListEntriesDynamicFilterKind.
      * Applies base filters along with the provided filter.
+     *
+     * @param chatNames Telemat: the user's own names for rooms, which a search by name finds too.
      */
-    fun toRustFilter(filter: RoomListFilter): RoomListEntriesDynamicFilterKind {
-        return All(RUST_BASE_FILTERS + mapFilter(filter))
+    fun toRustFilter(filter: RoomListFilter, chatNames: Map<RoomId, String> = emptyMap()): RoomListEntriesDynamicFilterKind {
+        return All(RUST_BASE_FILTERS + mapFilter(filter, chatNames))
     }
 
     /**
      * Maps a RoomListFilter to its Rust SDK equivalent.
      * This replaces the previous RoomListFilter.into() extension function.
      */
-    private fun mapFilter(filter: RoomListFilter): RoomListEntriesDynamicFilterKind {
+    private fun mapFilter(filter: RoomListFilter, chatNames: Map<RoomId, String>): RoomListEntriesDynamicFilterKind {
         return when (filter) {
-            is RoomListFilter.All -> All(filters = filter.filters.map { mapFilter(it) })
-            is RoomListFilter.Any -> Any(filters = filter.filters.map { mapFilter(it) })
+            is RoomListFilter.All -> All(filters = filter.filters.map { mapFilter(it, chatNames) })
+            is RoomListFilter.Any -> Any(filters = filter.filters.map { mapFilter(it, chatNames) })
             is RoomListFilter.Identifiers -> Identifiers(identifiers = filter.values.map { it.value })
             RoomListFilter.None -> None
             RoomListFilter.Category.Group -> Category(RoomListFilterCategory.GROUP)
@@ -77,9 +80,11 @@ internal object RoomListFilterMapper {
             RoomListFilter.NonFavorite -> NonFavorite
             RoomListFilter.Unread -> ReadReceipts(RoomListFilterReadReceipts.NOTIFICATIONS)
             RoomListFilter.Mentions -> ReadReceipts(RoomListFilterReadReceipts.MENTIONS)
-            is RoomListFilter.NormalizedMatchRoomName -> NormalizedMatchRoomName(
-                pattern = filter.pattern
-            )
+            is RoomListFilter.NormalizedMatchRoomName -> {
+                val byName = NormalizedMatchRoomName(pattern = filter.pattern)
+                val byOwnName = chatNames.filterValues { it.contains(filter.pattern.trim(), ignoreCase = true) }.keys
+                if (byOwnName.isEmpty()) byName else Any(filters = listOf(byName, Identifiers(identifiers = byOwnName.map { it.value })))
+            }
             RoomListFilter.Joined -> Joined
             RoomListFilter.Invite -> Invite
         }

@@ -231,7 +231,7 @@ class RustMatrixClient(
     )
     private val notificationProcessSetup = NotificationProcessSetup.SingleProcess(innerSyncService)
     private val innerNotificationClient = runBlocking { innerClient.notificationClient(notificationProcessSetup) }
-    override val notificationService = RustNotificationService(sessionId, innerNotificationClient, dispatchers, clock)
+    override val notificationService = RustNotificationService(sessionId, innerNotificationClient, dispatchers, clock, chatNames = { telemat.settings.load().chatNames })
     override val notificationSettingsService = RustNotificationSettingsService(innerClient, sessionCoroutineScope, dispatchers)
     override val encryptionService = RustEncryptionService(
         client = innerClient,
@@ -263,6 +263,9 @@ class RustMatrixClient(
 
     private val localReads = LocalReads(sessionCoroutineScope)
 
+    /** The user's own names for chats, from [telemat]. */
+    private val chatNames = MutableStateFlow<Map<RoomId, String>>(emptyMap())
+
     override val roomListService: RoomListService = RustRoomListService(
         innerRoomListService = innerRoomListService,
         sessionCoroutineScope = sessionCoroutineScope,
@@ -271,6 +274,7 @@ class RustMatrixClient(
             innerRoomListService = innerRoomListService,
             analyticsService = analyticsService,
             localReads = localReads,
+            chatNames = chatNames,
         ),
         roomSyncSubscriber = roomSyncSubscriber,
     )
@@ -295,7 +299,7 @@ class RustMatrixClient(
         },
         rooms = roomListService.allRooms.summaries,
         scope = sessionCoroutineScope + dispatchers.computation,
-    )
+    ).also { telemat -> telemat.chatNames.onEach { chatNames.value = it }.launchIn(sessionCoroutineScope) }
 
     override val spaceService: SpaceService = RustSpaceService(
         innerSpaceService = innerSpaceService,
@@ -321,7 +325,7 @@ class RustMatrixClient(
         sessionDispatcher = sessionDispatcher,
     )
 
-    private val roomInfoMapper = RoomInfoMapper()
+    private val roomInfoMapper = RoomInfoMapper(chatNames)
 
     private val roomFactory = RustRoomFactory(
         roomListService = roomListService,

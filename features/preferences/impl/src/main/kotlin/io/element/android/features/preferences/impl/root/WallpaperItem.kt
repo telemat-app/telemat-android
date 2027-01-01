@@ -36,5 +36,5 @@ internal fun WallpaperItem(settings: AccountSettings) {
         trailingContent = ListItemContent.Text(rememberOrnaments().ornament(values.wallpaper.id)?.title ?: stringResource(R.string.screen_settings_wallpaper_none)),
         onClick = { isPicking = true },
     )
-    if (isPicking) WallpaperSheet(settings = settings, roomId = null, onDismiss = { isPicking = false })
+    if (isPicking) WallpaperSheet(settings = settings, chats = null, onDismiss = { isPicking = false })
 }

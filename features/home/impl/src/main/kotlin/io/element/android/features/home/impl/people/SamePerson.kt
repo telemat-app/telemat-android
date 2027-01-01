@@ -117,7 +117,7 @@ internal fun SamePersonDialog(
                     item(key = "search") {
                         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                text = "Their chats share one row, and tapping it asks which one to open. The chats themselves stay apart.",
+                                text = "Their chats share one row, with a line for each messenger that opens the chat there. The chats themselves stay apart.",
                                 style = ElementTheme.typography.fontBodyMdRegular,
                                 color = ElementTheme.colors.textSecondary,
                             )

@@ -59,6 +59,7 @@ fun TelematChatHost(
 
     chat.wallpaper.Picker()
     chat.birthday.Picker()
+    chat.name.Picker()
 
     val picking by chat.reminders.picking.collectAsState()
     val reminders by chat.reminders.state.collectAsState()

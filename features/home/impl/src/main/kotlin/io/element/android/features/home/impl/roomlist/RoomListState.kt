@@ -21,6 +21,7 @@ import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteS
 import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.telemat.AccountSettings
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -49,6 +50,8 @@ data class RoomListState(
     val archivedNotificationCount: Long = 0,
     /** The other chats that may be with the same person as one, to pick from. */
     val samePerson: SamePersonState? = null,
+    /** Null in previews. */
+    val accountSettings: AccountSettings? = null,
     val eventSink: (RoomListEvent) -> Unit,
 ) {
     val displayFilters = !isShowingArchive &&

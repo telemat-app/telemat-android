@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.matrix.impl.roomlist
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.DynamicRoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -25,7 +26,8 @@ internal class RustDynamicRoomList(
     private val processor: RoomSummaryListProcessor,
     override val pageSize: Int,
     initialFilter: RoomListFilter,
-    private val addPagesCount: Int = DEFAULT_ADD_PAGES_COUNT
+    private val addPagesCount: Int = DEFAULT_ADD_PAGES_COUNT,
+    private val chatNames: () -> Map<RoomId, String> = { emptyMap() },
 ) : DynamicRoomList {
     private val mutex = Mutex()
 
@@ -73,7 +75,7 @@ internal class RustDynamicRoomList(
     private fun RoomListDynamicEntriesController.applyFilter(filter: RoomListFilter) {
         // Reset pagination when filter changes
         resetToOnePage()
-        setFilter(RoomListFilterMapper.toRustFilter(filter))
+        setFilter(RoomListFilterMapper.toRustFilter(filter, chatNames()))
         // Then preload some pages
         addPages(addPagesCount)
     }

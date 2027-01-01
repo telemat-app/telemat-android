@@ -52,6 +52,6 @@ class ChatWallpaper(
     @Composable
     fun Picker() {
         val isShown by isPicking.collectAsState()
-        if (isShown) WallpaperSheet(settings = settings, roomId = room.roomId, onDismiss = { isPicking.value = false })
+        if (isShown) WallpaperSheet(settings = settings, chats = listOf(room.roomId), onDismiss = { isPicking.value = false })
     }
 }

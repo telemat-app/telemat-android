@@ -24,29 +24,36 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
+import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.home.impl.inbox.InboxBadge
 import io.element.android.features.home.impl.inbox.InboxBadgedAvatar
+import io.element.android.features.home.impl.inbox.LocalAllRoomInboxes
+import io.element.android.features.home.impl.inbox.title
 import io.element.android.features.home.impl.model.LatestEvent
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomListRoomSummaryPreviewParam
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
-import io.element.android.features.home.impl.people.MessengerIcons
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.libraries.core.extensions.toSafeLength
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
@@ -69,8 +76,6 @@ import io.element.android.libraries.matrix.ui.components.DisplayNameWithStatus
 import io.element.android.libraries.matrix.ui.components.InviteSenderView
 import io.element.android.libraries.matrix.ui.model.InviteSender
 import io.element.android.libraries.ui.strings.CommonStrings
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import timber.log.Timber
 
 // Denser than upstream, closer to Telegram, to fit more chats on screen.
@@ -134,9 +139,19 @@ internal fun RoomSummaryRow(
                         eventSink(RoomListEvent.ShowContextMenu(room))
                     },
                 ) {
+                    if (room.personChats.isNotEmpty()) {
+                        PersonChats(
+                            room = room,
+                            showUnreadCount = showUnreadCount,
+                            showAllActivity = showAllActivity,
+                            showPinned = showPinned,
+                            onClick = onClick,
+                            onLongClick = { eventSink(RoomListEvent.ShowContextMenu(room)) },
+                        )
+                        return@RoomSummaryScaffoldRow
+                    }
                     NameAndTimestampRow(
                         name = room.name,
-                        personChats = room.personChats,
                         timestamp = room.timestamp,
                         isHighlighted = room.isHighlighted,
                         dmUserStatus = room.dmUserStatus,
@@ -226,7 +241,7 @@ private fun RoomSummaryScaffoldRow(
                 hideImage = hideAvatarImage,
             )
         }
-        // The row of a person with several chats has all their messengers beside the name instead.
+        // The row of a person with several chats has their messengers at its lines instead.
         if (room.personChats.isEmpty()) {
             InboxBadgedAvatar(roomId = room.roomId, avatarSize = room.avatarData.size.dp, avatar = avatar)
         } else {
@@ -240,6 +255,101 @@ private fun RoomSummaryScaffoldRow(
     }
 }
 
+/** The name of a person with several chats, and a line for each that opens it, in an order that never changes under a finger. */
+@Composable
+private fun PersonChats(
+    room: RoomListRoomSummary,
+    showUnreadCount: Boolean,
+    showAllActivity: Boolean,
+    showPinned: Boolean,
+    onClick: (RoomListRoomSummary) -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Row(horizontalArrangement = spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        DisplayNameWithStatus(
+            name = room.name?.toSafeLength(ellipsize = true) ?: stringResource(id = CommonStrings.common_no_room_name),
+            status = room.dmUserStatus,
+            modifier = Modifier.weight(1f),
+            style = ElementTheme.typography.fontBodyLgMedium,
+            nameColor = ElementTheme.colors.roomListRoomName,
+            nameFontStyle = FontStyle.Italic.takeIf { room.name == null },
+        )
+        if (showPinned) PinnedIndicatorAtom()
+    }
+    val inboxes = LocalAllRoomInboxes.current
+    val chats = remember(room.personChats, inboxes) {
+        room.personChats.sortedWith(compareBy({ inboxes?.of(it.roomId)?.key.orEmpty() }, { it.roomId.value }))
+    }
+    chats.forEach { chat ->
+        PersonChatLine(
+            chat = chat,
+            inbox = inboxes?.of(chat.roomId),
+            showUnreadCount = showUnreadCount,
+            showAllActivity = showAllActivity,
+            onClick = { onClick(chat) },
+            onLongClick = onLongClick,
+        )
+    }
+}
+
+@Composable
+private fun PersonChatLine(
+    chat: RoomListRoomSummary,
+    inbox: Inbox?,
+    showUnreadCount: Boolean,
+    showAllActivity: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            // The ripple reaches further than the text, which stays under the name.
+            .layout { measurable, constraints ->
+                val edge = personChatEdge.roundToPx()
+                val placeable = measurable.measure(constraints.offset(horizontal = 2 * edge))
+                layout(placeable.width - 2 * edge, placeable.height) { placeable.place(-edge, 0) }
+            }
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .heightIn(min = 36.dp)
+            .padding(horizontal = personChatEdge),
+        horizontalArrangement = spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (inbox != null) InboxBadge(inbox = inbox, size = 18.dp)
+        val preview = chat.typing ?: chat.latestEvent.content().takeUnless { LocalCalm.current.hidePreviews }
+        val text = preview?.toString()?.ifBlank { null } ?: inbox?.title().orEmpty()
+        Text(
+            text = preview as? AnnotatedString ?: AnnotatedString(text),
+            color = when {
+                chat.typing != null -> ElementTheme.colors.textActionAccent
+                chat.isHighlighted -> ElementTheme.colors.roomListRoomName
+                else -> ElementTheme.colors.roomListRoomMessage
+            },
+            style = ElementTheme.typography.fontBodyMdRegular,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = chat.timestamp.orEmpty(),
+            style = ElementTheme.typography.fontBodySmMedium,
+            color = if (chat.isHighlighted) ElementTheme.colors.textActionAccent else ElementTheme.colors.roomListRoomMessageDate,
+        )
+        if (chat.userDefinedNotificationMode == RoomNotificationMode.MUTE) NotificationOffIndicatorAtom()
+        if (chat.hasNewContent) {
+            UnreadIndicatorAtom(
+                color = if (chat.isHighlighted) ElementTheme.colors.textActionAccent else ElementTheme.colors.iconQuaternary,
+                count = chat.unreadIndicatorCount(showUnreadCount = showUnreadCount && !LocalCalm.current.dots, showAllActivity = showAllActivity),
+                contentDescription = stringResource(CommonStrings.a11y_notifications_new_messages),
+            )
+        }
+    }
+}
+
+private val personChatEdge = 6.dp
+
 @Composable
 private fun NameAndTimestampRow(
     name: String?,
@@ -247,7 +357,6 @@ private fun NameAndTimestampRow(
     isHighlighted: Boolean,
     dmUserStatus: DisplayedStatus?,
     modifier: Modifier = Modifier,
-    personChats: ImmutableList<RoomListRoomSummary> = persistentListOf(),
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -262,8 +371,6 @@ private fun NameAndTimestampRow(
             nameColor = ElementTheme.colors.roomListRoomName,
             nameFontStyle = FontStyle.Italic.takeIf { name == null },
         )
-        // Where the person has chats: tapping the row asks which one to open.
-        if (personChats.isNotEmpty()) MessengerIcons(personChats, Modifier.align(Alignment.CenterVertically))
         // Timestamp
         Text(
             text = timestamp.orEmpty(),

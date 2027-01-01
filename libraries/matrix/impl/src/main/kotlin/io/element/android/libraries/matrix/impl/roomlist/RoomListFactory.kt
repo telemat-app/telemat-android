@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.matrix.impl.roomlist
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.DynamicRoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -19,6 +20,7 @@ import io.element.android.services.analytics.api.finishLongRunningTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -33,6 +35,7 @@ internal class RoomListFactory(
     private val innerRoomListService: RoomListService,
     private val analyticsService: AnalyticsService,
     private val localReads: LocalReads? = null,
+    private val chatNames: StateFlow<Map<RoomId, String>> = MutableStateFlow(emptyMap()),
 ) {
     private val roomSummaryFactory: RoomSummaryFactory = RoomSummaryFactory()
 
@@ -53,7 +56,9 @@ internal class RoomListFactory(
         val shownSummariesFlow = MutableSharedFlow<List<RoomSummary>>(replay = 1, extraBufferCapacity = 1)
         if (localReads != null) {
             coroutineScope.launch(coroutineContext) {
-                combine(summariesFlow.onEach(localReads::onSummaries), localReads.reads) { summaries, reads -> summaries.withReads(reads) }
+                combine(summariesFlow.onEach(localReads::onSummaries), localReads.reads, chatNames) { summaries, reads, names ->
+                    summaries.withReads(reads).withNames(names)
+                }
                     .collect(shownSummariesFlow::emit)
             }
         }
@@ -63,6 +68,7 @@ internal class RoomListFactory(
             processor = processor,
             pageSize = pageSize,
             initialFilter = initialFilter,
+            chatNames = { chatNames.value },
         )
 
         val firstRoomsTransaction = analyticsService.startTransaction("Load first set of rooms", "innerRoomList.entriesFlow")
@@ -98,6 +104,15 @@ internal class RoomListFactory(
             innerRoomList?.destroy()
         }
         return dynamicRoomList
+    }
+}
+
+/** These rooms, with the user's own names for them. */
+internal fun List<RoomSummary>.withNames(names: Map<RoomId, String>): List<RoomSummary> {
+    if (names.isEmpty()) return this
+    return map { summary ->
+        val name = names[summary.roomId]
+        if (name == null) summary else summary.copy(info = summary.info.copy(name = name))
     }
 }
 

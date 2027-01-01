@@ -7,9 +7,12 @@
 
 package io.element.android.libraries.matrix.api.telemat
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** What Telemat keeps on the account for every device and app, the web one included (telemat-server docs/FORMAT.md). */
 class Telemat(
@@ -19,5 +22,11 @@ class Telemat(
 ) {
     val settings = AccountSettings(AccountDataDocument("app.telemat.settings", store, scope), scope)
     val people = People(AccountDataDocument("app.telemat.people", store, scope), rooms, scope)
+
+    /** The user's own names for chats; one for a person is for every chat with them. */
+    val chatNames: Flow<Map<RoomId, String>> = combine(settings.flow, people.groups) { values, groups ->
+        val names = values.chatNames
+        names + names.flatMap { (roomId, name) -> groups[roomId].orEmpty().filter { it !in names }.map { it to name } }
+    }.distinctUntilChanged()
     val reminders = Reminders(AccountDataDocument("app.telemat.reminders", store, scope), rooms, scope)
 }

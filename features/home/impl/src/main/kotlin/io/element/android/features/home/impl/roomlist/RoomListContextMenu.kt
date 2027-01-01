@@ -38,6 +38,8 @@ import io.element.android.libraries.ui.strings.CommonStrings
 fun RoomListContextMenu(
     contextMenu: RoomListState.ContextMenu.Shown,
     canReportRoom: Boolean,
+    onNameClick: (RoomListState.ContextMenu.Shown) -> Unit = {},
+    onBackgroundClick: (RoomListState.ContextMenu.Shown) -> Unit = {},
     eventSink: (RoomListEvent.ContextMenuEvent) -> Unit,
     onRoomSettingsClick: (roomId: RoomId) -> Unit,
     onViewAnonymouslyClick: (roomId: RoomId) -> Unit,
@@ -81,6 +83,14 @@ fun RoomListContextMenu(
                 eventSink(RoomListEvent.HideContextMenu)
                 eventSink(RoomListEvent.NoAnswerNeeded(contextMenu.chatIds))
             },
+            onNameClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                onNameClick(contextMenu)
+            },
+            onBackgroundClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                onBackgroundClick(contextMenu)
+            },
             onSamePersonClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 eventSink(RoomListEvent.PickSamePerson(contextMenu.roomId))
@@ -110,6 +120,8 @@ private fun RoomListModalBottomSheetContent(
     onRoomMarkUnreadClick: () -> Unit,
     onReportRoomClick: () -> Unit,
     onNoAnswerNeededClick: () -> Unit,
+    onNameClick: () -> Unit,
+    onBackgroundClick: () -> Unit,
     onSamePersonClick: () -> Unit,
     onSeparateClick: () -> Unit,
 ) {
@@ -222,6 +234,30 @@ private fun RoomListModalBottomSheetContent(
             onClick = onArchiveClick,
             leadingContent = ListItemContent.Icon(
                 iconSource = IconSource.Vector(CompoundIcons.ExportArchive())
+            ),
+        )
+        ListItem(
+            content = {
+                Text(
+                    text = "Your own name",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            onClick = onNameClick,
+            leadingContent = ListItemContent.Icon(
+                iconSource = IconSource.Vector(CompoundIcons.Edit())
+            ),
+        )
+        ListItem(
+            content = {
+                Text(
+                    text = "Background",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            onClick = onBackgroundClick,
+            leadingContent = ListItemContent.Icon(
+                iconSource = IconSource.Vector(CompoundIcons.Image())
             ),
         )
         if (contextMenu.isOneToOne) {

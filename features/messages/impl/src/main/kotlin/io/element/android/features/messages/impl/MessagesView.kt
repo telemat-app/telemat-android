@@ -162,7 +162,6 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
 import io.element.android.libraries.matrix.ui.wallpaper.OrnamentLayer
-import io.element.android.libraries.matrix.ui.wallpaper.ground
 import io.element.android.libraries.mediaviewer.api.batch.FileBatchView
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
@@ -288,7 +287,7 @@ fun MessagesView(
     val emojiPickerReplacesKeyboard = isEmojiPickerShown &&
         (state.composerState.textEditorState.hasFocus() || !isImeVisible)
     val ornament = LocalTelematChat.current?.wallpaper?.current()
-    val ground = ornament?.ground
+    val ground = ornament?.let { ElementTheme.colors.bgCanvasDefault }
     CompositionLocalProvider(LocalChatGround provides ground) {
         ExpandableBottomSheetLayout(
             modifier = modifier
@@ -376,6 +375,7 @@ fun MessagesView(
                                             onPinnedMessagesClick = onViewAllPinnedMessagesClick,
                                             onRoomInfoClick = { hidingKeyboard { onRoomDetailsClick() } },
                                             onBirthdayClick = telematChat?.birthday?.takeIf { it.isPossible }?.let { { hidingKeyboard { it.isPicking.value = true } } },
+                                            onNameClick = { hidingKeyboard { telematChat?.name?.isPicking?.value = true } },
                                             onWallpaperClick = { hidingKeyboard { telematChat?.wallpaper?.isPicking?.value = true } },
                                         )
                                     }
@@ -742,7 +742,7 @@ private fun MessagesViewContent(
                 OrnamentLayer(
                     ornament = ornament,
                     strength = LocalTelematChat.current?.wallpaper?.strength() ?: WallpaperStrength.Medium,
-                    fade = 28.dp,
+                    fade = 48.dp,
                     modifier = Modifier.matchParentSize(),
                 )
             }

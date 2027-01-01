@@ -44,7 +44,6 @@ class OrnamentsTest : RobolectricTest() {
         assertThat(groups.map { it.title }).containsExactly("New")
         assertThat(groups.single().ornaments.map { it.id }).containsExactly("cats", "kilim").inOrder()
         assertThat(groups.ornament("cats")?.light).isEqualTo(cats.light)
-        assertThat(groups.ornament("cats")?.lightGround).isEqualTo(0xFFF4F2EE)
         // Drawn anew since, so it's downloaded.
         assertThat(groups.ornament("kilim")?.light).isNull()
     }

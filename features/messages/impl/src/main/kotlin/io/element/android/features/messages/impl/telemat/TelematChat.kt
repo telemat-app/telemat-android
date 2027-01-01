@@ -25,6 +25,7 @@ class TelematChat(
     val deletedMessages: DeletedMessages,
     val wallpaper: ChatWallpaper,
     val birthday: ChatBirthday,
+    val name: ChatName,
 )
 
 /** Null in previews. */

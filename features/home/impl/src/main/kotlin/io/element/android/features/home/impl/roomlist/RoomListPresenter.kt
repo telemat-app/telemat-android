@@ -295,6 +295,10 @@ class RoomListPresenter(
                         samePersonState(event.roomId, allRooms.get(), client.telemat.people.groups.value, roomListDataSource::toListSummary)
                     }
                 }
+                is RoomListEvent.SetChatName -> undoScope.launch {
+                    client.telemat.settings.setChatName(event.roomIds, event.name)
+                        .showUndoable(if (event.name == null) "It has its name again" else "It's “${event.name}” now")
+                }
                 RoomListEvent.HideSamePerson -> samePerson = null
                 is RoomListEvent.JoinChats -> {
                     samePerson = null
@@ -518,6 +522,7 @@ class RoomListPresenter(
                 room.info.numUnreadNotifications.coerceAtLeast(if (room.info.isMarkedUnread) 1 else 0)
             },
             samePerson = samePerson,
+            accountSettings = client.telemat.settings,
             eventSink = ::handleEvent,
         )
     }

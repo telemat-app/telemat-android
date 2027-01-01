@@ -31,6 +31,7 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +51,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import io.element.android.libraries.matrix.ui.wallpaper.WallpaperSheet
+import io.element.android.libraries.matrix.ui.wallpaper.OrnamentPatch
+import io.element.android.libraries.matrix.ui.names.ChatNameSheet
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.components.FiltersButton
@@ -72,7 +76,6 @@ import io.element.android.features.home.impl.inbox.LocalRoomInboxes
 import io.element.android.features.home.impl.inbox.SubspaceFilters
 import io.element.android.features.home.impl.inbox.title
 import io.element.android.features.home.impl.model.RoomListRoomSummary
-import io.element.android.features.home.impl.people.PersonChooser
 import io.element.android.features.home.impl.people.SamePersonDialog
 import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContextMenu
@@ -137,6 +140,8 @@ fun HomeView(
     val state: RoomListState = homeState.roomListState
     val coroutineScope = rememberCoroutineScope()
     val firstThrottler = remember { FirstThrottler(300, coroutineScope) }
+    var namedChat by remember { mutableStateOf<RoomListState.ContextMenu.Shown?>(null) }
+    var backgroundOf by remember { mutableStateOf<List<RoomId>?>(null) }
     Box(modifier) {
         if (state.contextMenu is RoomListState.ContextMenu.Shown) {
             RoomListContextMenu(
@@ -146,7 +151,25 @@ fun HomeView(
                 onRoomSettingsClick = onRoomSettingsClick,
                 onViewAnonymouslyClick = { roomId -> if (firstThrottler.canHandle()) onViewAnonymouslyClick(roomId) },
                 onReportRoomClick = onReportRoomClick,
+                onNameClick = { namedChat = it },
+                onBackgroundClick = { backgroundOf = it.chatIds },
             )
+        }
+        val settings = state.accountSettings
+        namedChat?.let { chat ->
+            ChatNameSheet(
+                name = chat.roomName.orEmpty(),
+                isOwn = settings != null && chat.chatIds.any { it in settings.flow.collectAsState().value.chatNames },
+                isPerson = chat.isOneToOne,
+                onSave = { name ->
+                    namedChat = null
+                    state.eventSink(RoomListEvent.SetChatName(chat.chatIds, name))
+                },
+                onDismiss = { namedChat = null },
+            )
+        }
+        backgroundOf?.let { chats ->
+            if (settings != null) WallpaperSheet(settings = settings, chats = chats, onDismiss = { backgroundOf = null })
         }
         if (state.declineInviteMenu is RoomListState.DeclineInviteMenu.Shown) {
             RoomListDeclineInviteMenu(
@@ -241,21 +264,8 @@ private fun HomeScaffold(
     onSwitchToAccount: (SessionId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // A person with chats on several messengers: which one to open is always asked.
-    var chosenPerson by remember { mutableStateOf<RoomListRoomSummary?>(null) }
-    fun onRoomClick(room: RoomListRoomSummary) {
-        if (room.personChats.size > 1) chosenPerson = room else onRoomClick(room.roomId)
-    }
-    chosenPerson?.let { person ->
-        PersonChooser(
-            person = person,
-            onPick = { roomId ->
-                chosenPerson = null
-                onRoomClick(roomId)
-            },
-            onDismiss = { chosenPerson = null },
-        )
-    }
+    // The row of a person with several chats opens the newest, and its lines each one.
+    fun onRoomClick(room: RoomListRoomSummary) = onRoomClick(room.roomId)
     state.roomListState.samePerson?.let { samePerson ->
         SamePersonDialog(
             state = samePerson,
@@ -330,7 +340,9 @@ private fun HomeScaffold(
                         )
                     }
                 }
-            } else HomeTopBar(
+            } else Box {
+                roomListState.accountSettings?.let { OrnamentPatch(settings = it, modifier = Modifier.matchParentSize()) }
+                HomeTopBar(
                 selectedNavigationItem = state.currentHomeNavigationBarItem,
                 currentUserAndNeighbors = state.currentUserAndNeighbors,
                 showAvatarIndicator = state.showAvatarIndicator,
@@ -365,7 +377,8 @@ private fun HomeScaffold(
                 onOpenAccounts = { showAccounts = true }.takeIf { roomListAccess != null },
                 onCreateSpaceClick = onCreateSpaceClick,
                 onSelectSubspace = { roomId -> roomListState.eventSink(RoomListEvent.SelectSubspace(roomId)) },
-            )
+                )
+            }
         },
         floatingActionButton = {
             // The spaces are tabs, listed in full from the end of the tab row, so there's no Chats/Spaces bar: only the
@@ -551,7 +564,7 @@ private fun HomeFloatingActionButton(
 /** About a screen of chats. */
 private const val SCROLL_TO_TOP_MIN_INDEX = 10
 
-internal fun RoomListRoomSummary.contentType() = displayType.ordinal
+internal fun RoomListRoomSummary.contentType() = if (personChats.isEmpty()) displayType.ordinal else -personChats.size
 
 @PreviewsDayNight
 @Composable

@@ -30,6 +30,7 @@ class RustNotificationService(
     private val notificationClient: NotificationClient,
     private val dispatchers: CoroutineDispatchers,
     clock: SystemClock,
+    private val chatNames: suspend () -> Map<RoomId, String> = { emptyMap() },
 ) : NotificationService {
     private val notificationMapper: NotificationMapper = NotificationMapper(clock)
 
@@ -44,6 +45,7 @@ class RustNotificationService(
                 )
             }
             val items = notificationClient.getNotifications(requests)
+            val names = chatNames()
             buildMap {
                 val eventIds = requests.flatMap { it.eventIds }.distinct()
                 for (rawEventId in eventIds) {
@@ -54,7 +56,7 @@ class RustNotificationService(
                             is BatchNotificationResult.Ok -> {
                                 when (val status = result.status) {
                                     is NotificationStatus.Event -> {
-                                        val mappedResult = notificationMapper.map(sessionId, eventId, roomId, status.item)
+                                        val mappedResult = notificationMapper.map(sessionId, eventId, roomId, status.item, ownName = names[roomId])
                                         mappedResult.onFailure { Timber.e(it, "Could not map notification event $eventId") }
                                         put(eventId, mappedResult)
                                     }
