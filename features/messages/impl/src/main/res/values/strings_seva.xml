@@ -2,6 +2,7 @@
 <resources>
     <string name="screen_room_timeline_transcribe">Transcribe</string>
     <string name="screen_room_timeline_remind_me">Remind me</string>
+    <string name="screen_room_timeline_show_deleted">Show deleted message</string>
     <string name="screen_room_timeline_translate">Translate</string>
     <string name="screen_room_timeline_hide_translation">Hide translation</string>
     <string name="screen_room_timeline_transcribing">Transcribing…</string>

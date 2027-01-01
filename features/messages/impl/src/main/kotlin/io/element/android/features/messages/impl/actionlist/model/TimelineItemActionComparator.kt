@@ -15,6 +15,7 @@ class TimelineItemActionComparator : Comparator<TimelineItemAction> {
     @VisibleForTesting
     val orderedList = listOf(
         TimelineItemAction.EndPoll,
+        TimelineItemAction.ShowDeleted,
         TimelineItemAction.ViewInTimeline,
         TimelineItemAction.Reply,
         TimelineItemAction.ReplyInThread,

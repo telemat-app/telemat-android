@@ -19,6 +19,8 @@ import io.element.android.libraries.matrix.api.scheduled.ScheduledMessagesServic
 import io.element.android.libraries.matrix.api.scheduled.ScheduledRelation
 import io.element.android.libraries.matrix.api.scheduled.UploadedFile
 import io.element.android.libraries.matrix.impl.media.map
+import io.element.android.libraries.matrix.impl.util.request
+import io.element.android.libraries.matrix.impl.util.source
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,8 +41,6 @@ import org.matrix.rustcomponents.sdk.UploadParameters
 import org.matrix.rustcomponents.sdk.UploadSource
 import timber.log.Timber
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.UUID
 
 /**
@@ -64,7 +64,7 @@ class RustScheduledMessagesService(
 
     override suspend fun refresh(): Result<Unit> = withContext(sessionDispatcher) {
         runCatchingExceptions {
-            val (code, json) = request("/_matrix/client/unstable/org.matrix.msc4140/delayed_events")
+            val (code, json) = client.request("/_matrix/client/unstable/org.matrix.msc4140/delayed_events")
             json ?: error("Listing delayed events failed: HTTP $code")
             val stored = readContents()
             val delayed = parse(json).map { event ->
@@ -84,33 +84,6 @@ class RustScheduledMessagesService(
     }
         .onFailure { Timber.w(it, "Failed to decrypt a scheduled message") }
         .getOrNull()
-
-    /** A request the SDK has no call for. Returns the status, and the response if it succeeded. */
-    private suspend fun request(path: String, body: JSONObject? = null): Pair<Int, JSONObject?> {
-        val url = URL(client.homeserver().trimEnd('/') + path)
-        fun send(): Pair<Int, JSONObject?> {
-            val connection = url.openConnection() as HttpURLConnection
-            return try {
-                connection.setRequestProperty("Authorization", "Bearer ${client.session().accessToken}")
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 30_000
-                if (body != null) {
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.outputStream.use { it.write(body.toString().toByteArray()) }
-                }
-                val code = connection.responseCode
-                code to if (code == 200) JSONObject(connection.inputStream.bufferedReader().use { it.readText() }) else null
-            } finally {
-                connection.disconnect()
-            }
-        }
-        val result = send()
-        if (result.first != 401) return result
-        // Where the sign-in is MAS the token lasts minutes: a request of the SDK's renews it.
-        runCatchingExceptions { client.requestOpenidToken() }
-        return send()
-    }
 
     override suspend fun schedule(
         roomId: RoomId,
@@ -248,7 +221,7 @@ class RustScheduledMessagesService(
         val uris = contents.flatMap { it.mediaUris() }
         if (uris.isEmpty()) return@withContext
         runCatchingExceptions {
-            val (code, json) = request("/_synapse/client/telemat/delete_media", JSONObject().put("uris", JSONArray(uris)))
+            val (code, json) = client.request("/_synapse/client/telemat/delete_media", JSONObject().put("uris", JSONArray(uris)))
             json ?: Timber.w("Unused files weren't deleted: HTTP $code")
         }.onFailure { Timber.w(it, "Unused files weren't deleted") }
         Unit
@@ -339,15 +312,6 @@ class RustScheduledMessagesService(
                 ScheduledFile.Kind.Video -> info?.source("thumbnail_url", "thumbnail_file")
             }
             return ScheduledFile(fileName().orEmpty(), kind, preview)
-        }
-
-        private fun JSONObject.source(urlKey: String, fileKey: String): MediaSource? {
-            val file = optJSONObject(fileKey)
-            return if (file != null) {
-                MediaSource(file.optString("url"), JSONObject().put("file", file).toString())
-            } else {
-                stringOrNull(urlKey)?.let { MediaSource(it) }
-            }
         }
 
         /** The uploaded files of a message: the file itself and its small picture. */

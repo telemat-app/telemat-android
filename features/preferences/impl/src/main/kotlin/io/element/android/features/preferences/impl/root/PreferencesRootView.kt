@@ -13,8 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,16 +54,19 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.coverage.ExcludeFromCoverage
 import io.element.android.libraries.designsystem.components.async.AsyncActionIndicator
 import io.element.android.libraries.designsystem.components.async.AsyncIndicator
+import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
 import io.element.android.libraries.designsystem.components.preferences.PreferenceDropdown
 import io.element.android.libraries.designsystem.components.preferences.PreferencePage
+import io.element.android.libraries.designsystem.components.preferences.PreferenceSwitch
 import io.element.android.libraries.designsystem.preview.ElementPreviewDark
 import io.element.android.libraries.designsystem.preview.ElementPreviewLight
 import io.element.android.libraries.designsystem.preview.PreviewWithLargeHeight
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.ListItem
+import io.element.android.libraries.designsystem.theme.components.ListItemStyle
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.CommonDrawables
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
@@ -350,12 +355,46 @@ private fun ChatsSection(
             options = UndoSendOption.entries.toImmutableList(),
             onSelectOption = { state.eventSink(PreferencesRootEvent.SetUndoSend(it)) },
         )
+        state.isKeepingDeleted?.let { KeepDeletedItems(isKept = it, eventSink = state.eventSink) }
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_media_upload_quality)) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Files())),
             onClick = onOpenMediaSettings,
         )
     }
+}
+
+@Composable
+private fun KeepDeletedItems(isKept: Boolean, eventSink: (PreferencesRootEvent) -> Unit) {
+    var isErasing by remember { mutableStateOf(false) }
+    if (isErasing) {
+        ConfirmationDialog(
+            title = "Delete all copies?",
+            content = "What the deleted messages in your chats said will be gone. This can't be undone.",
+            submitText = "Delete",
+            destructiveSubmit = true,
+            onSubmitClick = {
+                isErasing = false
+                eventSink(PreferencesRootEvent.EraseDeleted)
+            },
+            onDismiss = { isErasing = false },
+        )
+    }
+    PreferenceSwitch(
+        icon = CompoundIcons.Delete(),
+        title = "Keep deleted messages",
+        subtitle = "They still show as deleted, but “Show deleted message” in their menu shows what they said. Your server keeps the " +
+            "copies, for you alone, and you see them on all your devices. Messages that disappear by a chat's timer aren't kept.",
+        isChecked = isKept,
+        onCheckedChange = { eventSink(PreferencesRootEvent.SetKeepDeleted(it)) },
+    )
+    ListItem(
+        content = { Text("Delete all copies") },
+        // Under the switch's texts.
+        leadingContent = ListItemContent.Custom { Spacer(Modifier.size(24.dp)) },
+        style = ListItemStyle.Destructive,
+        onClick = { isErasing = true },
+    )
 }
 
 @Composable

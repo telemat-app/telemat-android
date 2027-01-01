@@ -60,6 +60,7 @@ import io.element.android.libraries.matrix.api.telemat.Telemat
 import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.api.user.UserStatus
+import io.element.android.libraries.matrix.impl.deleted.RustDeletedMessagesService
 import io.element.android.libraries.matrix.impl.encryption.RustEncryptionService
 import io.element.android.libraries.matrix.impl.exception.mapClientException
 import io.element.android.libraries.matrix.impl.linknewdevice.RustLinkDesktopHandler
@@ -253,6 +254,8 @@ class RustMatrixClient(
         sessionDispatcher = sessionDispatcher,
         contentsFile = File(sessionPaths.fileDirectory, "scheduled_texts.json"),
     )
+
+    override val deletedMessagesService = RustDeletedMessagesService(innerClient, sessionDispatcher)
 
     private val roomSyncSubscriber: RoomSyncSubscriber = RoomSyncSubscriber(innerRoomListService, dispatchers)
 

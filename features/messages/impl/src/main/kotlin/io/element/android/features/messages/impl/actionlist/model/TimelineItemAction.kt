@@ -43,6 +43,7 @@ enum class TimelineItemAction(
     SaveVideoMessage(R.string.screen_room_timeline_save_video, CompoundDrawables.ic_compound_download),
     RemindMe(R.string.screen_room_timeline_remind_me, CompoundDrawables.ic_compound_time),
     Translate(R.string.screen_room_timeline_translate, CompoundDrawables.ic_compound_translate),
+    ShowDeleted(R.string.screen_room_timeline_show_deleted, CompoundDrawables.ic_compound_visibility_on),
     HideTranslation(R.string.screen_room_timeline_hide_translation, CompoundDrawables.ic_compound_translate),
 
     // Note: these actions are not used in UI for now

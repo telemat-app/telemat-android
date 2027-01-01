@@ -502,6 +502,7 @@ class MessagesPresenter(
             TimelineItemAction.Pin -> handlePinAction(targetEvent)
             TimelineItemAction.Unpin -> handleUnpinAction(targetEvent)
             TimelineItemAction.RemindMe -> telematChat.reminders.pick(targetEvent.eventId ?: return@launch)
+            TimelineItemAction.ShowDeleted -> telematChat.deletedMessages.show(targetEvent.eventId ?: return@launch)
             TimelineItemAction.Translate -> {
                 telematChat.assistant.translate(targetEvent.eventId ?: return@launch, targetEvent.content.writtenText() ?: return@launch)
             }

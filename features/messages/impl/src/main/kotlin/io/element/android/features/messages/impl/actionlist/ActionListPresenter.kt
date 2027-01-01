@@ -250,6 +250,9 @@ class DefaultActionListPresenter(
                 val isTranslated = telematChat.assistant.translations.value[timelineItem.eventId]?.source == text
                 add(if (isTranslated) TimelineItemAction.HideTranslation else TimelineItemAction.Translate)
             }
+            if (timelineItem.isRemote && timelineItem.content is TimelineItemRedactedContent && telematChat.deletedMessages.isSupported) {
+                add(TimelineItemAction.ShowDeleted)
+            }
             val isVideoMessage = (timelineItem.content as? TimelineItemVideoContent)?.isRound == true
             if (timelineItem.isRemote && (timelineItem.content is TimelineItemVoiceContent || isVideoMessage)) {
                 add(TimelineItemAction.Transcribe)
@@ -297,7 +300,7 @@ private fun Iterable<TimelineItemAction>.postFilter(content: TimelineItemEventCo
             is TimelineItemLegacyCallInviteContent,
             is TimelineItemStateContent -> action == TimelineItemAction.ViewSource
             is TimelineItemRedactedContent -> {
-                action == TimelineItemAction.ViewSource || action == TimelineItemAction.Unpin
+                action == TimelineItemAction.ShowDeleted || action == TimelineItemAction.ViewSource || action == TimelineItemAction.Unpin
             }
             is TimelineItemTextBasedContent,
             is TimelineItemEventContentWithAttachment,

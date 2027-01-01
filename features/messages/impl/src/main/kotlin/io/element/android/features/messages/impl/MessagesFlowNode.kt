@@ -93,6 +93,9 @@ import io.element.android.libraries.architecture.overlay.Overlay
 import io.element.android.libraries.architecture.overlay.operation.hide
 import io.element.android.libraries.architecture.overlay.operation.show
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeAudio
+import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeImage
+import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeVideo
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.dateformatter.api.toHumanReadableDuration
@@ -109,6 +112,8 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
+import io.element.android.libraries.matrix.api.deleted.DeletedFile
+import io.element.android.libraries.matrix.api.deleted.DeletedMessage
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.room.BaseRoom
@@ -328,6 +333,10 @@ class MessagesFlowNode(
                                 inReplyToEventId = inReplyToEventId,
                             )
                         )
+                    }
+
+                    override fun navigateToDeletedFile(message: DeletedMessage, file: DeletedFile) {
+                        overlay.show(message.viewerOf(file))
                     }
 
                     override fun navigateToAttachedMedia(id: String) {
@@ -666,6 +675,10 @@ class MessagesFlowNode(
                         )
                     }
 
+                    override fun navigateToDeletedFile(message: DeletedMessage, file: DeletedFile) {
+                        overlay.show(message.viewerOf(file))
+                    }
+
                     override fun navigateToAttachedMedia(id: String) {
                         backstack.push(NavTarget.AttachedMedia(id, threadRoot = navTarget.threadRootId))
                     }
@@ -787,6 +800,36 @@ class MessagesFlowNode(
             }
         }
     }
+
+    /** Only what it was: it can't be forwarded, or found in the chat. */
+    private fun DeletedMessage.viewerOf(file: DeletedFile) = NavTarget.GalleryViewer(
+        eventId = null,
+        galleryInfo = GalleryInfo(
+            caption = text,
+            senderId = sender,
+            senderName = null,
+            senderAvatar = null,
+            dateSent = null,
+            dateSentFull = null,
+            initialIndex = 0,
+        ),
+        canUseOverlay = true,
+        galleryItems = listOf(
+            GalleryItemData(
+                filename = file.name,
+                mimeType = file.mimeType,
+                mediaSource = file.source,
+                thumbnailSource = file.thumbnail,
+                type = when {
+                    file.mimeType.isMimeTypeImage() -> GalleryItemData.Type.Image
+                    file.mimeType.isMimeTypeVideo() -> GalleryItemData.Type.Video
+                    file.mimeType.isMimeTypeAudio() -> GalleryItemData.Type.Audio
+                    else -> GalleryItemData.Type.File
+                },
+                blurHash = null,
+            )
+        ),
+    )
 
     private fun viewInTimeline(eventId: EventId) {
         val permalinkData = PermalinkData.RoomLink(

@@ -49,6 +49,8 @@ data class AccountSettingsValues(
     val transcriptionExcluded: List<String> = emptyList(),
     val undoSend: UndoSend = UndoSend.Bridged,
     val quickReplies: List<String> = emptyList(),
+    /** Whether the homeserver keeps copies of deleted messages for the user; null for its default. */
+    val keepDeleted: Boolean? = null,
     /** By the space of the tab, or [ALL_CHATS]. */
     val notifyHours: Map<String, NotifyHours> = emptyMap(),
     /** Whether the server may translate and sum up messages of encrypted chats; null until asked. */
@@ -85,6 +87,8 @@ class AccountSettings internal constructor(private val document: AccountDataDocu
 
     suspend fun setUndoSend(value: UndoSend) = set("undo_send" to JsonPrimitive(value.key))
 
+    suspend fun setKeepDeleted(enabled: Boolean) = set("keep_deleted" to JsonPrimitive(enabled))
+
     suspend fun changeQuickReplies(edit: (List<String>) -> List<String>) = document.change { settings ->
         JsonObject(settings + ("quick_replies" to edit(settings["quick_replies"].strings()).toJson()))
     }
@@ -118,6 +122,7 @@ private fun parseSettings(settings: JsonObject) = AccountSettingsValues(
     transcriptionExcluded = settings["transcription_excluded"].strings(),
     undoSend = settings["undo_send"].string().let { key -> UndoSend.entries.find { it.key == key } } ?: UndoSend.Bridged,
     quickReplies = settings["quick_replies"].strings(),
+    keepDeleted = settings["keep_deleted"].boolean(),
     notifyHours = (settings["notify_hours"] as? JsonObject).orEmpty()
         .mapNotNull { (tab, hours) -> (hours as? JsonObject)?.toNotifyHours()?.let { tab to it } }
         .toMap(),

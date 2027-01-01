@@ -33,6 +33,7 @@ import io.element.android.features.preferences.impl.utils.ShowDeveloperSettingsP
 import io.element.android.features.preferences.impl.whatsappmedia.WhatsAppMediaRecovery
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -197,6 +198,16 @@ class PreferencesRootPresenter(
                 is PreferencesRootEvent.SetServerTranscription -> sessionCoroutineScope.launch {
                     TelematSettings.setServerTranscription(matrixClient, appPreferencesStore, event.enabled)
                 }
+                is PreferencesRootEvent.SetKeepDeleted -> sessionCoroutineScope.launch {
+                    matrixClient.telemat.settings.setKeepDeleted(event.isKept)
+                }
+                PreferencesRootEvent.EraseDeleted -> sessionCoroutineScope.launch {
+                    val text = matrixClient.deletedMessagesService.erase(null).fold(
+                        onSuccess = { "All copies deleted" },
+                        onFailure = { "Couldn't delete them. Check your connection and try again." },
+                    )
+                    snackbarDispatcher.post(SnackbarMessage(messageResId = 0, text = text))
+                }
                 is PreferencesRootEvent.SetUndoSend -> sessionCoroutineScope.launch {
                     matrixClient.telemat.settings.setUndoSend(event.option.undoSend)
                 }
@@ -226,6 +237,9 @@ class PreferencesRootPresenter(
             }
         }
 
+        val isOnByDefault by matrixClient.deletedMessagesService.isOnByDefault.collectAsState()
+        LaunchedEffect(Unit) { matrixClient.deletedMessagesService.refresh() }
+
         return PreferencesRootState(
             myUser = matrixUser.value,
             userStatusState = userStatusState,
@@ -238,6 +252,7 @@ class PreferencesRootPresenter(
             serverTranscription = serverTranscription,
             transcriptionLanguages = transcriptionLanguages,
             undoSend = UndoSendOption.of(accountSettings.undoSend),
+            isKeepingDeleted = isOnByDefault?.let { accountSettings.keepDeleted ?: it },
             assistant = AssistantSettings(
                 isAllowed = accountSettings.serverAssistant,
                 language = accountSettings.assistantLanguage,

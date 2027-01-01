@@ -38,13 +38,21 @@ import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TextField
 import io.element.android.libraries.designsystem.utils.OnLifecycleEvent
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.deleted.DeletedFile
+import io.element.android.libraries.matrix.api.deleted.DeletedMessage
 import io.element.android.libraries.matrix.ui.people.PersonChatsSheet
 import io.element.android.libraries.matrix.ui.reminders.ReminderSheet
 
 /** The sheets and dialogs of [chat], over the chat's screen. */
 @Composable
-fun TelematChatHost(chat: TelematChat, onOpenChat: (RoomId) -> Unit, onQuickReply: (String) -> Unit) {
+fun TelematChatHost(
+    chat: TelematChat,
+    onOpenChat: (RoomId) -> Unit,
+    onQuickReply: (String) -> Unit,
+    onOpenDeletedFile: (DeletedMessage, DeletedFile) -> Unit,
+) {
     LaunchedEffect(chat) { chat.assistant.load() }
+    LaunchedEffect(chat) { chat.deletedMessages.load() }
     OnLifecycleEvent { _, event ->
         if (event == Lifecycle.Event.ON_PAUSE) chat.undoSend.release()
     }
@@ -83,6 +91,9 @@ fun TelematChatHost(chat: TelematChat, onOpenChat: (RoomId) -> Unit, onQuickRepl
             onDismiss = { chat.person.isChoosing.value = false },
         )
     }
+
+    val deletedMessage by chat.deletedMessages.shown.collectAsState()
+    deletedMessage?.let { DeletedMessageSheet(chat.deletedMessages, it, onOpenDeletedFile) }
 
     val isShown by chat.quickReplies.isShown.collectAsState()
     if (isShown) {

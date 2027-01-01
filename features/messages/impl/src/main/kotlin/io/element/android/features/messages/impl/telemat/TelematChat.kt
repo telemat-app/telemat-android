@@ -22,6 +22,7 @@ class TelematChat(
     val delivery: DeliveryRetry,
     val person: PersonChats,
     val quickReplies: QuickReplies,
+    val deletedMessages: DeletedMessages,
 )
 
 /** Null in previews. */

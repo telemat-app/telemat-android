@@ -73,6 +73,8 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
+import io.element.android.libraries.matrix.api.deleted.DeletedFile
+import io.element.android.libraries.matrix.api.deleted.DeletedMessage
 import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -150,6 +152,7 @@ class MessagesNode(
         fun handleGalleryItemClick(event: TimelineItem.Event, galleryItemIndex: Int, canUseOverlay: Boolean): Boolean
         fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?)
         fun navigateToAttachedMedia(id: String)
+        fun navigateToDeletedFile(message: DeletedMessage, file: DeletedFile)
         fun navigateToRoomMemberDetails(userId: UserId)
         fun handlePermalinkClick(data: PermalinkData)
 
@@ -315,6 +318,7 @@ class MessagesNode(
                 chat = telematChat,
                 onOpenChat = callback::switchToRoom,
                 onQuickReply = { state.composerState.eventSink(MessageComposerEvent.InsertText(it)) },
+                onOpenDeletedFile = callback::navigateToDeletedFile,
             )
 
             BackHandler {

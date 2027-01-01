@@ -35,6 +35,8 @@ data class PreferencesRootState(
     val serverTranscription: Boolean = false,
     val transcriptionLanguages: TelematSettings.Languages = TelematSettings.Languages(),
     val undoSend: UndoSendOption = UndoSendOption.Bridged,
+    /** Null where the homeserver can't keep deleted messages. */
+    val isKeepingDeleted: Boolean? = null,
     val assistant: AssistantSettings = AssistantSettings(),
     /** For the Accounts screen to reach the bridges: null until the session is read. */
     val bridgeAccess: BridgeAccess? = null,

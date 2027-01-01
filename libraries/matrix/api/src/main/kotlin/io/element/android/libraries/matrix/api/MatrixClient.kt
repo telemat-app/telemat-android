@@ -19,6 +19,7 @@ import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.createroom.CreateRoomParameters
+import io.element.android.libraries.matrix.api.deleted.DeletedMessagesService
 import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.linknewdevice.LinkDesktopHandler
 import io.element.android.libraries.matrix.api.linknewdevice.LinkMobileHandler
@@ -40,6 +41,7 @@ import io.element.android.libraries.matrix.api.room.location.BeaconInfoUpdate
 import io.element.android.libraries.matrix.api.roomdirectory.RoomDirectoryService
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.scanner.ContentScanner
+import io.element.android.libraries.matrix.api.scheduled.ScheduledMessagesService
 import io.element.android.libraries.matrix.api.search.MessageSearchService
 import io.element.android.libraries.matrix.api.search.SearchBackfillService
 import io.element.android.libraries.matrix.api.spaces.SpaceService
@@ -53,9 +55,8 @@ import io.element.android.libraries.matrix.api.verification.SessionVerificationS
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.StateFlow
-import io.element.android.libraries.matrix.api.scheduled.ScheduledMessagesService
+import kotlinx.coroutines.flow.emptyFlow
 import java.util.Optional
 
 /**
@@ -125,6 +126,7 @@ interface MatrixClient {
 
     /** The messages the user scheduled, which the homeserver sends later. */
     val scheduledMessagesService: ScheduledMessagesService
+    val deletedMessagesService: DeletedMessagesService
 
     /** What Telemat keeps on the account: reminders, people with several chats, settings. */
     val telemat: Telemat
