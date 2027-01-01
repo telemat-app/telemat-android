@@ -509,12 +509,10 @@ class JoinedRustRoom internal constructor(
         }
     }
 
-    override suspend fun setSendQueueEnabled(enabled: Boolean) {
-        withContext(roomDispatcher) {
-            Timber.d("setSendQueuesEnabled: $enabled")
-            runCatchingExceptions {
-                innerRoom.enableSendQueue(enabled)
-            }
+    override suspend fun setSendQueueEnabled(enabled: Boolean): Result<Unit> = withContext(roomDispatcher) {
+        Timber.d("setSendQueuesEnabled: $enabled")
+        runCatchingExceptions {
+            innerRoom.enableSendQueue(enabled)
         }
     }
 

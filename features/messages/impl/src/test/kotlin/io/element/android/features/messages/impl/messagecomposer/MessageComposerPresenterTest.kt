@@ -1236,6 +1236,8 @@ class MessageComposerPresenterTest : RobolectricTest() {
             initialState.eventSink(MessageComposerEvent.SendMessage)
 
             advanceUntilIdle()
+            // It's sent in the session's scope.
+            runCurrent()
 
             sendMessageResult.assertions().isCalledOnce()
                 .with(value(A_MESSAGE), any(), value(listOf(IntentionalMention.User(A_USER_ID))), value(MsgType.MSG_TYPE_TEXT), value(false))
@@ -1253,6 +1255,8 @@ class MessageComposerPresenterTest : RobolectricTest() {
             initialState.textEditorState.setHtml(A_MESSAGE)
             initialState.eventSink(MessageComposerEvent.SendMessage)
             advanceUntilIdle()
+            // It's sent in the session's scope.
+            runCurrent()
 
             assert(replyMessageLambda)
                 .isCalledOnce()
@@ -1271,6 +1275,8 @@ class MessageComposerPresenterTest : RobolectricTest() {
 
             initialState.eventSink(MessageComposerEvent.SendMessage)
             advanceUntilIdle()
+            // It's sent in the session's scope.
+            runCurrent()
 
             assert(editMessageLambda)
                 .isCalledOnce()

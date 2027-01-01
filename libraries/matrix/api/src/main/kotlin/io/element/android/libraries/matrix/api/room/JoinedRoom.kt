@@ -282,8 +282,9 @@ interface JoinedRoom : BaseRoom {
      * for the session-wide equivalent and for why a queue disables itself.
      *
      * @param enabled whether the send queue of this room should be enabled.
+     * @return a failure when it wasn't changed, e.g. because this room is closed already.
      */
-    suspend fun setSendQueueEnabled(enabled: Boolean)
+    suspend fun setSendQueueEnabled(enabled: Boolean): Result<Unit>
 
     /**
      * Ignore the local trust for the given devices and resend messages that failed to send because said devices are unverified.

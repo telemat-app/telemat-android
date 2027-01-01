@@ -9,11 +9,13 @@ package io.element.android.features.messages.impl.telemat
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.TransactionId
+import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.telemat.UndoSend
 import io.element.android.libraries.matrix.api.telemat.bridgeOf
@@ -76,35 +78,39 @@ class SendUndo(
      * @param putBack puts what was sent back in the message box, once it's taken back.
      * @param onSent called once it can't be taken back anymore.
      */
-    suspend fun send(timeline: Timeline, putBack: suspend () -> Unit, onSent: () -> Unit = {}, send: suspend () -> Unit) = changing.withLock {
+    suspend fun send(timeline: Timeline, putBack: suspend () -> Unit, onSent: () -> Unit = {}, send: suspend Timeline.() -> Result<Unit>) {
+        // In the session's scope: the message box is empty already, so leaving the chat must not stop it halfway.
+        scope.launch { changing.withLock { sendOrHold(timeline, putBack, onSent, send) } }.join()
+    }
+
+    private suspend fun sendOrHold(timeline: Timeline, putBack: suspend () -> Unit, onSent: () -> Unit, send: suspend Timeline.() -> Result<Unit>) {
         if (!isOn()) {
-            send()
+            deliver(timeline, send)
             onSent()
-            return@withLock
+            return
         }
         // The one before goes first, not to be stopped again with this one.
         releaseHeld()
         val before = timeline.beingSent().first()
         room.setSendQueueEnabled(false)
-        try {
-            send()
-        } catch (e: Throwable) {
-            letGo()
-            throw e
-        }
-        val transactionId = withTimeoutOrNull(PATIENCE) {
-            timeline.beingSent().mapNotNull { (it - before).lastOrNull() }.first()
+        val isInChat = deliver(timeline, send)
+        val transactionId = if (isInChat) {
+            withTimeoutOrNull(PATIENCE) { timeline.beingSent().mapNotNull { (it - before).lastOrNull() }.first() }
+        } else {
+            // The chat was left: nobody is there to take it back.
+            null
         }
         if (transactionId == null) {
             letGo()
             onSent()
-            return@withLock
+            return
         }
         hold = Hold(timeline, transactionId, putBack, onSent)
         _held.value = transactionId
         timer = scope.launch {
             // The queue may be started from elsewhere, e.g. when the network is back.
-            withTimeoutOrNull(HOLD) { timeline.awaitSent(transactionId) }
+            // A failure, e.g. of a closed timeline, must not keep the message here.
+            runCatchingExceptions { withTimeoutOrNull(HOLD) { timeline.awaitSent(transactionId) } }
             changing.withLock {
                 if (hold?.transactionId == transactionId) {
                     // Letting go stops the timer, which is this very job.
@@ -113,6 +119,26 @@ class SendUndo(
                 }
             }
         }
+    }
+
+    /** Queues the message in the chat or, if it was closed meanwhile, by opening it again; returns whether it was still open. */
+    private suspend fun deliver(timeline: Timeline, send: suspend Timeline.() -> Result<Unit>): Boolean {
+        val failure = timeline.send().exceptionOrNull() ?: return true
+        Timber.w(failure, "Sending a message again, in the chat opened anew")
+        runCatchingExceptions {
+            checkNotNull(client.getJoinedRoom(room.roomId)) { "The chat is gone" }.use { opened ->
+                val mode = timeline.mode
+                if (mode is Timeline.Mode.Thread) {
+                    opened.createTimeline(CreateTimelineParams.Threaded(mode.threadRootId)).getOrThrow().use { it.send().getOrThrow() }
+                } else {
+                    opened.liveTimeline.send().getOrThrow()
+                }
+            }
+        }.onFailure {
+            Timber.e(it, "Failed to send a message")
+            snackbarDispatcher.post(SnackbarMessage("Couldn't send your message. Try again."))
+        }
+        return false
     }
 
     /** Takes the message back. */
@@ -134,8 +160,8 @@ class SendUndo(
 
     /** Lets the message go at once, e.g. when the chat is left. */
     fun release() {
-        if (hold == null) return
-        scope.launch { changing.withLock { letGo() } }
+        // Once a message that is just being queued is: it may be held only then.
+        scope.launch { changing.withLock { if (hold != null) letGo() } }
     }
 
     /** Lets the message go, and waits until it's sent: what's sent next comes after it. */
@@ -155,8 +181,8 @@ class SendUndo(
         timer = null
         // Even if the chat is being left: nothing would be sent there otherwise.
         withContext(NonCancellable) {
-            runCatching { room.setSendQueueEnabled(true) }.onFailure {
-                // The room is closed already.
+            room.setSendQueueEnabled(true).onFailure {
+                // The chat was left, which closes the room.
                 Timber.w(it, "Failed to start the chat's send queue")
                 client.setAllSendQueuesEnabled(true)
             }

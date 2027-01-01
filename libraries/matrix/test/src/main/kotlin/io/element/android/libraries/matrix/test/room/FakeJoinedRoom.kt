@@ -238,8 +238,8 @@ class FakeJoinedRoom(
         return getWidgetDriverResult(widgetSettings)
     }
 
-    override suspend fun setSendQueueEnabled(enabled: Boolean) = simulateLongTask {
-        setSendQueueEnabledResult(enabled)
+    override suspend fun setSendQueueEnabled(enabled: Boolean): Result<Unit> = simulateLongTask {
+        runCatching { setSendQueueEnabledResult(enabled) }
     }
 
     override suspend fun ignoreDeviceTrustAndResend(devices: Map<UserId, List<DeviceId>>, sendHandle: SendHandle): Result<Unit> = simulateLongTask {
