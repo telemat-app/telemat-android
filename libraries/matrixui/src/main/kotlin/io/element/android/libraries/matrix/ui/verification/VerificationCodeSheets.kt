@@ -116,7 +116,7 @@ private fun CodeToEnter(code: VerificationCode?) {
     var isCopied by remember(code) { mutableStateOf(false) }
     Explanation(
         "1. Open Telemat on the device you want to verify.\n" +
-            "2. Where it asks you to confirm your identity, choose “Enter a code”.\n" +
+            "2. Where it asks to unlock your encrypted chats, choose “Enter a code”.\n" +
             "3. Type or paste this code:"
     )
     SelectionContainer {
@@ -160,11 +160,13 @@ fun EnterVerificationCodeSheet(codes: VerificationCodes, onVerified: () -> Unit,
     val isComplete = VerificationCode.normalize(text).length == VerificationCode.LENGTH
 
     fun submit() {
-        if (!isComplete || isVerifying) return
+        // Read now: the button may hold on to this function from before the code was typed.
+        val entered = textState.text.toString()
+        if (VerificationCode.normalize(entered).length != VerificationCode.LENGTH || isVerifying) return
         isVerifying = true
         error = null
         coroutineScope.launch {
-            codes.enter(text).fold(
+            codes.enter(entered).fold(
                 onSuccess = { onVerified() },
                 onFailure = {
                     Timber.w(it, "Couldn't verify with a code")
@@ -201,7 +203,7 @@ fun EnterVerificationCodeSheet(codes: VerificationCodes, onVerified: () -> Unit,
             text = if (isVerifying) "Verifying…" else "Verify this device",
             enabled = isComplete && !isVerifying,
             showProgress = isVerifying,
-            onClick = ::submit,
+            onClick = { submit() },
         )
     }
 }

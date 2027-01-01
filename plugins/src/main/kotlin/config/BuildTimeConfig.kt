@@ -11,14 +11,15 @@ package config
 object BuildTimeConfig {
     const val APPLICATION_ID = "app.telemat.android"
     const val APPLICATION_NAME = "Telemat"
-    val METADATA_HOST_REVERSED: String? = null
-    val OAUTH_CLIENT_URL_PATH: String? = "apps/android"
-    val URL_WEBSITE: String? = null
-    val URL_LOGO: String? = null
+    // The sign-in page opens the app by it: with Element's, a phone with both apps asked which one to open.
+    val METADATA_HOST_REVERSED: String? = "app.telemat"
+    val OAUTH_CLIENT_URL_PATH: String? = null
+    val URL_WEBSITE: String? = "https://telemat.app"
+    val URL_LOGO: String? = "https://telemat.app/vector-icons/app-round-512.png"
     val URL_COPYRIGHT: String? = null
-    val URL_ACCEPTABLE_USE: String? = null
-    val URL_PRIVACY: String? = null
-    val URL_POLICY: String? = null
+    val URL_ACCEPTABLE_USE: String? = "https://telemat.app/terms.html"
+    val URL_PRIVACY: String? = "https://telemat.app/privacy.html"
+    val URL_POLICY: String? = "https://telemat.app/privacy.html"
     val SERVICES_MAPTILER_BASE_URL: String? = null
     val SERVICES_MAPTILER_APIKEY: String? = null
     val SERVICES_MAPTILER_LIGHT_MAPID: String? = null

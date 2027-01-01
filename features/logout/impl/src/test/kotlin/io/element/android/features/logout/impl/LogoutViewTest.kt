@@ -31,7 +31,7 @@ class LogoutViewTest : RobolectricTest() {
     fun `another verified device - removing sends a LogoutEvent`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<LogoutEvent>()
         setLogoutView(aLogoutState(confirmation = LogoutConfirmation.OtherVerifiedDevice, eventSink = eventsRecorder))
-        clickOn(CommonStrings.action_remove, inDialog = true)
+        clickOn(CommonStrings.action_signout, inDialog = true)
         eventsRecorder.assertSingle(LogoutEvent.Logout(ignoreSdkError = false))
     }
 
@@ -125,7 +125,7 @@ class LogoutViewTest : RobolectricTest() {
     fun `key backup disabled - removing sends a LogoutEvent`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<LogoutEvent>()
         setLogoutView(aLogoutState(confirmation = LogoutConfirmation.KeyBackupDisabled, eventSink = eventsRecorder))
-        clickOn(CommonStrings.action_remove, inDialog = true)
+        clickOn(CommonStrings.action_signout, inDialog = true)
         eventsRecorder.assertSingle(LogoutEvent.Logout(ignoreSdkError = false))
     }
 

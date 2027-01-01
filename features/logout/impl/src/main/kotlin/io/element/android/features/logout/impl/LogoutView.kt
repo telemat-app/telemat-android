@@ -82,7 +82,7 @@ fun LogoutView(
             LogoutConfirmation.OtherVerifiedDevice -> ConfirmationDialog(
                 title = stringResource(id = R.string.screen_signout_other_verified_device_dialog_title),
                 content = stringResource(id = R.string.screen_signout_other_verified_device_dialog_content),
-                submitText = stringResource(id = CommonStrings.action_remove),
+                submitText = stringResource(id = CommonStrings.action_signout),
                 destructiveSubmit = true,
                 onSubmitClick = onLogoutClick,
                 onDismiss = onDismiss,
@@ -90,7 +90,7 @@ fun LogoutView(
             LogoutConfirmation.KeyBackupDisabled -> ConfirmationDialog(
                 title = stringResource(id = R.string.screen_signout_key_backup_disabled_title),
                 content = stringResource(id = R.string.screen_signout_key_backup_disabled_subtitle),
-                submitText = stringResource(id = CommonStrings.action_remove),
+                submitText = stringResource(id = CommonStrings.action_signout),
                 cancelText = stringResource(id = CommonStrings.common_settings),
                 destructiveSubmit = true,
                 onSubmitClick = onLogoutClick,

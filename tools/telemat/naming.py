@@ -18,6 +18,7 @@ GROUP_KEYS = re.compile(r"^(screen_create_room_|action_create_a_room$|action_cre
 FIXED = {
     "common_message_removed": '"Message deleted"',
     "screen_room_confirm_removal_title": '"Delete message?"',
+    "screen_onboarding_sign_in_manually": '"Sign in"',
 }
 PHRASES = [(re.compile(r"\bchat rooms\b", re.IGNORECASE), "chats")]
 
