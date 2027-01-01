@@ -38,6 +38,7 @@ import io.element.android.libraries.indicator.api.IndicatorService
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.matrix.api.telemat.Focus
 import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -183,6 +184,7 @@ class HomePresenter(
             eventSink = ::handleEvent,
             appUpdates = appUpdates,
             later = laterSummary(scheduledMessages, reminders.all, now, laterRoomNames::get),
+            onEndFocus = { client.sessionCoroutineScope.launch { client.telemat.settings.changeCalm { it.copy(focus = Focus()) } } },
         )
     }
 }

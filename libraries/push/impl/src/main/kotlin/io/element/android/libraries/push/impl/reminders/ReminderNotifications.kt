@@ -36,9 +36,11 @@ class ReminderNotifications(
     private val displayer: NotificationDisplayer,
     private val channels: NotificationChannels,
     private val pendingIntentFactory: PendingIntentFactory,
+    private val digestStore: DigestStore,
 ) {
     /** @param client null when it can't be opened now, so what the message says isn't known. */
     suspend fun show(sessionId: SessionId, reminder: TimedReminder, client: MatrixClient?) {
+        if (reminder.isDigest) return showDigest(sessionId, reminder, client)
         if (reminder.isBirthday) return showBirthday(sessionId, reminder, client)
         val room = client?.getRoom(reminder.roomId)
         val info = room?.info()
@@ -80,6 +82,33 @@ class ReminderNotifications(
             .setWhen(reminder.at)
             .setAutoCancel(true)
             .setContentIntent(pendingIntentFactory.createOpenRoomPendingIntent(sessionId, reminder.roomId, null))
+            .build()
+        displayer.showNotification(tag(reminder.eventId), NOTIFICATION_ID, notification)
+    }
+
+    /** One notification for the groups with messages that waited, unless they were read meanwhile. */
+    private suspend fun showDigest(sessionId: SessionId, reminder: TimedReminder, client: MatrixClient?) {
+        val held = digestStore.take(sessionId)
+            .filter { group -> client?.getRoom(group.roomId)?.use { it.info().run { numUnreadMessages > 0 || numUnreadNotifications > 0 } } != false }
+            .sortedByDescending { it.count }
+        if (held.isEmpty()) return
+        val names = held.joinToString { it.name }
+        val style = NotificationCompat.InboxStyle()
+        held.take(6).forEach { style.addLine("${it.name}: ${it.count}") }
+        val notification = NotificationCompat.Builder(context, channels.getChannelIdForMessage(sessionId, noisy = true))
+            .setSmallIcon(CommonDrawables.ic_notification)
+            .setColor(NotificationConfig.NOTIFICATION_ACCENT_COLOR)
+            .setContentTitle(digestTitle(held))
+            .setContentText(names)
+            .setStyle(style)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setWhen(reminder.at)
+            .setAutoCancel(true)
+            .setContentIntent(
+                held.singleOrNull()
+                    ?.let { pendingIntentFactory.createOpenRoomPendingIntent(sessionId, it.roomId, null) }
+                    ?: pendingIntentFactory.createOpenSessionPendingIntent(sessionId)
+            )
             .build()
         displayer.showNotification(tag(reminder.eventId), NOTIFICATION_ID, notification)
     }

@@ -64,6 +64,7 @@ import io.element.android.libraries.designsystem.theme.roomListRoomName
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
+import io.element.android.libraries.matrix.ui.calm.LocalCalm
 import io.element.android.libraries.matrix.ui.components.DisplayNameWithStatus
 import io.element.android.libraries.matrix.ui.components.InviteSenderView
 import io.element.android.libraries.matrix.ui.model.InviteSender
@@ -351,7 +352,7 @@ private fun MessagePreviewAndIndicatorRow(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                val messagePreview = room.typing ?: room.latestEvent.content()
+                val messagePreview = room.typing ?: room.latestEvent.content().takeUnless { LocalCalm.current.hidePreviews }
                 val annotatedMessagePreview = messagePreview as? AnnotatedString ?: AnnotatedString(text = messagePreview?.toString().orEmpty())
                 Text(
                     modifier = Modifier
@@ -391,7 +392,7 @@ private fun MessagePreviewAndIndicatorRow(
                 val contentDescription = stringResource(CommonStrings.a11y_notifications_new_messages)
                 UnreadIndicatorAtom(
                     color = tint,
-                    count = room.unreadIndicatorCount(showUnreadCount = showUnreadCount, showAllActivity = showAllActivity),
+                    count = room.unreadIndicatorCount(showUnreadCount = showUnreadCount && !LocalCalm.current.dots, showAllActivity = showAllActivity),
                     contentDescription = contentDescription,
                 )
             } else if (showPinned) {

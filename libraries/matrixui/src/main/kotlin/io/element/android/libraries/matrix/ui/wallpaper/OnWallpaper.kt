@@ -13,12 +13,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.theme.LocalChatGround
 
-/** Gives what's written right on the ground one of its own, to be read over an ornament. */
+/** Keeps an ornament away from what's written right on it. */
 @Composable
-fun Modifier.readableOnWallpaper(): Modifier = if (LocalIsOnWallpaper.current) {
-    background(ElementTheme.colors.bgCanvasDefault, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 4.dp)
-} else {
-    this
-}
+fun Modifier.readableOnWallpaper(): Modifier = LocalChatGround.current
+    ?.let { background(it, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 4.dp) }
+    ?: this

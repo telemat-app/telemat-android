@@ -32,6 +32,7 @@ import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.ROOM_NAME
+import io.element.android.libraries.designsystem.theme.chatTopAppBarColors
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
@@ -53,6 +54,7 @@ internal fun ThreadTopBar(
 ) {
     TopAppBar(
         modifier = modifier,
+        colors = chatTopAppBarColors(),
         navigationIcon = {
             BackButton(onClick = onBackClick)
         },

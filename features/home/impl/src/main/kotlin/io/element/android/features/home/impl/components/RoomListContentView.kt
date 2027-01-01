@@ -73,6 +73,7 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.utils.OnVisibleRangeChangeEffect
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsEvent
+import io.element.android.libraries.matrix.ui.calm.LocalCalm
 import io.element.android.libraries.push.api.battery.BatteryOptimizationEvent
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
@@ -166,6 +167,13 @@ private fun EmptyView(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize()) {
+        if (LocalCalm.current.isFocused) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                FocusBar()
+                EmptyScaffold(title = null, subtitle = "No favourites here", bottomPart = {}, modifier = Modifier.weight(1f))
+            }
+            return@Box
+        }
         val text = buildString {
             append(stringResource(R.string.screen_roomlist_empty_title))
             append("\n")
@@ -226,6 +234,7 @@ private fun RoomsView(
     val isNarrowed = hasAnyFilterSelected || isShowingArchive || selectedCommunity != null
     if (state.summaries.isEmpty() && isNarrowed && LocalInlineSubspaces.current?.groups.isNullOrEmpty()) {
         Column(modifier.fillMaxSize()) {
+            FocusBar()
             // The accounts stay, as one of them can be why there's nothing.
             LocalInboxListHeader.current?.invoke()
             LocalScheduledRow.current?.invoke()
@@ -301,6 +310,7 @@ private fun RoomsViewList(
             // so that the rooms keep the same index when a banner is added or removed. Since the rooms do not
             // have a key, this is required to keep the scroll position.
             item {
+                FocusBar()
                 // A messenger's accounts and the tab's subspaces, at the top of its list so they slide in with it.
                 LocalInboxListHeader.current?.invoke()
                 RoomListBannerContainer(
@@ -339,7 +349,7 @@ private fun RoomsViewList(
                     row()
                     HorizontalDivider(modifier = Modifier.padding(start = roomDividerStartPadding))
                 }
-                state.archivedChats?.let { archivedChats ->
+                state.archivedChats?.takeUnless { LocalCalm.current.isFocused }?.let { archivedChats ->
                     ArchivedChatsRow(
                         summary = archivedChats,
                         onClick = { eventSink(RoomListEvent.ShowArchive(true)) },

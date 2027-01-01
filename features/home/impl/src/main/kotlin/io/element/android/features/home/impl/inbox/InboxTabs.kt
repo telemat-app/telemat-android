@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.matrix.ui.calm.LocalCalm
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.features.home.impl.R
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
@@ -122,7 +123,7 @@ private fun InboxTab(
             }
             if (summary.unreadChats > 0) {
                 UnreadIndicatorAtom(
-                    count = summary.unreadChats.toLong(),
+                    count = if (LocalCalm.current.dots) 0 else summary.unreadChats.toLong(),
                     color = if (isSelected) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconQuaternary,
                 )
             }
@@ -263,7 +264,7 @@ internal fun InboxList(
                 )
                 if (summary.unreadChats > 0) {
                     UnreadIndicatorAtom(
-                        count = summary.unreadChats.toLong(),
+                        count = if (LocalCalm.current.dots) 0 else summary.unreadChats.toLong(),
                         color = if (isSelected) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconQuaternary,
                     )
                 }

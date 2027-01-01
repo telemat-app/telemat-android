@@ -58,6 +58,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -251,6 +252,7 @@ class PreferencesRootPresenter(
             accentColor = accentColor,
             photoGroups = PhotoGroupOption.of(photoGroups),
             accountSettings = matrixClient.telemat.settings,
+            hasFavorites = { matrixClient.roomListService.allRooms.summaries.first().any { it.info.isFavorite } },
             sendVoiceTranscript = sendVoiceTranscript,
             serverTranscription = serverTranscription,
             transcriptionLanguages = transcriptionLanguages,

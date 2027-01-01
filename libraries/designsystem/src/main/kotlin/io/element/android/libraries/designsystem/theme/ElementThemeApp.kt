@@ -60,6 +60,7 @@ fun ElementThemeApp(
     compoundLight: SemanticColors,
     compoundDark: SemanticColors,
     buildMeta: BuildMeta,
+    isEvening: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val isBlackThemeAllowed by remember {
@@ -86,8 +87,8 @@ fun ElementThemeApp(
         ElementTheme(
             theme = theme,
             content = content,
-            compoundLight = remember(compoundLight, accentColor) { compoundLight.withAccent(accentColor) },
-            compoundDark = remember(compoundDark, accentColor) { compoundDark.withAccent(accentColor) },
+            compoundLight = remember(compoundLight, accentColor, isEvening) { compoundLight.withAccent(accentColor).inEvening(isEvening) },
+            compoundDark = remember(compoundDark, accentColor, isEvening) { compoundDark.withAccent(accentColor).inEvening(isEvening) },
         )
     }
 }

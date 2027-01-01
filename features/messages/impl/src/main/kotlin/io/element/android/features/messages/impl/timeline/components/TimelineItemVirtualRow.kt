@@ -35,7 +35,7 @@ import io.element.android.features.messages.impl.timeline.model.virtual.Timeline
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemRoomBeginningModel
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemTypingNotificationModel
 import io.element.android.features.messages.impl.typing.TypingNotificationView
-import io.element.android.libraries.matrix.ui.wallpaper.LocalIsOnWallpaper
+import io.element.android.libraries.designsystem.theme.LocalChatGround
 
 @Composable
 fun TimelineItemVirtualRow(
@@ -76,7 +76,7 @@ fun TimelineItemVirtualRow(
                 // The typing notification is the first item of live timelines: it includes the bottom padding of the timeline, which has been removed from
                 // the LazyColumn, so its opaque background hides the new items while they slide in from below it.
                 // The padding is a Spacer next to TypingNotificationView rather than part of its modifier, which isn't laid out while it's hidden.
-                val background = if (LocalIsOnWallpaper.current) Color.Transparent else ElementTheme.colors.bgCanvasDefault
+                val background = if (LocalChatGround.current != null) Color.Transparent else ElementTheme.colors.bgCanvasDefault
                 Column(modifier = Modifier.fillMaxWidth().background(background)) {
                     TypingNotificationView(
                         state = timelineRoomInfo.typingNotificationState,

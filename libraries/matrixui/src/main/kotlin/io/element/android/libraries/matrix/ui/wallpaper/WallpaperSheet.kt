@@ -66,6 +66,7 @@ fun WallpaperSheet(
     val values by settings.flow.collectAsState()
     var hasFailed by remember { mutableStateOf(false) }
     val wallpaper = values.wallpaper
+    val hour = rememberHour()
     val selected = if (roomId == null) wallpaper.id ?: NONE else values.chatWallpapers[roomId]
 
     fun save(work: suspend () -> Result<Unit>) {
@@ -102,7 +103,16 @@ fun WallpaperSheet(
                     )
                 }
             }
-            val holiday = ornament(holidayOrnament(rememberToday()))
+            ListItem(
+                content = { Text("Change every hour") },
+                supportingContent = {
+                    val now = ornament(wallpaper.current(hour)).takeIf { wallpaper.hourly }
+                    Text(if (now == null) "To the next one of the same group" else "Now: ${now.title}")
+                },
+                trailingContent = ListItemContent.Switch(checked = wallpaper.hourly),
+                onClick = { save { settings.setWallpaper(wallpaper.copy(hourly = !wallpaper.hourly)) } },
+            )
+            val holiday = ornament(holidayOrnament(hour.toLocalDate()))
             ListItem(
                 content = { Text("Change for holidays") },
                 supportingContent = {
@@ -121,7 +131,7 @@ fun WallpaperSheet(
             strength = wallpaper.strength,
             isSelected = selected == id,
             onClick = {
-                save { if (roomId == null) settings.setWallpaper(wallpaper.copy(id = id)) else settings.setChatWallpaper(roomId, id) }
+                save { if (roomId == null) settings.setWallpaper(wallpaper.copy(id = id, since = hour.hourSince1970())) else settings.setChatWallpaper(roomId, id) }
             },
             modifier = modifier,
         )

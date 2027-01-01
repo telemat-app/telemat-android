@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -137,6 +138,7 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.text.toAnnotatedString
 import io.element.android.libraries.designsystem.text.toDp
+import io.element.android.libraries.designsystem.theme.LocalChatGround
 import io.element.android.libraries.designsystem.theme.components.BottomSheetDragHandle
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconButton
@@ -159,8 +161,8 @@ import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSen
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
-import io.element.android.libraries.matrix.ui.wallpaper.LocalIsOnWallpaper
 import io.element.android.libraries.matrix.ui.wallpaper.OrnamentLayer
+import io.element.android.libraries.matrix.ui.wallpaper.ground
 import io.element.android.libraries.mediaviewer.api.batch.FileBatchView
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
@@ -285,218 +287,224 @@ fun MessagesView(
     // keyboard, e.g. the picker's own search, the picker is laid out above the keyboard the same way any other content is.
     val emojiPickerReplacesKeyboard = isEmojiPickerShown &&
         (state.composerState.textEditorState.hasFocus() || !isImeVisible)
-    ExpandableBottomSheetLayout(
-        modifier = modifier
-            .fillMaxSize()
-            .then(
-                if (emojiPickerReplacesKeyboard) {
-                    // The emoji picker substitutes for the keyboard: keyboard insets stay unapplied so the layout remains
-                    // fixed while the keyboard slides out from in front of the picker or slides back over it. The insets are
-                    // still consumed, preventing nested paddings from applying them.
-                    Modifier
-                        .systemBarsPadding()
-                        .consumeWindowInsets(imeInsets)
-                } else {
-                    Modifier
-                        .imePadding()
-                        .systemBarsPadding()
-                }
-            )
-            .onSizeChanged { size ->
-                availableHeightPx = size.height
-            },
-        content = {
-            Scaffold(
-                contentWindowInsets = scaffoldScrollableContentInsets,
-                topBar = {
-                    when {
-                        state.timelineState.isSelectionModeActive -> {
-                            val selection = state.timelineState.selectionState as SelectionState.Active
-                            SelectionModeTopBar(
-                                selectedCount = state.timelineState.selectedCount,
-                                action = selection.action,
-                                onCancelClick = {
-                                    state.timelineState.eventSink(TimelineEvent.ExitSelectionMode)
-                                },
-                                onConfirmClick = {
-                                    state.eventSink(MessagesEvent.ConfirmSelectionAction)
-                                },
-                                onSaveClick = {
-                                    state.eventSink(MessagesEvent.SaveSelection)
-                                },
-                            )
-                        }
-                        state.timelineState.timelineMode is Timeline.Mode.Thread -> {
-                            ThreadTopBar(
-                                roomName = state.roomName,
-                                roomAvatarData = state.roomAvatar,
-                                heroes = state.heroes,
-                                isTombstoned = state.isTombstoned,
-                                onBackClick = onBackClick,
-                            )
-                        }
-                        else -> {
-                            MessagesViewTopBar(
-                                roomName = state.roomName,
-                                roomAvatar = state.roomAvatar,
-                                roomSubtitle = state.roomSubtitle,
-                                isTombstoned = state.isTombstoned,
-                                heroes = state.heroes,
-                                dmUserIdentityState = state.dmUserVerificationState,
-                                sharedHistoryIcon = state.topBarSharedHistoryIcon,
-                                dmUserStatus = state.dmUserStatus,
-                                onBackClick = { hidingKeyboard { onBackClick() } },
-                                onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
-                                menuActions = {
-                                    val telematChat = LocalTelematChat.current
-                                    telematChat?.let { MessengerSwitcher(it.person) }
-                                    val otherMessengers by remember(telematChat) { telematChat?.person?.chats ?: flowOf(emptyList()) }
-                                        .collectAsState(emptyList())
-                                    MessagesMenuActions(
-                                        displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
-                                        isNativeChat = state.isNativeChat,
-                                        // The messenger takes its place, or the name wouldn't fit; the menu has it too
-                                        showVideoCall = otherMessengers.isEmpty(),
-                                        roomCallState = state.roomCallState,
-                                        onJoinCallClick = onJoinCallClick,
-                                        onThreadsListClick = onThreadsListClick
-                                    )
-                                    RoomQuickMenu(
-                                        isMuted = state.isMuted,
-                                        onToggleMute = { state.eventSink(MessagesEvent.ToggleMute) },
-                                        onVideoCallClick = { onJoinCallClick(false) },
-                                        onSearchClick = { hidingKeyboard { onSearchClick() } },
-                                        onPinnedMessagesClick = onViewAllPinnedMessagesClick,
-                                        onRoomInfoClick = { hidingKeyboard { onRoomDetailsClick() } },
-                                        onBirthdayClick = telematChat?.birthday?.takeIf { it.isPossible }?.let { { hidingKeyboard { it.isPicking.value = true } } },
-                                        onWallpaperClick = { hidingKeyboard { telematChat?.wallpaper?.isPicking?.value = true } },
-                                    )
-                                }
-                            )
-                        }
-                    }
-                },
-                content = { padding ->
-                    Box(
-                        modifier = Modifier
-                            .padding(padding)
-                            .consumeWindowInsets(padding)
-                    ) {
-                        MessagesViewContent(
-                            state = state,
-                            onContentClick = ::onContentClick,
-                            onGalleryItemClick = { event, index ->
-                                val hideKeyboard = onGalleryEventItemClick(
-                                    state.timelineState.isLive,
-                                    event,
-                                    index,
-                                )
-                                if (hideKeyboard) {
-                                    localView.hideKeyboard()
-                                }
-                            },
-                            onMessageLongClick = ::onMessageLongClick,
-                            onUserDataClick = {
-                                hidingKeyboard {
-                                    state.eventSink(MessagesEvent.OnUserClicked(it))
-                                }
-                            },
-                            onLinkClick = { link, customTab ->
-                                if (customTab) {
-                                    onLinkClick(link.url, true)
-                                    // Do not check those links, they are internal link only
-                                } else {
-                                    state.linkState.eventSink(LinkEvent.OnLinkClick(link))
-                                }
-                            },
-                            onReactionClick = ::onEmojiReactionClick,
-                            onReactionLongClick = ::onEmojiReactionLongClick,
-                            onMoreReactionsClick = ::onMoreReactionsClick,
-                            onReadReceiptClick = { event ->
-                                state.readReceiptBottomSheetState.eventSink(ReadReceiptBottomSheetEvent.EventSelected(event))
-                            },
-                            onSendLocationClick = onSendLocationClick,
-                            onCreatePollClick = onCreatePollClick,
-                            onSwipeToReply = { targetEvent ->
-                                state.eventSink(MessagesEvent.HandleAction(TimelineItemAction.Reply, targetEvent))
-                            },
-                            onJoinCallClick = onJoinCallClick,
-                            forceJumpToBottomVisibility = forceJumpToBottomVisibility,
-                            onViewAllPinnedMessagesClick = onViewAllPinnedMessagesClick,
-                            knockRequestsBannerView = knockRequestsBannerView,
-                        )
-
-                        SuggestionsPickerView(
-                            modifier = Modifier
-                                .shadow(10.dp)
-                                .background(ElementTheme.colors.bgCanvasDefault)
-                                .align(Alignment.BottomStart)
-                                .heightIn(max = 230.dp),
-                            roomId = state.roomId,
-                            roomName = state.roomName,
-                            roomAvatarData = state.roomAvatar,
-                            suggestions = state.composerState.suggestions,
-                            onSelectSuggestion = {
-                                state.composerState.eventSink(MessageComposerEvent.InsertSuggestion(it))
-                            }
-                        )
-                    }
-                },
-                snackbarHost = {
-                    SnackbarHost(
-                        snackbarHostState,
-                        modifier = Modifier.navigationBarsPadding()
-                    )
-                },
-            )
-        },
-        bottomSheetContent = {
-            MessagesViewComposerBottomSheetContents(
-                state = state,
-                composerEmojiPicker = composerEmojiPicker,
-                emojiPickerHeight = emojiPickerHeight,
-                onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
-                onRoomSuccessorClick = { roomId ->
-                    state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
-                },
-            )
-        },
-        sheetDragHandle = @Composable { toggleAction ->
-            if (state.composerState.showTextFormatting) {
-                val expandA11yLabel = stringResource(CommonStrings.a11y_expand_message_text_field)
-                val collapseA11yLabel = stringResource(CommonStrings.a11y_collapse_message_text_field)
-                BottomSheetDragHandle(
-                    modifier = Modifier.semantics {
-                        role = Role.Button
-                        // Accessibility action to toggle the bottom sheet state
-                        val label = when (expandableState.position) {
-                            ExpandableBottomSheetLayoutState.Position.COLLAPSED, ExpandableBottomSheetLayoutState.Position.DRAGGING -> expandA11yLabel
-                            ExpandableBottomSheetLayoutState.Position.EXPANDED -> collapseA11yLabel
-                        }
-                        onClick(label) {
-                            toggleAction()
-                            true
-                        }
+    val ornament = LocalTelematChat.current?.wallpaper?.current()
+    val ground = ornament?.ground
+    CompositionLocalProvider(LocalChatGround provides ground) {
+        ExpandableBottomSheetLayout(
+            modifier = modifier
+                .fillMaxSize()
+                .background(ground ?: Color.Transparent)
+                .then(
+                    if (emojiPickerReplacesKeyboard) {
+                        // The emoji picker substitutes for the keyboard: keyboard insets stay unapplied so the layout remains
+                        // fixed while the keyboard slides out from in front of the picker or slides back over it. The insets are
+                        // still consumed, preventing nested paddings from applying them.
+                        Modifier
+                            .systemBarsPadding()
+                            .consumeWindowInsets(imeInsets)
+                    } else {
+                        Modifier
+                            .imePadding()
+                            .systemBarsPadding()
                     }
                 )
-            } else {
-                LaunchedEffect(Unit) {
-                    // Ensure that the bottom sheet is collapsed
-                    if (expandableState.position == ExpandableBottomSheetLayoutState.Position.EXPANDED) {
-                        toggleAction()
+                .onSizeChanged { size ->
+                    availableHeightPx = size.height
+                },
+            content = {
+                Scaffold(
+                    containerColor = ground ?: ElementTheme.colors.bgCanvasDefault,
+                    contentWindowInsets = scaffoldScrollableContentInsets,
+                    topBar = {
+                        when {
+                            state.timelineState.isSelectionModeActive -> {
+                                val selection = state.timelineState.selectionState as SelectionState.Active
+                                SelectionModeTopBar(
+                                    selectedCount = state.timelineState.selectedCount,
+                                    action = selection.action,
+                                    onCancelClick = {
+                                        state.timelineState.eventSink(TimelineEvent.ExitSelectionMode)
+                                    },
+                                    onConfirmClick = {
+                                        state.eventSink(MessagesEvent.ConfirmSelectionAction)
+                                    },
+                                    onSaveClick = {
+                                        state.eventSink(MessagesEvent.SaveSelection)
+                                    },
+                                )
+                            }
+                            state.timelineState.timelineMode is Timeline.Mode.Thread -> {
+                                ThreadTopBar(
+                                    roomName = state.roomName,
+                                    roomAvatarData = state.roomAvatar,
+                                    heroes = state.heroes,
+                                    isTombstoned = state.isTombstoned,
+                                    onBackClick = onBackClick,
+                                )
+                            }
+                            else -> {
+                                MessagesViewTopBar(
+                                    roomName = state.roomName,
+                                    roomAvatar = state.roomAvatar,
+                                    roomSubtitle = state.roomSubtitle,
+                                    isTombstoned = state.isTombstoned,
+                                    heroes = state.heroes,
+                                    dmUserIdentityState = state.dmUserVerificationState,
+                                    sharedHistoryIcon = state.topBarSharedHistoryIcon,
+                                    dmUserStatus = state.dmUserStatus,
+                                    onBackClick = { hidingKeyboard { onBackClick() } },
+                                    onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
+                                    menuActions = {
+                                        val telematChat = LocalTelematChat.current
+                                        telematChat?.let { MessengerSwitcher(it.person) }
+                                        val otherMessengers by remember(telematChat) { telematChat?.person?.chats ?: flowOf(emptyList()) }
+                                            .collectAsState(emptyList())
+                                        MessagesMenuActions(
+                                            displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
+                                            isNativeChat = state.isNativeChat,
+                                            // The messenger takes its place, or the name wouldn't fit; the menu has it too
+                                            showVideoCall = otherMessengers.isEmpty(),
+                                            roomCallState = state.roomCallState,
+                                            onJoinCallClick = onJoinCallClick,
+                                            onThreadsListClick = onThreadsListClick
+                                        )
+                                        RoomQuickMenu(
+                                            isMuted = state.isMuted,
+                                            onToggleMute = { state.eventSink(MessagesEvent.ToggleMute) },
+                                            onVideoCallClick = { onJoinCallClick(false) },
+                                            onSearchClick = { hidingKeyboard { onSearchClick() } },
+                                            onPinnedMessagesClick = onViewAllPinnedMessagesClick,
+                                            onRoomInfoClick = { hidingKeyboard { onRoomDetailsClick() } },
+                                            onBirthdayClick = telematChat?.birthday?.takeIf { it.isPossible }?.let { { hidingKeyboard { it.isPicking.value = true } } },
+                                            onWallpaperClick = { hidingKeyboard { telematChat?.wallpaper?.isPicking?.value = true } },
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    },
+                    content = { padding ->
+                        Box(
+                            modifier = Modifier
+                                .padding(padding)
+                                .consumeWindowInsets(padding)
+                        ) {
+                            MessagesViewContent(
+                                state = state,
+                                onContentClick = ::onContentClick,
+                                onGalleryItemClick = { event, index ->
+                                    val hideKeyboard = onGalleryEventItemClick(
+                                        state.timelineState.isLive,
+                                        event,
+                                        index,
+                                    )
+                                    if (hideKeyboard) {
+                                        localView.hideKeyboard()
+                                    }
+                                },
+                                onMessageLongClick = ::onMessageLongClick,
+                                onUserDataClick = {
+                                    hidingKeyboard {
+                                        state.eventSink(MessagesEvent.OnUserClicked(it))
+                                    }
+                                },
+                                onLinkClick = { link, customTab ->
+                                    if (customTab) {
+                                        onLinkClick(link.url, true)
+                                        // Do not check those links, they are internal link only
+                                    } else {
+                                        state.linkState.eventSink(LinkEvent.OnLinkClick(link))
+                                    }
+                                },
+                                onReactionClick = ::onEmojiReactionClick,
+                                onReactionLongClick = ::onEmojiReactionLongClick,
+                                onMoreReactionsClick = ::onMoreReactionsClick,
+                                onReadReceiptClick = { event ->
+                                    state.readReceiptBottomSheetState.eventSink(ReadReceiptBottomSheetEvent.EventSelected(event))
+                                },
+                                onSendLocationClick = onSendLocationClick,
+                                onCreatePollClick = onCreatePollClick,
+                                onSwipeToReply = { targetEvent ->
+                                    state.eventSink(MessagesEvent.HandleAction(TimelineItemAction.Reply, targetEvent))
+                                },
+                                onJoinCallClick = onJoinCallClick,
+                                forceJumpToBottomVisibility = forceJumpToBottomVisibility,
+                                onViewAllPinnedMessagesClick = onViewAllPinnedMessagesClick,
+                                knockRequestsBannerView = knockRequestsBannerView,
+                            )
+
+                            SuggestionsPickerView(
+                                modifier = Modifier
+                                    .shadow(10.dp)
+                                    .background(ElementTheme.colors.bgCanvasDefault)
+                                    .align(Alignment.BottomStart)
+                                    .heightIn(max = 230.dp),
+                                roomId = state.roomId,
+                                roomName = state.roomName,
+                                roomAvatarData = state.roomAvatar,
+                                suggestions = state.composerState.suggestions,
+                                onSelectSuggestion = {
+                                    state.composerState.eventSink(MessageComposerEvent.InsertSuggestion(it))
+                                }
+                            )
+                        }
+                    },
+                    snackbarHost = {
+                        SnackbarHost(
+                            snackbarHostState,
+                            modifier = Modifier.navigationBarsPadding()
+                        )
+                    },
+                )
+            },
+            bottomSheetContent = {
+                MessagesViewComposerBottomSheetContents(
+                    state = state,
+                    composerEmojiPicker = composerEmojiPicker,
+                    emojiPickerHeight = emojiPickerHeight,
+                    onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
+                    onRoomSuccessorClick = { roomId ->
+                        state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
+                    },
+                )
+            },
+            sheetDragHandle = @Composable { toggleAction ->
+                if (state.composerState.showTextFormatting) {
+                    val expandA11yLabel = stringResource(CommonStrings.a11y_expand_message_text_field)
+                    val collapseA11yLabel = stringResource(CommonStrings.a11y_collapse_message_text_field)
+                    BottomSheetDragHandle(
+                        modifier = Modifier.semantics {
+                            role = Role.Button
+                            // Accessibility action to toggle the bottom sheet state
+                            val label = when (expandableState.position) {
+                                ExpandableBottomSheetLayoutState.Position.COLLAPSED, ExpandableBottomSheetLayoutState.Position.DRAGGING -> expandA11yLabel
+                                ExpandableBottomSheetLayoutState.Position.EXPANDED -> collapseA11yLabel
+                            }
+                            onClick(label) {
+                                toggleAction()
+                                true
+                            }
+                        }
+                    )
+                } else {
+                    LaunchedEffect(Unit) {
+                        // Ensure that the bottom sheet is collapsed
+                        if (expandableState.position == ExpandableBottomSheetLayoutState.Position.EXPANDED) {
+                            toggleAction()
+                        }
                     }
                 }
-            }
-        },
-        isSwipeGestureEnabled = state.composerState.showTextFormatting,
-        state = expandableState,
-        sheetShape = if (state.composerState.showTextFormatting || state.composerState.suggestions.isNotEmpty()) {
-            MaterialTheme.shapes.large
-        } else {
-            RectangleShape
-        },
-        maxBottomSheetContentHeight = maxComposerHeightPx.toDp(),
-    )
+            },
+            isSwipeGestureEnabled = state.composerState.showTextFormatting,
+            state = expandableState,
+            sheetShape = if (state.composerState.showTextFormatting || state.composerState.suggestions.isNotEmpty()) {
+                MaterialTheme.shapes.large
+            } else {
+                RectangleShape
+            },
+            maxBottomSheetContentHeight = maxComposerHeightPx.toDp(),
+        )
+    }
 
     var endPollConfirmingEvent: TimelineItem.Event? by remember { mutableStateOf(null) }
 
@@ -734,11 +742,11 @@ private fun MessagesViewContent(
                 OrnamentLayer(
                     ornament = ornament,
                     strength = LocalTelematChat.current?.wallpaper?.strength() ?: WallpaperStrength.Medium,
+                    fade = 28.dp,
                     modifier = Modifier.matchParentSize(),
                 )
             }
             CompositionLocalProvider(
-                LocalIsOnWallpaper provides (ornament != null),
                 LocalEditAndSendTranscript provides { eventId, text -> state.eventSink(MessagesEvent.EditAndSendTranscript(eventId, text)) },
             ) {
                 TimelineView(

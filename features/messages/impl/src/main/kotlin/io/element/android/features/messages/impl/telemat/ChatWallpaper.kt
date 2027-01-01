@@ -19,8 +19,9 @@ import io.element.android.libraries.matrix.api.telemat.WallpaperStrength
 import io.element.android.libraries.matrix.api.telemat.wallpaperOf
 import io.element.android.libraries.matrix.ui.wallpaper.Ornament
 import io.element.android.libraries.matrix.ui.wallpaper.WallpaperSheet
+import io.element.android.libraries.matrix.ui.wallpaper.current
 import io.element.android.libraries.matrix.ui.wallpaper.ornament
-import io.element.android.libraries.matrix.ui.wallpaper.rememberToday
+import io.element.android.libraries.matrix.ui.wallpaper.rememberHour
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The ornament behind the chat's messages. */
@@ -37,7 +38,8 @@ class ChatWallpaper(
     @Composable
     fun current(): Ornament? {
         val values by settings.flow.collectAsState()
-        return ornament(values.wallpaperOf(room.roomId, rememberToday(), isBirthday = birthday.isToday()))
+        val hour = rememberHour()
+        return ornament(values.wallpaperOf(room.roomId, hour.toLocalDate(), isBirthday = birthday.isToday(), general = values.wallpaper.current(hour)))
     }
 
     @Composable

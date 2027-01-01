@@ -93,7 +93,9 @@ import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
 import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.matrix.api.telemat.CalmState
 import io.element.android.libraries.matrix.api.verification.VerificationRequest
+import io.element.android.libraries.matrix.ui.calm.LocalCalm
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.push.api.notifications.conversations.NotificationConversationService
 import io.element.android.libraries.ui.common.nodes.EmptyState
@@ -687,14 +689,17 @@ class LoggedInFlowNode(
 
         val mapTilerConfig by locationService.mapTilerConfig.collectAsState()
 
+        val calm by matrixClient.telemat.settings.calm.collectAsState(CalmState())
+
         ElementThemeApp(
             appPreferencesStore = appPreferencesStore,
             featureFlagService = featureFlagService,
             compoundLight = colors.light,
             compoundDark = colors.dark,
             buildMeta = buildMeta,
+            isEvening = calm.isEvening,
         ) {
-            CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig) {
+            CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig, LocalCalm provides calm) {
                 val isOnline by syncService.isOnline.collectAsState()
                 val backstackElements by backstack.elements.collectAsState()
                 // The list of chats says it in its title already, and a short dropout is not worth moving the screen for.

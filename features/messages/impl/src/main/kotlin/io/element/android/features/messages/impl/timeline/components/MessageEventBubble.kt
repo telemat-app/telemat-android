@@ -47,10 +47,10 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.text.toDp
 import io.element.android.libraries.designsystem.text.toPx
+import io.element.android.libraries.designsystem.theme.LocalChatGround
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.messageFromMeBackground
 import io.element.android.libraries.designsystem.theme.messageFromOtherBackground
-import io.element.android.libraries.matrix.ui.wallpaper.LocalIsOnWallpaper
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
@@ -185,8 +185,8 @@ object MessageEventBubbleDefaults {
         return if (isMine) {
             ElementTheme.colors.messageFromMeBackground
         } else {
-            // Plain rather than grey over the colours of an ornament.
-            if (LocalIsOnWallpaper.current) ElementTheme.colors.bgCanvasDefault else ElementTheme.colors.messageFromOtherBackground
+            // White rather than grey on the colours of an ornament.
+            if (LocalChatGround.current != null && ElementTheme.isLightTheme) ElementTheme.colors.bgCanvasDefault else ElementTheme.colors.messageFromOtherBackground
         }
     }
 

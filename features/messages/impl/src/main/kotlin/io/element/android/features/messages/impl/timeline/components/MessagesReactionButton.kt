@@ -49,6 +49,7 @@ import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenu
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.text.toDp
+import io.element.android.libraries.designsystem.theme.LocalChatGround
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -64,10 +65,12 @@ fun MessagesReactionButton(
     content: MessagesReactionsButtonContent,
     modifier: Modifier = Modifier,
 ) {
+    val ground = LocalChatGround.current
     val buttonColor = if (content.isHighlighted) {
         ElementTheme.colors.bgSubtlePrimary
     } else {
-        ElementTheme.colors.bgSubtleSecondary
+        // White on an ornament, as the messages.
+        if (ground != null && ElementTheme.isLightTheme) ElementTheme.colors.bgCanvasDefault else ElementTheme.colors.bgSubtleSecondary
     }
 
     val borderColor = if (content.isHighlighted) {
@@ -94,7 +97,7 @@ fun MessagesReactionButton(
             .background(Color.Transparent)
             // Outer border, same colour as background
             .border(
-                BorderStroke(2.dp, ElementTheme.colors.bgCanvasDefault),
+                BorderStroke(2.dp, ground ?: ElementTheme.colors.bgCanvasDefault),
                 shape = RoundedCornerShape(corner = CornerSize(14.dp))
             )
             .padding(vertical = 2.dp, horizontal = 2.dp)

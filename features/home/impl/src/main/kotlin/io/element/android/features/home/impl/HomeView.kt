@@ -54,6 +54,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.components.FiltersButton
 import io.element.android.features.home.impl.components.HomeTopBar
+import io.element.android.features.home.impl.components.LocalEndFocus
 import io.element.android.features.home.impl.components.MultiAccountAnnouncementBottomSheet
 import io.element.android.features.home.impl.components.RoomListContentView
 import io.element.android.features.home.impl.components.RoomListMenuAction
@@ -438,6 +439,7 @@ private fun HomeScaffold(
                                     )
                                 }
                             },
+                        LocalEndFocus provides state.onEndFocus,
                         LocalScheduledRow provides state.later
                             ?.takeIf { !roomListState.isShowingArchive }
                             ?.let { later ->

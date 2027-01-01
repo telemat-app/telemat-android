@@ -266,7 +266,8 @@ class InboxDataSource(
         allRoomList.summaries,
         handlesFlow,
         client.telemat.people.groups,
-    ) { spaceRooms, rooms, handles, people ->
+        client.telemat.settings.calm.map { it.isFocused }.distinctUntilChanged(),
+    ) { spaceRooms, rooms, handles, people, isFocused ->
         fun List<RoomSummary>.countUnread(isInInbox: (RoomId) -> Boolean) = countUnread(people, isInInbox)
         if (rooms.isEmpty()) return@combine Inboxes.NONE.copy(isLoading = true)
         // The chats with the bridges' bots have a tab of their own, like the Bots space on the web, and leave the others.
@@ -277,7 +278,14 @@ class InboxDataSource(
         val inAnySpace = allBridgedRoomIds + spaceRooms.own.flatMap { it.roomIds } + botRoomIds
         // Like in Telegram, a bridged chat without any message, e.g. a Messenger message request with no history,
         // isn't listed until a message comes: it would show the bridge adding the user, from when it was bridged.
-        val chatRooms = rooms.filterNot { it.info.isSpace || (it.roomId in allBridgedRoomIds && it.hasNoMessages()) }
+        val everyChat = rooms.filterNot { it.info.isSpace || (it.roomId in allBridgedRoomIds && it.hasNoMessages()) }
+        // While the user focuses, only the favourites, with the other chats of their people.
+        val chatRooms = if (isFocused) {
+            val favorites = rooms.filter { it.info.isFavorite }.flatMap { people[it.roomId] ?: listOf(it.roomId) }.toSet()
+            everyChat.filter { it.roomId in favorites }
+        } else {
+            everyChat
+        }
         val networks = bridgedRoomIds.keys.sorted()
         val chatRoomIdSet = chatRooms.map { it.roomId }.toSet()
         // A tab's subspaces with chats in them; their chats leave the tab's own list for theirs.

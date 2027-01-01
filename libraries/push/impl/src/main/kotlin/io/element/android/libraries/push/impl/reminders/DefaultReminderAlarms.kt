@@ -108,8 +108,9 @@ class DefaultReminderAlarms(
     }
 
     private suspend fun update(client: MatrixClient, state: RemindersState) {
+        val settings = client.telemat.settings.load()
         val timed = state.all.mapNotNull { reminder -> reminder.at?.let { TimedReminder(it, reminder.eventId, reminder.roomId) } } +
-            birthdayReminders(client.telemat.settings.load(), clock.epochMillis())
+            birthdayReminders(settings, clock.epochMillis()) + digestReminders(settings, clock.epochMillis())
         updating.withLock {
             val keys = timed.map { it.key }.toSet()
             store.timed(client.sessionId).filter { it.key !in keys }.forEach { notifications.hide(it.eventId) }

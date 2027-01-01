@@ -55,6 +55,9 @@ data class ComingBirthday(val name: String, val birthday: Birthday)
 
 private const val SHOWN = 5
 
+/** Filling in the birthdays people show on Telegram: how far it is, and whether it goes on. */
+data class TelegramBirthdays(val text: String?, val isBusy: Boolean, val onFill: () -> Unit)
+
 /** Writes down when the person of a chat was born, to be reminded of the day. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,6 +69,7 @@ fun BirthdaySheet(
     onDayBeforeChange: (Boolean) -> Unit,
     onSave: (Birthday?) -> Unit,
     onDismiss: () -> Unit,
+    telegram: TelegramBirthdays? = null,
 ) {
     val today = remember { LocalDate.now() }
     var month by rememberSaveable { mutableIntStateOf(current?.monthDay?.monthValue ?: today.monthValue) }
@@ -120,6 +124,15 @@ fun BirthdaySheet(
                 style = ListItemStyle.Destructive,
                 onClick = { onSave(null) },
             ) { Text("Remove the birthday") }
+        }
+        if (telegram != null) {
+            ListItem(
+                content = { Text("Fill in from Telegram") },
+                supportingContent = { Text(telegram.text ?: "The birthdays people show there") },
+                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Download())),
+                enabled = !telegram.isBusy,
+                onClick = telegram.onFill,
+            )
         }
         if (coming.isNotEmpty()) {
             Text(

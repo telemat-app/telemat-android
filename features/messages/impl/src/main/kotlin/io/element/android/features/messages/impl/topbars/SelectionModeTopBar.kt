@@ -24,6 +24,7 @@ import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.timeline.SelectionAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.chatTopAppBarColors
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -44,6 +45,7 @@ fun SelectionModeTopBar(
     val a11ySelectedCount = pluralStringResource(R.plurals.screen_room_selection_count, selectedCount, selectedCount)
     TopAppBar(
         modifier = modifier,
+        colors = chatTopAppBarColors(),
         title = {
             Text(
                 text = pluralStringResource(CommonPlurals.common_selected_count, selectedCount, selectedCount),

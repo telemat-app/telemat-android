@@ -40,6 +40,7 @@ import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
 import io.element.android.tests.testutils.lambda.any
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
+import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -380,7 +381,7 @@ class DefaultNotificationResultProcessorTest {
         onNotifiableEventReceived = FakeOnNotifiableEventReceived(onNotifiableEventsReceived),
         elementCallEntryPoint = elementCallEntryPoint,
         notificationChannels = notificationChannels,
-        quietHours = QuietHours(matrixClientProvider, systemClock),
+        quietHours = QuietHours(matrixClientProvider, systemClock, mockk(relaxed = true)),
         matrixClientProvider = matrixClientProvider,
         reminderAlarms = FakeReminderAlarms(),
         coroutineScope = coroutineScope,

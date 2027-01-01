@@ -35,6 +35,7 @@ data class PreferencesRootState(
     val photoGroups: PhotoGroupOption = PhotoGroupOption.Auto,
     /** What follows the account, for the background of chats; null in previews. */
     val accountSettings: AccountSettings? = null,
+    val hasFavorites: suspend () -> Boolean = { true },
     val sendVoiceTranscript: Boolean = false,
     val serverTranscription: Boolean = false,
     val transcriptionLanguages: TelematSettings.Languages = TelematSettings.Languages(),

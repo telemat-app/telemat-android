@@ -12,6 +12,9 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Month
 
+/** The ornament of who hasn't chosen one, or none. */
+const val DEFAULT_ORNAMENT = "persian"
+
 /** How much of an ornament is seen behind the messages. */
 enum class WallpaperStrength(val key: String) {
     Soft("soft"),
@@ -22,19 +25,23 @@ enum class WallpaperStrength(val key: String) {
 /**
  * The background of chats.
  *
- * @property id an ornament, "none" or null.
+ * @property id an ornament, "none", or null until the settings are read.
  * @property holidays whether a holiday's ornament takes its place on the days of the holiday.
+ * @property hourly whether it changes every hour to the next one of its group.
+ * @property since the hour it was chosen in, counted from 1970: it's the first to be seen.
  */
 data class WallpaperSetting(
     val id: String? = null,
     val strength: WallpaperStrength = WallpaperStrength.Medium,
     val holidays: Boolean = false,
+    val hourly: Boolean = true,
+    val since: Long = 0,
 )
 
-/** The ornament behind a chat's messages on a day: the chat's own, its person's birthday's or a holiday's, or the one for all. */
-fun AccountSettingsValues.wallpaperOf(roomId: RoomId, day: LocalDate, isBirthday: Boolean = false): String? {
+/** The ornament behind a chat's messages on a day: the chat's own, its person's birthday's or a holiday's, or [general], the one for all. */
+fun AccountSettingsValues.wallpaperOf(roomId: RoomId, day: LocalDate, isBirthday: Boolean = false, general: String? = wallpaper.id): String? {
     val holiday = if (isBirthday) "korovai" else holidayOrnament(day)
-    return chatWallpapers[roomId] ?: holiday.takeIf { wallpaper.holidays } ?: wallpaper.id
+    return chatWallpapers[roomId] ?: holiday.takeIf { wallpaper.holidays } ?: general
 }
 
 // The first day of each: both follow the moon, so they're listed.

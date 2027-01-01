@@ -122,6 +122,6 @@ internal fun TestScope.aTelematChat(
     person = PersonChats(client, room, FakeDateFormatter(), FakeRoomLatestEventFormatter()),
     quickReplies = QuickReplies(client, snackbarDispatcher),
     deletedMessages = DeletedMessages(client, room, snackbarDispatcher),
-    wallpaper = ChatWallpaper(client, room, ChatBirthday(client, room, snackbarDispatcher)),
-    birthday = ChatBirthday(client, room, snackbarDispatcher),
+    wallpaper = ChatWallpaper(client, room, ChatBirthday(client, room, snackbarDispatcher, mockk())),
+    birthday = ChatBirthday(client, room, snackbarDispatcher, mockk()),
 )

@@ -36,6 +36,7 @@ data class HomeState(
     val appUpdates: AppUpdates = AppUpdates(),
     /** The reminders and scheduled messages of every chat; null when there are none. */
     val later: LaterSummary? = null,
+    val onEndFocus: () -> Unit = {},
 ) {
     val isBackHandlerEnabled = currentHomeNavigationBarItem != HomeNavigationBarItem.Chats ||
         roomListState.spaceFiltersState is SpaceFiltersState.Selected ||

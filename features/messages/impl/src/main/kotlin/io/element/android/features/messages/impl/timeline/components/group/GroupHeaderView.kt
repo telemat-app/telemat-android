@@ -37,10 +37,10 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.LocalChatGround
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.designsystem.theme.components.Text
-import io.element.android.libraries.matrix.ui.wallpaper.LocalIsOnWallpaper
 import io.element.android.libraries.ui.strings.CommonStrings
 
 private val CORNER_RADIUS = 8.dp
@@ -54,7 +54,7 @@ fun GroupHeaderView(
     modifier: Modifier = Modifier
 ) {
     // Ignore isHighlighted for now, we need a design decision on it.
-    val backgroundColor = if (LocalIsOnWallpaper.current) ElementTheme.colors.bgCanvasDefault else Color.Transparent
+    val backgroundColor = LocalChatGround.current ?: Color.Transparent
     val shape = RoundedCornerShape(CORNER_RADIUS)
 
     val expandedStateDescription = stringResource(CommonStrings.a11y_state_expanded)

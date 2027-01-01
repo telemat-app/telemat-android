@@ -352,7 +352,10 @@ private fun ChatsSection(
             selected = state.accentColor,
             onSelect = { state.eventSink(PreferencesRootEvent.SetAccentColor(it)) },
         )
-        state.accountSettings?.let { WallpaperItem(it) }
+        state.accountSettings?.let {
+            WallpaperItem(it)
+            CalmItem(it, state.hasFavorites)
+        }
         ListItem(
             content = { Text(stringResource(id = R.string.screen_settings_message_text_size_title)) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TextFormatting())),

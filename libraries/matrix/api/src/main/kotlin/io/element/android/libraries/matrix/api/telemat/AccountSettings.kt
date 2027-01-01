@@ -8,11 +8,20 @@
 package io.element.android.libraries.matrix.api.telemat
 
 import io.element.android.libraries.matrix.api.core.RoomId
+import java.time.LocalDateTime
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -21,6 +30,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 
 /** Which messages can be taken back for some seconds before they're sent. */
 enum class UndoSend(val key: String) {
@@ -69,12 +79,33 @@ data class AccountSettingsValues(
     val birthdays: Map<RoomId, Birthday> = emptyMap(),
     /** Whether to remind of birthdays the day before too. */
     val birthdayDayBefore: Boolean = false,
+    val calm: CalmSetting = CalmSetting(),
 )
 
+/** How often it's looked whether the evening or the focus began or ended. */
+private val CALM_CHECK = 20.seconds
+
 class AccountSettings internal constructor(private val document: AccountDataDocument, scope: CoroutineScope) {
-    val flow: StateFlow<AccountSettingsValues> = document.content
+    val flow: StateFlow<AccountSettingsValues> = flow {
+        // What's unset is only known to be once they're read.
+        document.load()
+        emitAll(document.content)
+    }
         .map(::parseSettings)
         .stateIn(scope, SharingStarted.Eagerly, AccountSettingsValues())
+
+    /** How calm the app is, as the time goes on. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val calm: Flow<CalmState> = flow
+        .map { it.calm }
+        .distinctUntilChanged()
+        .transformLatest { setting ->
+            do {
+                emit(setting.at(LocalDateTime.now()))
+                if (setting.changesWithTime) delay(CALM_CHECK)
+            } while (setting.changesWithTime)
+        }
+        .distinctUntilChanged()
 
     /** The settings, once they're read from the store. */
     suspend fun load(): AccountSettingsValues = parseSettings(document.load())
@@ -113,6 +144,8 @@ class AccountSettings internal constructor(private val document: AccountDataDocu
             "id" to JsonPrimitive(value.id ?: "none"),
             "strength" to JsonPrimitive(value.strength.key),
             "holidays" to JsonPrimitive(value.holidays),
+            "hourly" to JsonPrimitive(value.hourly),
+            "since" to JsonPrimitive(value.since),
         )
         JsonObject(settings + ("wallpaper" to JsonObject(others + wallpaper)))
     }
@@ -121,6 +154,21 @@ class AccountSettings internal constructor(private val document: AccountDataDocu
     suspend fun setChatWallpaper(roomId: RoomId, id: String?) = document.change { settings ->
         val others = (settings["chat_wallpapers"] as? JsonObject).orEmpty() - roomId.value
         JsonObject(settings + ("chat_wallpapers" to JsonObject(if (id == null) others else others + (roomId.value to JsonPrimitive(id)))))
+    }
+
+    suspend fun changeCalm(edit: (CalmSetting) -> CalmSetting) = document.change { settings ->
+        JsonObject(settings + ("calm" to edit(parseCalm(settings["calm"])).toJson()))
+    }
+
+    /** Writes birthdays down for the people without one; [chatsOf] gives every chat with a chat's person. Gives how many are new. */
+    suspend fun addBirthdays(found: Map<RoomId, Birthday>, chatsOf: (RoomId) -> List<RoomId>): Result<Int> {
+        var added = emptyMap<String, JsonElement>()
+        return document.change { settings ->
+            val known = (settings["birthdays"] as? JsonObject).orEmpty()
+            added = found.filterKeys { roomId -> chatsOf(roomId).none { it.value in known } }
+                .entries.associate { (roomId, birthday) -> roomId.value to JsonPrimitive(birthday.toString()) }
+            if (added.isEmpty()) settings else JsonObject(settings + ("birthdays" to JsonObject(known + added)))
+        }.map { added.size }
     }
 
     /** Writes a person's birthday down, by their [chats]; null takes it away. */
@@ -167,18 +215,44 @@ private fun parseSettings(settings: JsonObject) = AccountSettingsValues(
     },
     wallpaper = (settings["wallpaper"] as? JsonObject).orEmpty().let { wallpaper ->
         WallpaperSetting(
-            id = wallpaper["id"].string(),
+            id = wallpaper["id"].string() ?: DEFAULT_ORNAMENT,
             strength = WallpaperStrength.entries.find { it.key == wallpaper["strength"].string() } ?: WallpaperStrength.Medium,
             holidays = wallpaper["holidays"].boolean() == true,
+            hourly = wallpaper["hourly"].boolean() != false,
+            since = (wallpaper["since"] as? JsonPrimitive)?.longOrNull ?: 0,
         )
     },
     birthdays = (settings["birthdays"] as? JsonObject).orEmpty()
         .mapNotNull { (roomId, text) -> text.string()?.let(Birthday::parse)?.let { RoomId(roomId) to it } }
         .toMap(),
     birthdayDayBefore = settings["birthday_day_before"].boolean() == true,
+    calm = parseCalm(settings["calm"]),
     chatWallpapers = (settings["chat_wallpapers"] as? JsonObject).orEmpty()
         .mapNotNull { (roomId, id) -> id.string()?.let { RoomId(roomId) to it } }
         .toMap(),
+)
+
+private fun parseCalm(element: JsonElement?): CalmSetting {
+    val calm = (element as? JsonObject).orEmpty()
+    val evening = (calm["evening"] as? JsonObject).orEmpty()
+    val focus = (calm["focus"] as? JsonObject).orEmpty()
+    return CalmSetting(
+        dots = calm["dots"].boolean() == true,
+        hidePreviews = calm["hide_previews"].boolean() == true,
+        evening = evening["from"].string()?.let { from -> evening["to"].string()?.let { EveningHours(from, it) } },
+        digest = calm["digest"].strings(),
+        focus = Focus(isOn = focus["on"].boolean() == true, until = (focus["until"] as? JsonPrimitive)?.longOrNull),
+    )
+}
+
+private fun CalmSetting.toJson() = JsonObject(
+    buildMap {
+        put("dots", JsonPrimitive(dots))
+        put("hide_previews", JsonPrimitive(hidePreviews))
+        evening?.let { put("evening", JsonObject(mapOf("from" to JsonPrimitive(it.from), "to" to JsonPrimitive(it.to)))) }
+        put("digest", digest.toJson())
+        put("focus", JsonObject(listOfNotNull("on" to JsonPrimitive(focus.isOn), focus.until?.let { "until" to JsonPrimitive(it) }).toMap()))
+    }
 )
 
 private fun JsonObject.toNotifyHours(): NotifyHours? {
