@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_session_verification_shown_on">The request is on the screen of %1$s. Accept it there.</string>
-    <string name="screen_session_verification_no_answer">No answer yet. Open Telemat on your other device: the request appears there.</string>
+    <string name="screen_session_verification_no_answer">No answer yet. Open Telemat on your other device: the request appears there. On one phone, switch between the two: each goes on only while it\'s open.</string>
     <string name="screen_session_verification_send_again">Send again</string>
 </resources>

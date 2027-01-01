@@ -57,6 +57,9 @@ fun TelematChatHost(
         if (event == Lifecycle.Event.ON_PAUSE) chat.undoSend.release()
     }
 
+    chat.wallpaper.Picker()
+    chat.birthday.Picker()
+
     val picking by chat.reminders.picking.collectAsState()
     val reminders by chat.reminders.state.collectAsState()
     picking?.let { eventId ->

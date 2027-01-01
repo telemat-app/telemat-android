@@ -31,6 +31,9 @@ internal fun RoomQuickMenu(
     onSearchClick: () -> Unit,
     onPinnedMessagesClick: () -> Unit,
     onRoomInfoClick: () -> Unit,
+    onWallpaperClick: () -> Unit,
+    /** Null in a group. */
+    onBirthdayClick: (() -> Unit)?,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
     Box {
@@ -57,6 +60,8 @@ internal fun RoomQuickMenu(
             Item(CompoundIcons.VideoCall(), stringResource(R.string.screen_room_menu_video_call), onVideoCallClick)
             Item(CompoundIcons.Search(), stringResource(R.string.screen_room_menu_search), onSearchClick)
             Item(CompoundIcons.Pin(), stringResource(R.string.screen_room_menu_pinned_messages), onPinnedMessagesClick)
+            onBirthdayClick?.let { Item(CompoundIcons.Calendar(), stringResource(R.string.screen_room_menu_birthday), it) }
+            Item(CompoundIcons.Image(), stringResource(R.string.screen_room_menu_background), onWallpaperClick)
             Item(CompoundIcons.Info(), stringResource(R.string.screen_room_menu_info), onRoomInfoClick)
         }
     }

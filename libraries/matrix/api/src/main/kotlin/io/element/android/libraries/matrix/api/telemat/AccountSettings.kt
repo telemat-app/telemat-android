@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.matrix.api.telemat
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +62,13 @@ data class AccountSettingsValues(
     val callSummary: Boolean? = null,
     /** Null until the first recording. */
     val callRecording: CallRecordingSetting? = null,
+    val wallpaper: WallpaperSetting = WallpaperSetting(),
+    /** The backgrounds of chats with their own, "none" for a plain one. */
+    val chatWallpapers: Map<RoomId, String> = emptyMap(),
+    /** By a chat with the person. */
+    val birthdays: Map<RoomId, Birthday> = emptyMap(),
+    /** Whether to remind of birthdays the day before too. */
+    val birthdayDayBefore: Boolean = false,
 )
 
 class AccountSettings internal constructor(private val document: AccountDataDocument, scope: CoroutineScope) {
@@ -99,6 +107,31 @@ class AccountSettings internal constructor(private val document: AccountDataDocu
         JsonObject(settings + ("notify_hours" to JsonObject(if (hours == null) others else others + (tab to hours.toJson()))))
     }
 
+    suspend fun setWallpaper(value: WallpaperSetting) = document.change { settings ->
+        val others = (settings["wallpaper"] as? JsonObject).orEmpty()
+        val wallpaper = mapOf(
+            "id" to JsonPrimitive(value.id ?: "none"),
+            "strength" to JsonPrimitive(value.strength.key),
+            "holidays" to JsonPrimitive(value.holidays),
+        )
+        JsonObject(settings + ("wallpaper" to JsonObject(others + wallpaper)))
+    }
+
+    /** Gives a chat its own background, "none" for a plain one, or with null, takes it away. */
+    suspend fun setChatWallpaper(roomId: RoomId, id: String?) = document.change { settings ->
+        val others = (settings["chat_wallpapers"] as? JsonObject).orEmpty() - roomId.value
+        JsonObject(settings + ("chat_wallpapers" to JsonObject(if (id == null) others else others + (roomId.value to JsonPrimitive(id)))))
+    }
+
+    /** Writes a person's birthday down, by their [chats]; null takes it away. */
+    suspend fun setBirthday(chats: List<RoomId>, birthday: Birthday?) = document.change { settings ->
+        val others = (settings["birthdays"] as? JsonObject).orEmpty() - chats.map { it.value }.toSet()
+        val own = listOfNotNull(birthday?.let { chats.first().value to JsonPrimitive(it.toString()) })
+        JsonObject(settings + ("birthdays" to JsonObject(others + own)))
+    }
+
+    suspend fun setBirthdayDayBefore(enabled: Boolean) = set("birthday_day_before" to JsonPrimitive(enabled))
+
     suspend fun setServerAssistant(enabled: Boolean) = set("server_assistant" to JsonPrimitive(enabled))
 
     suspend fun setAssistantLanguage(code: String) = set("assistant_language" to JsonPrimitive(code))
@@ -132,6 +165,20 @@ private fun parseSettings(settings: JsonObject) = AccountSettingsValues(
     callRecording = (settings["call_recording"] as? JsonObject)?.let {
         CallRecordingSetting(withPicture = it["picture"].boolean() != false, toChat = it["to"].string() != "device")
     },
+    wallpaper = (settings["wallpaper"] as? JsonObject).orEmpty().let { wallpaper ->
+        WallpaperSetting(
+            id = wallpaper["id"].string(),
+            strength = WallpaperStrength.entries.find { it.key == wallpaper["strength"].string() } ?: WallpaperStrength.Medium,
+            holidays = wallpaper["holidays"].boolean() == true,
+        )
+    },
+    birthdays = (settings["birthdays"] as? JsonObject).orEmpty()
+        .mapNotNull { (roomId, text) -> text.string()?.let(Birthday::parse)?.let { RoomId(roomId) to it } }
+        .toMap(),
+    birthdayDayBefore = settings["birthday_day_before"].boolean() == true,
+    chatWallpapers = (settings["chat_wallpapers"] as? JsonObject).orEmpty()
+        .mapNotNull { (roomId, id) -> id.string()?.let { RoomId(roomId) to it } }
+        .toMap(),
 )
 
 private fun JsonObject.toNotifyHours(): NotifyHours? {

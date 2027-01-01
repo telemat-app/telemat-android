@@ -15,6 +15,8 @@ import io.element.android.features.messages.impl.attachments.video.VideoCompress
 import io.element.android.features.messages.impl.attachments.video.VideoMetadataExtractor
 import io.element.android.features.messages.impl.telemat.Assistant
 import io.element.android.features.messages.impl.telemat.AssistantLanguages
+import io.element.android.features.messages.impl.telemat.ChatBirthday
+import io.element.android.features.messages.impl.telemat.ChatWallpaper
 import io.element.android.features.messages.impl.telemat.DeletedMessages
 import io.element.android.features.messages.impl.telemat.DeliveryRetry
 import io.element.android.features.messages.impl.telemat.MessageReminders
@@ -120,4 +122,6 @@ internal fun TestScope.aTelematChat(
     person = PersonChats(client, room, FakeDateFormatter(), FakeRoomLatestEventFormatter()),
     quickReplies = QuickReplies(client, snackbarDispatcher),
     deletedMessages = DeletedMessages(client, room, snackbarDispatcher),
+    wallpaper = ChatWallpaper(client, room, ChatBirthday(client, room, snackbarDispatcher)),
+    birthday = ChatBirthday(client, room, snackbarDispatcher),
 )

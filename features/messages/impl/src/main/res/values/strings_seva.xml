@@ -27,6 +27,8 @@
     <string name="screen_room_menu_unmute">Unmute</string>
     <string name="screen_room_menu_video_call">Video call</string>
     <string name="screen_room_menu_pinned_messages">Pinned messages</string>
+    <string name="screen_room_menu_birthday">Birthday</string>
+    <string name="screen_room_menu_background">Background</string>
     <string name="screen_room_menu_info">Chat info</string>
     <string name="screen_room_attachment_allow_photos">Show recent photos</string>
     <string name="screen_room_attachment_send_selected">Add %1$d</string>

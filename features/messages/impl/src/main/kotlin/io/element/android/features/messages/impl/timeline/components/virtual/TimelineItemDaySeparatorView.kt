@@ -25,6 +25,7 @@ import io.element.android.features.messages.impl.timeline.model.virtual.Timeline
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.matrix.ui.wallpaper.readableOnWallpaper
 
 @Composable
 internal fun TimelineItemDaySeparatorView(
@@ -40,6 +41,7 @@ internal fun TimelineItemDaySeparatorView(
     ) {
         Text(
             modifier = Modifier
+                .readableOnWallpaper()
                 .semantics {
                     heading()
                 },

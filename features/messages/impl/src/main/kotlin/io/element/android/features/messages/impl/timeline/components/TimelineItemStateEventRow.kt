@@ -38,6 +38,7 @@ import io.element.android.features.messages.impl.timeline.protection.aTimelinePr
 import io.element.android.features.messages.impl.timeline.util.defaultTimelineContentPadding
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.matrix.ui.wallpaper.readableOnWallpaper
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -71,6 +72,7 @@ fun TimelineItemStateEventRow(
                 modifier = Modifier
                     .zIndex(-1f)
                     .widthIn(max = 320.dp)
+                    .readableOnWallpaper()
             ) {
                 TimelineItemEventContentView(
                     eventId = event.eventId,

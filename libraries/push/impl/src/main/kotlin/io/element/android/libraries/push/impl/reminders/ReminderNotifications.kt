@@ -39,6 +39,7 @@ class ReminderNotifications(
 ) {
     /** @param client null when it can't be opened now, so what the message says isn't known. */
     suspend fun show(sessionId: SessionId, reminder: TimedReminder, client: MatrixClient?) {
+        if (reminder.isBirthday) return showBirthday(sessionId, reminder, client)
         val room = client?.getRoom(reminder.roomId)
         val info = room?.info()
         room?.close()
@@ -60,6 +61,25 @@ class ReminderNotifications(
             .setContentIntent(pendingIntentFactory.createOpenRoomPendingIntent(sessionId, reminder.roomId, reminder.eventId))
             .addAction(0, "Done", action(ReminderReceiver.ACTION_DONE, sessionId, reminder))
             .addAction(0, "In 1 hour", action(ReminderReceiver.ACTION_LATER, sessionId, reminder))
+            .build()
+        displayer.showNotification(tag(reminder.eventId), NOTIFICATION_ID, notification)
+    }
+
+    private suspend fun showBirthday(sessionId: SessionId, reminder: TimedReminder, client: MatrixClient?) {
+        val name = client?.getRoom(reminder.roomId)?.use { it.info().name }
+        val title = when {
+            reminder.isBirthdayTomorrow -> if (name == null) "A birthday tomorrow" else "Tomorrow is $name's birthday"
+            else -> if (name == null) "🎂 A birthday today" else "🎂 Today is $name's birthday"
+        }
+        val notification = NotificationCompat.Builder(context, channels.getChannelIdForMessage(sessionId, noisy = true))
+            .setSmallIcon(CommonDrawables.ic_notification)
+            .setColor(NotificationConfig.NOTIFICATION_ACCENT_COLOR)
+            .setContentTitle(title)
+            .setContentText(if (reminder.isBirthdayTomorrow) "Open the chat" else "Write something nice")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setWhen(reminder.at)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntentFactory.createOpenRoomPendingIntent(sessionId, reminder.roomId, null))
             .build()
         displayer.showNotification(tag(reminder.eventId), NOTIFICATION_ID, notification)
     }

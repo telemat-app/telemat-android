@@ -153,11 +153,14 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.room.tombstone.SuccessorRoom
+import io.element.android.libraries.matrix.api.telemat.WallpaperStrength
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
+import io.element.android.libraries.matrix.ui.wallpaper.LocalIsOnWallpaper
+import io.element.android.libraries.matrix.ui.wallpaper.OrnamentLayer
 import io.element.android.libraries.mediaviewer.api.batch.FileBatchView
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
@@ -365,6 +368,8 @@ fun MessagesView(
                                         onSearchClick = { hidingKeyboard { onSearchClick() } },
                                         onPinnedMessagesClick = onViewAllPinnedMessagesClick,
                                         onRoomInfoClick = { hidingKeyboard { onRoomDetailsClick() } },
+                                        onBirthdayClick = telematChat?.birthday?.takeIf { it.isPossible }?.let { { hidingKeyboard { it.isPicking.value = true } } },
+                                        onWallpaperClick = { hidingKeyboard { telematChat?.wallpaper?.isPicking?.value = true } },
                                     )
                                 }
                             )
@@ -724,7 +729,16 @@ private fun MessagesViewContent(
             // date badge offset so the badge sits below whichever banners are currently showing.
             var topBannersHeightDp by remember { mutableStateOf(0.dp) }
 
+            val ornament = LocalTelematChat.current?.wallpaper?.current()
+            if (ornament != null) {
+                OrnamentLayer(
+                    ornament = ornament,
+                    strength = LocalTelematChat.current?.wallpaper?.strength() ?: WallpaperStrength.Medium,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
             CompositionLocalProvider(
+                LocalIsOnWallpaper provides (ornament != null),
                 LocalEditAndSendTranscript provides { eventId, text -> state.eventSink(MessagesEvent.EditAndSendTranscript(eventId, text)) },
             ) {
                 TimelineView(

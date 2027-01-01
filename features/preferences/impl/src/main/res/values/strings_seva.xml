@@ -36,4 +36,6 @@
     <string name="screen_settings_accent_color_green">Green</string>
     <string name="screen_settings_accent_color_purple">Purple</string>
     <string name="screen_settings_accent_color_monochrome">Black and white</string>
+    <string name="screen_settings_wallpaper">Chat background</string>
+    <string name="screen_settings_wallpaper_none">Plain</string>
 </resources>

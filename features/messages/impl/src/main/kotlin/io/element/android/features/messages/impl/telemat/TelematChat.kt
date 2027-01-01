@@ -23,6 +23,8 @@ class TelematChat(
     val person: PersonChats,
     val quickReplies: QuickReplies,
     val deletedMessages: DeletedMessages,
+    val wallpaper: ChatWallpaper,
+    val birthday: ChatBirthday,
 )
 
 /** Null in previews. */

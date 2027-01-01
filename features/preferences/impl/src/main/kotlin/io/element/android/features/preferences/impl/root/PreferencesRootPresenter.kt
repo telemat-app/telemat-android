@@ -250,6 +250,7 @@ class PreferencesRootPresenter(
             messageTextSize = messageTextSize,
             accentColor = accentColor,
             photoGroups = PhotoGroupOption.of(photoGroups),
+            accountSettings = matrixClient.telemat.settings,
             sendVoiceTranscript = sendVoiceTranscript,
             serverTranscription = serverTranscription,
             transcriptionLanguages = transcriptionLanguages,

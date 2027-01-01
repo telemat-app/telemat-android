@@ -20,10 +20,11 @@ import io.element.android.features.preferences.impl.userstatus.UserStatusState
 import io.element.android.features.preferences.impl.whatsappmedia.WhatsAppMediaRecoveryState
 import io.element.android.libraries.designsystem.components.preferences.DropdownOption
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
+import io.element.android.libraries.matrix.api.telemat.AccountSettings
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.matrix.api.verification.VerificationCodes
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
 import io.element.android.libraries.preferences.api.store.AccentColor
-import io.element.android.libraries.matrix.api.verification.VerificationCodes
 import kotlinx.collections.immutable.ImmutableList
 
 data class PreferencesRootState(
@@ -32,6 +33,8 @@ data class PreferencesRootState(
     val messageTextSize: Int,
     val accentColor: AccentColor = AccentColor.DEFAULT,
     val photoGroups: PhotoGroupOption = PhotoGroupOption.Auto,
+    /** What follows the account, for the background of chats; null in previews. */
+    val accountSettings: AccountSettings? = null,
     val sendVoiceTranscript: Boolean = false,
     val serverTranscription: Boolean = false,
     val transcriptionLanguages: TelematSettings.Languages = TelematSettings.Languages(),
