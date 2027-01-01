@@ -47,6 +47,7 @@ import io.element.android.features.messages.impl.attachments.tray.AttachmentsMes
 import io.element.android.features.messages.impl.attachments.tray.AttachmentsSender
 import io.element.android.features.messages.impl.attachments.tray.ComposerAttachments
 import io.element.android.features.messages.impl.attachments.tray.ComposerPlace
+import io.element.android.features.messages.impl.attachments.tray.isUnverifiedDevice
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
@@ -78,6 +79,7 @@ import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
 import io.element.android.libraries.matrix.api.room.getDirectRoomMember
 import io.element.android.libraries.matrix.api.room.powerlevels.use
+import io.element.android.libraries.matrix.api.scheduled.ScheduledRelation
 import io.element.android.libraries.matrix.api.timeline.TimelineException
 import io.element.android.libraries.matrix.api.timeline.item.event.mediaSources
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
@@ -650,23 +652,31 @@ class MessageComposerPresenter(
         }
     }
 
-    /** Scheduled messages are plain text or HTML messages: a reply, thread or slash command is sent as its text. */
+    /** Scheduled messages are texts and files, which may be a reply or in a thread: a slash command is sent as its text. */
     private fun CoroutineScope.scheduleMessage(
         sendAtMillis: Long,
         markdownTextEditorState: MarkdownTextEditorState,
         richTextEditorState: RichTextEditorState,
     ) = launch {
         val message = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false).telematFormatted()
+        val mode = messageComposerContext.composerMode
+        val attached = if (mode.isEditing) emptyList() else composerAttachments.take(place)
+        if (attached.isNotEmpty()) {
+            val scheduled = createDraftFromState(markdownTextEditorState, richTextEditorState)
+            resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = false)
+            sendAttachments(attached, message, mode, scheduled, sendAtMillis)
+            return@launch
+        }
         if (message.markdown.isBlank()) return@launch
-        matrixClient.scheduledMessagesService.schedule(room.roomId, message.markdown, message.html, sendAtMillis)
+        val replyTo = (mode as? MessageComposerMode.Reply)?.replyToDetails
+        val relation = ScheduledRelation(threadRoot, replyTo?.eventId(), replyTo?.senderId())
+        matrixClient.scheduledMessagesService.schedule(room.roomId, message.markdown, message.html, sendAtMillis, relation)
             .onSuccess {
                 resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = false)
             }
             .onFailure { cause ->
                 Timber.e(cause, "Failed to schedule a message")
-                // The SDK tells it only in the text of the error.
-                val unverified = cause.message.orEmpty().contains("unsigned devices")
-                snackbarDispatcher.post(SnackbarMessage(if (unverified) R.string.screen_room_schedule_unverified_device else CommonStrings.error_unknown))
+                snackbarDispatcher.post(SnackbarMessage(if (cause.isUnverifiedDevice()) R.string.screen_room_schedule_unverified_device else CommonStrings.error_unknown))
             }
     }
 
@@ -822,6 +832,7 @@ class MessageComposerPresenter(
         message: Message,
         mode: MessageComposerMode,
         sent: ComposerDraft?,
+        sendAtMillis: Long? = null,
     ) {
         val inReplyToEventId = (mode as? MessageComposerMode.Reply)?.eventId
         val hasText = message.markdown.isNotBlank()
@@ -834,12 +845,14 @@ class MessageComposerPresenter(
                 inReplyToEventId = inReplyToEventId,
                 // Without a text there's no draft, but there's a reply to put back.
                 draft = sent ?: inReplyToEventId?.let { ComposerDraft(plainText = "", htmlText = null, draftType = ComposerDraftType.Reply(it)) },
+                inReplyToSender = (mode as? MessageComposerMode.Reply)?.replyToDetails?.senderId(),
+                sendAtMillis = sendAtMillis,
             ),
             room = room,
             mediaSender = mediaSender,
             // A message that can still be taken back was written before.
             beforeSending = { telematChat.undoSend.releaseNow() },
-            onSent = { inReplyToEventId?.let(telematChat.reminders::onReply) },
+            onSent = { if (sendAtMillis == null) inReplyToEventId?.let(telematChat.reminders::onReply) },
         )
     }
 
@@ -1165,3 +1178,5 @@ class MessageComposerPresenter(
         }
     }
 }
+
+private fun InReplyToDetails.senderId(): UserId? = (this as? InReplyToDetails.Ready)?.senderId

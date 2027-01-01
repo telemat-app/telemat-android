@@ -57,6 +57,7 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomInfo
+import io.element.android.libraries.matrix.api.scheduled.ScheduledFile
 import io.element.android.libraries.matrix.api.scheduled.ScheduledMessage
 import io.element.android.libraries.matrix.api.telemat.Reminder
 import io.element.android.libraries.matrix.api.telemat.isOneToOne
@@ -65,8 +66,10 @@ import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.reminders.ReminderActions
 import io.element.android.libraries.matrix.ui.reminders.ReminderSheet
 import io.element.android.libraries.matrix.ui.scheduled.EditScheduledMessageDialog
+import io.element.android.libraries.matrix.ui.scheduled.ScheduledFiles
 import io.element.android.libraries.matrix.ui.scheduled.formatSendAt
 import io.element.android.libraries.matrix.ui.scheduled.rememberScheduledMessages
+import io.element.android.libraries.matrix.ui.scheduled.shownText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -276,7 +279,7 @@ private fun ScheduledMessageItem(
     confirming?.let { action ->
         ConfirmationDialog(
             title = if (action == Confirming.SendNow) "Send it to $name now?" else "Delete this scheduled message?",
-            content = message.body ?: "It was to be sent to $name ${formatSendAt(message.sendAtMillis)}.",
+            content = message.body?.ifEmpty { message.shownText() } ?: "It was to be sent to $name ${formatSendAt(message.sendAtMillis)}.",
             submitText = if (action == Confirming.SendNow) "Send now" else "Delete",
             destructiveSubmit = action == Confirming.Delete,
             onSubmitClick = {
@@ -291,8 +294,9 @@ private fun ScheduledMessageItem(
         room = room,
         name = name,
         time = DateFormat.getTimeFormat(LocalContext.current).format(message.sendAtMillis),
-        text = message.body ?: "Encrypted on another device: its text can only be seen there",
+        text = message.shownText(),
         onClick = onClick,
+        files = message.files,
     ) {
         if (message.body != null) TextButton(text = "Edit", onClick = { editing = true })
         TextButton(text = "Send now", onClick = { confirming = Confirming.SendNow })
@@ -308,6 +312,7 @@ private fun LaterItem(
     time: String,
     text: String,
     onClick: () -> Unit,
+    files: List<ScheduledFile> = emptyList(),
     actions: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -332,6 +337,7 @@ private fun LaterItem(
                 )
                 Text(text = time, style = ElementTheme.typography.fontBodyMdRegular)
             }
+            ScheduledFiles(files)
             Text(
                 text = text,
                 style = ElementTheme.typography.fontBodyMdRegular,

@@ -17,9 +17,13 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
+import io.element.android.libraries.matrix.api.scheduled.ScheduledRelation
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.A_USER_ID
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import io.element.android.libraries.matrix.test.scheduled.FakeScheduledMessagesService
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaSender
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
@@ -32,6 +36,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -113,6 +118,66 @@ class AttachmentsSenderTest {
         assertThat(first.calls).containsExactly(
             "prepare a", "ready", "send a Hi $AN_EVENT_ID", "sent", "prepare b", "send b Hi $AN_EVENT_ID",
         ).inOrder()
+    }
+
+    @Test
+    fun `scheduled files are uploaded and scheduled together, with the text and the reply`() = runTest {
+        val service = FakeScheduledMessagesService()
+        val attachments = someComposerAttachments()
+        val sender = RecordingSender()
+        schedule(attachments, service, sender, listOf(image("a"), image("b")))
+        advanceUntilIdle()
+        assertThat(sender.calls).containsExactly("prepare a", "prepare b", "sent").inOrder()
+        val scheduled = service.messages.value.single()
+        assertThat(scheduled.files.map { it.name }).containsExactly("a", "b").inOrder()
+        assertThat(scheduled.body).isEqualTo("Hi")
+        assertThat(scheduled.sendAtMillis).isEqualTo(5_000)
+        assertThat(service.relations).containsExactly(ScheduledRelation(inReplyTo = AN_EVENT_ID, inReplyToSender = A_USER_ID))
+        assertThat(attachments.current(place)).isEqualTo(ComposerTray())
+    }
+
+    @Test
+    fun `files that can't be scheduled all go back with the text`() = runTest {
+        val service = FakeScheduledMessagesService().apply { scheduleFilesResult = Result.failure(Exception("No")) }
+        val attachments = someComposerAttachments()
+        schedule(attachments, service, RecordingSender(), listOf(image("a"), image("b")))
+        advanceUntilIdle()
+        val tray = attachments.current(place)
+        assertThat(tray.items.map { it.id }).containsExactly("a", "b").inOrder()
+        assertThat(tray.preparing).isEmpty()
+        assertThat(tray.returnedTexts).containsExactly(draft)
+    }
+
+    @Test
+    fun `scheduling can be stopped while the files are uploaded`() = runTest {
+        val service = FakeScheduledMessagesService().apply { uploadFilesResult = { awaitCancellation() } }
+        val attachments = someComposerAttachments()
+        val attachmentsSender = schedule(attachments, service, RecordingSender(), listOf(image("a")))
+        advanceUntilIdle()
+        assertThat(attachments.current(place).preparing).hasSize(1)
+        attachmentsSender.cancel(place)
+        advanceUntilIdle()
+        assertThat(attachments.current(place)).isEqualTo(ComposerTray(items = attachments.current(place).items, returnedTexts = listOf(draft)))
+        assertThat(attachments.current(place).items).hasSize(1)
+        assertThat(service.messages.value).isEmpty()
+    }
+
+    private fun TestScope.schedule(
+        attachments: ComposerAttachments,
+        service: FakeScheduledMessagesService,
+        sender: RecordingSender,
+        items: List<AttachedMedia>,
+    ): AttachmentsSender {
+        attachments.add(place, items)
+        return anAttachmentsSender(attachments, client = FakeMatrixClient(scheduledMessagesService = service)).also {
+            it.send(
+                message = AttachmentsMessage(place, attachments.take(place), "Hi", null, AN_EVENT_ID, draft, A_USER_ID, sendAtMillis = 5_000),
+                room = FakeJoinedRoom(),
+                mediaSender = sender,
+                beforeSending = { sender.calls += "ready" },
+                onSent = { sender.calls += "sent" },
+            )
+        }
     }
 
     private fun TestScope.send(

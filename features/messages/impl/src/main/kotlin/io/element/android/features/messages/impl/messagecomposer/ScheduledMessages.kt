@@ -34,7 +34,9 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.matrix.api.scheduled.ScheduledMessage
 import io.element.android.libraries.matrix.ui.scheduled.EditScheduledMessageDialog
+import io.element.android.libraries.matrix.ui.scheduled.ScheduledFiles
 import io.element.android.libraries.matrix.ui.scheduled.formatSendAt
+import io.element.android.libraries.matrix.ui.scheduled.shownText
 import kotlinx.collections.immutable.ImmutableList
 
 /** The room's scheduled messages, above the composer: how many, and each one to change, send now or delete. */
@@ -54,7 +56,7 @@ internal fun ScheduledMessagesBar(
     sending?.let { message ->
         ConfirmationDialog(
             title = "Send it now?",
-            content = message.body ?: "It was to be sent ${formatSendAt(message.sendAtMillis)}.",
+            content = message.body?.ifEmpty { message.shownText() } ?: "It was to be sent ${formatSendAt(message.sendAtMillis)}.",
             submitText = "Send now",
             onSubmitClick = {
                 sending = null
@@ -66,7 +68,7 @@ internal fun ScheduledMessagesBar(
     deleting?.let { message ->
         ConfirmationDialog(
             title = "Delete this scheduled message?",
-            content = message.body ?: "It was to be sent ${formatSendAt(message.sendAtMillis)}.",
+            content = message.body?.ifEmpty { message.shownText() } ?: "It was to be sent ${formatSendAt(message.sendAtMillis)}.",
             submitText = "Delete",
             destructiveSubmit = true,
             onSubmitClick = {
@@ -130,8 +132,9 @@ internal fun ScheduledMessagesBar(
                             color = ElementTheme.colors.textSecondary,
                         )
                     }
+                    ScheduledFiles(message.files)
                     Text(
-                        text = message.body ?: "Encrypted on another device: its text can only be seen there",
+                        text = message.shownText(),
                         style = ElementTheme.typography.fontBodyMdRegular,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,

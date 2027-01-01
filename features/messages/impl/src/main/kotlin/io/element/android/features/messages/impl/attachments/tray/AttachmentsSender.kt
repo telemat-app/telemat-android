@@ -16,6 +16,7 @@ import io.element.android.features.messages.impl.attachments.video.VideoMetadata
 import io.element.android.features.messages.impl.attachments.video.VideoUploadEstimation
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeVideo
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
@@ -24,8 +25,11 @@ import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
+import io.element.android.libraries.matrix.api.scheduled.ScheduledRelation
+import io.element.android.libraries.matrix.api.scheduled.UploadedFile
 import io.element.android.libraries.mediaupload.api.MaxUploadSizeProvider
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
@@ -34,6 +38,7 @@ import io.element.android.libraries.mediaupload.api.MediaSenderRoomFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import io.element.android.libraries.mediaupload.api.allFiles
 import io.element.android.libraries.mediaupload.api.compressorHelper
+import io.element.android.libraries.mediaupload.api.toGalleryItemInfo
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -57,6 +62,8 @@ import kotlin.math.roundToLong
  *
  * @property place where it was written.
  * @property caption the text, which goes with the last file, like the reply. Null for none.
+ * @property inReplyToSender who wrote the message it answers, to mention them.
+ * @property sendAtMillis when the homeserver is to send it, or null for now.
  * @property draft puts the text and the reply back, if they aren't sent.
  */
 class AttachmentsMessage(
@@ -66,9 +73,11 @@ class AttachmentsMessage(
     val formattedCaption: String?,
     val inReplyToEventId: EventId?,
     val draft: ComposerDraft?,
+    val inReplyToSender: UserId? = null,
+    val sendAtMillis: Long? = null,
 )
 
-/** Sends what was collected in the message box, one message each. What can't be sent goes back there. */
+/** Sends or schedules what was collected in the message box, one message each. What can't be sent goes back there. */
 @SingleIn(SessionScope::class)
 @Inject
 class AttachmentsSender(
@@ -115,17 +124,27 @@ class AttachmentsSender(
                                 failed[item] = cause
                             }
                     }
-                    beforeSending()
+                    val uploaded = message.sendAtMillis?.let { upload(message, ready.map { it.second }) }
+                    if (uploaded == null) beforeSending()
                     isStarted = true
                     withContext(NonCancellable) {
                         attachments.onPrepared(message.place, message.items)
-                        val isCaptionSent = withSender(message, room, mediaSender) { sendAll(message, ready, it, failed) }
+                        val isCaptionSent = if (uploaded != null) {
+                            schedule(message, uploaded)
+                                .onFailure { cause ->
+                                    Timber.e(cause, "Failed to schedule files")
+                                    ready.forEach { (item, _) -> failed[item] = cause }
+                                }
+                                .isSuccess && ready.isNotEmpty()
+                        } else {
+                            withSender(message, room, mediaSender) { sendAll(message, ready, it, failed) }
+                        }
                         val unsent = message.items.filter { it in failed }
                         (message.items - unsent.toSet()).forEach(attachments::deleteFiles)
                         if (isCaptionSent) onSent()
                         if (unsent.isNotEmpty()) {
                             attachments.giveBack(message.place, unsent, message.draft.takeUnless { isCaptionSent })
-                            snackbarDispatcher.post(SnackbarMessage(messageResId = 0, duration = SnackbarDuration.Long, text = unsentText(failed.values)))
+                            snackbarDispatcher.post(SnackbarMessage(messageResId = 0, duration = SnackbarDuration.Long, text = unsentText(failed.values, message.sendAtMillis != null)))
                         }
                     }
                 }
@@ -142,6 +161,26 @@ class AttachmentsSender(
     /** Stops preparing the files of [place], which puts them back in the message box. Those being sent already aren't stopped. */
     fun cancel(place: ComposerPlace) {
         preparing.filterValues { it == place }.keys.forEach { it.cancel() }
+    }
+
+    private suspend fun upload(message: AttachmentsMessage, files: List<MediaUploadInfo>): Result<List<UploadedFile>> {
+        if (files.isEmpty()) return Result.success(emptyList())
+        return client.scheduledMessagesService.uploadFiles(
+            roomId = message.place.roomId,
+            files = files.map { it.toGalleryItemInfo() },
+            caption = message.caption,
+            formattedCaption = message.formattedCaption,
+        )
+    }
+
+    private suspend fun schedule(message: AttachmentsMessage, uploaded: Result<List<UploadedFile>>): Result<Unit> = uploaded.flatMap { files ->
+        if (files.isEmpty()) return@flatMap Result.success(Unit)
+        client.scheduledMessagesService.scheduleFiles(
+            roomId = message.place.roomId,
+            files = files,
+            sendAtMillis = message.sendAtMillis ?: System.currentTimeMillis(),
+            relation = ScheduledRelation(message.place.threadRoot, message.inReplyToEventId, message.inReplyToSender),
+        )
     }
 
     /** Returns whether the last one was sent, with the text. */
@@ -247,10 +286,20 @@ class AttachmentsSender(
         file.parentFile?.takeIf { it.list()?.isEmpty() == true }?.delete()
     }
 
-    private fun unsentText(causes: Collection<Throwable>): String {
-        val title = if (causes.size == 1) "A file wasn't sent." else "${causes.size} files weren't sent."
-        val reasons = causes.map { if (it is TooLarge) "It's too large." else "Something went wrong." }.distinct()
+    private fun unsentText(causes: Collection<Throwable>, isScheduled: Boolean): String {
+        val sent = if (isScheduled) "scheduled" else "sent"
+        val title = if (causes.size == 1) "A file wasn't $sent." else "${causes.size} files weren't $sent."
+        val reasons = causes.map {
+            when {
+                it is TooLarge -> "It's too large."
+                isScheduled && it.isUnverifiedDevice() -> "You or someone here has an unverified device."
+                else -> "Something went wrong."
+            }
+        }.distinct()
         val reason = if (causes.size > 1) reasons.joinToString(" ") { it.replace("It's too large.", "Too large.") } else reasons.first()
-        return "$title $reason You'll find what wasn't sent in the message box."
+        return "$title $reason You'll find what wasn't $sent in the message box."
     }
 }
+
+/** An encrypted message can't be scheduled then. The SDK tells it only in the text of the error. */
+internal fun Throwable.isUnverifiedDevice() = message.orEmpty().contains("unsigned devices")

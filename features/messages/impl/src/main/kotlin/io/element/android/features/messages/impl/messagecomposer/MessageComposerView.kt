@@ -157,8 +157,7 @@ internal fun MessageComposerView(
         onSelectRichContent = ::sendUri,
         onAddEmoji = onToggleEmojiPicker,
         onVideoNoteEvent = { event -> state.eventSink(MessageComposerEvent.VideoNote(event)) },
-        // Only text can be scheduled.
-        onScheduleMessage = if (state.attachments.isEmpty()) ({ showScheduleSheet = true }) else null,
+        onScheduleMessage = { showScheduleSheet = true },
         hasAttachments = state.attachments.isNotEmpty(),
     )
 

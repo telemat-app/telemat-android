@@ -97,7 +97,7 @@ internal fun AttachmentsTray(
         ) {
             CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
             Text(
-                text = "Sending ${preparing.counted()}…",
+                text = "Preparing ${preparing.counted()}…",
                 style = ElementTheme.typography.fontBodySmRegular,
                 color = ElementTheme.colors.textSecondary,
                 modifier = Modifier

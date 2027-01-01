@@ -232,9 +232,11 @@ fun EditScheduledMessageDialog(
         Surface(shape = RoundedCornerShape(28.dp)) {
             Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text = title, style = ElementTheme.typography.fontHeadingSmMedium)
+                ScheduledFiles(message.files)
                 TextField(
                     state = text,
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 8),
+                    placeholder = if (message.files.isEmpty()) null else "Add a caption",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
@@ -264,7 +266,7 @@ fun EditScheduledMessageDialog(
                     val body = text.text.toString().trim()
                     TextButton(
                         text = "Save",
-                        enabled = body.isNotEmpty() && (body != message.body || sendAt != message.sendAtMillis),
+                        enabled = (body.isNotEmpty() || message.files.isNotEmpty()) && (body != message.body || sendAt != message.sendAtMillis),
                         onClick = { onSave(body, sendAt) },
                     )
                 }
