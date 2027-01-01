@@ -14,6 +14,8 @@ import io.element.android.features.messages.impl.crypto.sendfailure.resolve.Reso
 import io.element.android.features.messages.impl.timeline.components.MessageShieldData
 import io.element.android.features.messages.impl.timeline.model.NewEventState
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemGalleryContent
+import io.element.android.features.messages.impl.timeline.model.event.fileCount
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogState
 import io.element.android.features.messages.impl.typing.TypingNotificationState
 import io.element.android.features.roomcall.api.RoomCallState
@@ -23,7 +25,6 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.time.Duration
 
@@ -121,8 +122,15 @@ sealed interface JumpToUnreadState {
 val TimelineState.isSelectionModeActive: Boolean
     get() = selectionState is SelectionState.Active
 
+/** How many messages are selected or, to share them, how many files: an album is one message. */
 val TimelineState.selectedCount: Int
-    get() = (selectionState as? SelectionState.Active)?.selectedEventIds?.size ?: 0
+    get() {
+        val selection = selectionState as? SelectionState.Active ?: return 0
+        return when (selection.action) {
+            SelectionAction.Forward -> selection.selectedEventIds.size
+            SelectionAction.Share -> selectedEvents().sumOf { it.content.fileCount() }
+        }
+    }
 
 fun TimelineState.isSelected(item: TimelineItem): Boolean {
     val selection = selectionState as? SelectionState.Active ?: return false
@@ -149,13 +157,17 @@ fun TimelineState.canSelect(item: TimelineItem): Boolean {
  * The selected event ids, sorted from the oldest to the most recent one, as they appear in the timeline.
  * The selection itself is stored as a set, in the order the events were tapped, which is not necessarily the order they must be acted on.
  */
-fun TimelineState.selectedEventIdsInTimelineOrder(): ImmutableList<EventId> {
-    val selectedEventIds = (selectionState as? SelectionState.Active)?.selectedEventIds ?: return persistentListOf()
+fun TimelineState.selectedEventIdsInTimelineOrder(): ImmutableList<EventId> = selectedEvents()
+    // Photos sent together as messages of their own are shown as one album.
+    .flatMap { event -> (event.content as? TimelineItemGalleryContent)?.albumEventIds?.ifEmpty { null } ?: listOfNotNull(event.eventId) }
+    .toImmutableList()
+
+/** The selected events, sorted like [selectedEventIdsInTimelineOrder]. */
+fun TimelineState.selectedEvents(): List<TimelineItem.Event> {
+    val selectedEventIds = (selectionState as? SelectionState.Active)?.selectedEventIds ?: return emptyList()
     return timelineItems
         .filterIsInstance<TimelineItem.Event>()
-        .mapNotNull { it.eventId }
-        .filter { it in selectedEventIds }
+        .filter { it.eventId in selectedEventIds }
         // Most recent item is first in the timeline, so reverse the result.
         .reversed()
-        .toImmutableList()
 }

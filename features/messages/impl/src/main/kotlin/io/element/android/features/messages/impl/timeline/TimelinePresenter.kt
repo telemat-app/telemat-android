@@ -312,7 +312,7 @@ class TimelinePresenter(
                     selectionState.value = when {
                         // Deselecting the last event does not exit selection mode: it is only left explicitly, as on iOS.
                         event.eventId in selected -> current.deselect(setOf(event.eventId))
-                        selected.size >= MAX_SELECTION_COUNT -> {
+                        selected.size >= current.action.maxCount -> {
                             snackbarDispatcher.post(SnackbarMessage(R.string.screen_room_maximum_messages_selected))
                             current
                         }

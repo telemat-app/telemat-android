@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -34,6 +35,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -44,8 +47,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,19 +72,23 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.aliasScreenTitle
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.LinearProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.SegmentedButton
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
 import io.element.android.libraries.designsystem.utils.snackbar.rememberSnackbarHostState
+import io.element.android.libraries.matrix.api.core.UniqueId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopContentValidationState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.collectOverallState
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchView
 import io.element.android.libraries.mediaviewer.impl.R
 import io.element.android.libraries.mediaviewer.impl.details.MediaBottomSheetState
 import io.element.android.libraries.mediaviewer.impl.details.MediaDeleteConfirmationBottomSheet
@@ -94,9 +104,14 @@ import io.element.android.libraries.mediaviewer.impl.gallery.ui.VideoItemView
 import io.element.android.libraries.mediaviewer.impl.gallery.ui.VoiceItemView
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
 import io.element.android.libraries.mediaviewer.impl.model.MediaItem
+import io.element.android.libraries.mediaviewer.impl.model.eventId
 import io.element.android.libraries.mediaviewer.impl.model.id
+import io.element.android.libraries.mediaviewer.impl.model.mediaInfo
+import io.element.android.libraries.ui.strings.CommonPlurals
+import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 
 @Composable
 fun MediaGalleryView(
@@ -106,11 +121,18 @@ fun MediaGalleryView(
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
-    BackHandler { onBackClick() }
+    BackHandler {
+        if (state.selection == null) onBackClick() else state.eventSink(MediaGalleryEvent.EndSelection)
+    }
+    FileBatchView(state.fileBatchState)
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
+            if (state.selection != null) {
+                SelectionTopBar(selectedCount = state.selection.size, eventSink = state.eventSink)
+                return@Scaffold
+            }
             TopAppBar(
                 title = {
                     Text(
@@ -127,6 +149,15 @@ fun MediaGalleryView(
                     BackButton(
                         onClick = onBackClick,
                     )
+                },
+                actions = {
+                    val hasItems = state.groupedMediaItems.dataOrNull()?.getItems(state.mode).orEmpty().any { it is MediaItem.Event }
+                    if (hasItems) {
+                        TextButton(
+                            text = stringResource(R.string.screen_media_browser_select),
+                            onClick = { state.eventSink(MediaGalleryEvent.StartSelection()) },
+                        )
+                    }
                 },
             )
         },
@@ -194,6 +225,13 @@ fun MediaGalleryView(
                 onOpenWith = { eventId ->
                     state.eventSink(MediaGalleryEvent.OpenWith(eventId))
                 },
+                onSelect = {
+                    // The files of one album have the same event.
+                    val item = state.groupedMediaItems.dataOrNull()?.getItems(state.mode).orEmpty()
+                        .filterIsInstance<MediaItem.Event>()
+                        .firstOrNull { it.eventId() == bottomSheetState.eventId && it.mediaInfo() == bottomSheetState.mediaInfo }
+                    state.eventSink(MediaGalleryEvent.StartSelection(item))
+                },
                 onDelete = { eventId ->
                     state.eventSink(
                         MediaGalleryEvent.ConfirmDelete(
@@ -244,11 +282,13 @@ private fun MediaGalleryPage(
                 when (mode) {
                     MediaGalleryMode.Images -> MediaGalleryImages(
                         imagesAndVideos = groupedMediaItems.data.imageAndVideoItems,
+                        selection = state.selection,
                         eventSink = state.eventSink,
                         onItemClick = onItemClick,
                     )
                     MediaGalleryMode.Files -> MediaGalleryFiles(
                         files = groupedMediaItems.data.fileItems,
+                        selection = state.selection,
                         eventSink = state.eventSink,
                         onItemClick = onItemClick,
                     )
@@ -280,6 +320,7 @@ private fun AsyncData<GroupedMediaItems>.isLoadingItems(mode: MediaGalleryMode):
 @Composable
 private fun MediaGalleryImages(
     imagesAndVideos: ImmutableList<MediaItem>,
+    selection: ImmutableSet<UniqueId>?,
     eventSink: (MediaGalleryEvent) -> Unit,
     onItemClick: (MediaItem.Event) -> Unit,
 ) {
@@ -292,6 +333,7 @@ private fun MediaGalleryImages(
     } else {
         MediaGalleryImageGrid(
             imagesAndVideos = imagesAndVideos,
+            selection = selection,
             eventSink = eventSink,
             onItemClick = onItemClick,
         )
@@ -301,6 +343,7 @@ private fun MediaGalleryImages(
 @Composable
 private fun MediaGalleryFiles(
     files: ImmutableList<MediaItem>,
+    selection: ImmutableSet<UniqueId>?,
     eventSink: (MediaGalleryEvent) -> Unit,
     onItemClick: (MediaItem.Event) -> Unit,
 ) {
@@ -313,6 +356,7 @@ private fun MediaGalleryFiles(
     } else {
         MediaGalleryFilesList(
             files = files,
+            selection = selection,
             eventSink = eventSink,
             onItemClick = onItemClick,
         )
@@ -322,6 +366,7 @@ private fun MediaGalleryFiles(
 @Composable
 private fun MediaGalleryFilesList(
     files: ImmutableList<MediaItem>,
+    selection: ImmutableSet<UniqueId>?,
     eventSink: (MediaGalleryEvent) -> Unit,
     onItemClick: (MediaItem.Event) -> Unit,
 ) {
@@ -344,35 +389,38 @@ private fun MediaGalleryFilesList(
             }
             val contentValidationValue by contentValidationState.collectOverallState()
             when (item) {
-                is MediaItem.File -> FileItemView(
-                    modifier = Modifier.animateItem(),
-                    file = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        eventSink(MediaGalleryEvent.OpenInfo(item))
-                    },
-                    contentValidationState = contentValidationValue,
-                )
-                is MediaItem.Audio -> AudioItemView(
-                    modifier = Modifier.animateItem(),
-                    audio = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        eventSink(MediaGalleryEvent.OpenInfo(item))
-                    },
-                    contentValidationValue = contentValidationValue,
-                )
-                is MediaItem.Voice -> {
-                    val presenter: Presenter<VoiceMessageState> = presenterFactories.rememberPresenter(item)
-                    VoiceItemView(
-                        modifier = Modifier.animateItem(),
-                        state = presenter.present(),
-                        voice = item,
+                is MediaItem.File -> SelectableFile(item, selection, eventSink, Modifier.animateItem()) {
+                    FileItemView(
+                        file = item,
+                        onClick = { onItemClick(item) },
+                        onLongClick = {
+                            eventSink(MediaGalleryEvent.OpenInfo(item))
+                        },
+                        contentValidationState = contentValidationValue,
+                    )
+                }
+                is MediaItem.Audio -> SelectableFile(item, selection, eventSink, Modifier.animateItem()) {
+                    AudioItemView(
+                        audio = item,
+                        onClick = { onItemClick(item) },
                         onLongClick = {
                             eventSink(MediaGalleryEvent.OpenInfo(item))
                         },
                         contentValidationValue = contentValidationValue,
                     )
+                }
+                is MediaItem.Voice -> {
+                    val presenter: Presenter<VoiceMessageState> = presenterFactories.rememberPresenter(item)
+                    SelectableFile(item, selection, eventSink, Modifier.animateItem()) {
+                        VoiceItemView(
+                            state = presenter.present(),
+                            voice = item,
+                            onLongClick = {
+                                eventSink(MediaGalleryEvent.OpenInfo(item))
+                            },
+                            contentValidationValue = contentValidationValue,
+                        )
+                    }
                 }
                 is MediaItem.Image,
                 is MediaItem.Video -> {
@@ -395,6 +443,7 @@ private fun MediaGalleryFilesList(
 @Composable
 private fun MediaGalleryImageGrid(
     imagesAndVideos: ImmutableList<MediaItem>,
+    selection: ImmutableSet<UniqueId>?,
     eventSink: (MediaGalleryEvent) -> Unit,
     onItemClick: (MediaItem.Event) -> Unit,
 ) {
@@ -475,22 +524,26 @@ private fun MediaGalleryImageGrid(
                 is MediaItem.File -> {
                     // Should not happen
                 }
-                is MediaItem.Image -> ImageItemView(
-                    modifier = blurHashBackgroundModifier.animateItem(),
-                    image = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        eventSink(MediaGalleryEvent.OpenInfo(item))
-                    },
-                )
-                is MediaItem.Video -> VideoItemView(
-                    modifier = blurHashBackgroundModifier.animateItem(),
-                    video = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        eventSink(MediaGalleryEvent.OpenInfo(item))
-                    },
-                )
+                is MediaItem.Image -> SelectableTile(item, selection, eventSink, Modifier.animateItem()) {
+                    ImageItemView(
+                        modifier = blurHashBackgroundModifier,
+                        image = item,
+                        onClick = { onItemClick(item) },
+                        onLongClick = {
+                            eventSink(MediaGalleryEvent.OpenInfo(item))
+                        },
+                    )
+                }
+                is MediaItem.Video -> SelectableTile(item, selection, eventSink, Modifier.animateItem()) {
+                    VideoItemView(
+                        modifier = blurHashBackgroundModifier,
+                        video = item,
+                        onClick = { onItemClick(item) },
+                        onLongClick = {
+                            eventSink(MediaGalleryEvent.OpenInfo(item))
+                        },
+                    )
+                }
                 is MediaItem.DateSeparator -> DateItemView(
                     modifier = Modifier.animateItem(),
                     item = item,
@@ -503,6 +556,111 @@ private fun MediaGalleryImageGrid(
             }
         }
     }
+}
+
+@Composable
+private fun SelectionTopBar(
+    selectedCount: Int,
+    eventSink: (MediaGalleryEvent) -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Text(
+                modifier = Modifier.semantics { heading() },
+                text = pluralStringResource(CommonPlurals.common_selected_count, selectedCount, selectedCount),
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = { eventSink(MediaGalleryEvent.EndSelection) }) {
+                Icon(imageVector = CompoundIcons.Close(), contentDescription = stringResource(CommonStrings.action_close))
+            }
+        },
+        actions = {
+            IconButton(onClick = { eventSink(MediaGalleryEvent.SaveSelection) }, enabled = selectedCount > 0) {
+                Icon(imageVector = CompoundIcons.Download(), contentDescription = stringResource(CommonStrings.action_download))
+            }
+            IconButton(onClick = { eventSink(MediaGalleryEvent.ShareSelection) }, enabled = selectedCount > 0) {
+                Icon(imageVector = CompoundIcons.ShareAndroid(), contentDescription = stringResource(CommonStrings.action_share))
+            }
+        },
+    )
+}
+
+/** A photo or a video, with its tick while choosing. */
+@Composable
+private fun SelectableTile(
+    item: MediaItem.Event,
+    selection: ImmutableSet<UniqueId>?,
+    eventSink: (MediaGalleryEvent) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier) {
+        content()
+        if (selection != null) {
+            val isSelected = item.id() in selection
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(if (isSelected) Color.Black.copy(alpha = 0.4f) else Color.Transparent)
+                    .toggleable(value = isSelected, role = Role.Checkbox) { eventSink(MediaGalleryEvent.ToggleSelection(item)) },
+            ) {
+                SelectionTick(
+                    isSelected = isSelected,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp),
+                )
+            }
+        }
+    }
+}
+
+/** A file, with its tick while choosing. */
+@Composable
+private fun SelectableFile(
+    item: MediaItem.Event,
+    selection: ImmutableSet<UniqueId>?,
+    eventSink: (MediaGalleryEvent) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selection != null) {
+                SelectionTick(
+                    isSelected = item.id() in selection,
+                    modifier = Modifier.padding(start = 16.dp),
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                content()
+            }
+        }
+        if (selection != null) {
+            // Over the file, so that a tap anywhere on it chooses it instead of opening it.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .toggleable(value = item.id() in selection, role = Role.Checkbox) { eventSink(MediaGalleryEvent.ToggleSelection(item)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectionTick(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Icon(
+        modifier = modifier
+            .size(24.dp)
+            .background(if (isSelected) Color.White else Color.Black.copy(alpha = 0.2f), CircleShape),
+        imageVector = if (isSelected) CompoundIcons.CheckCircleSolid() else CompoundIcons.Circle(),
+        tint = if (isSelected) ElementTheme.colors.iconAccentPrimary else Color.White,
+        contentDescription = null,
+    )
 }
 
 @Composable

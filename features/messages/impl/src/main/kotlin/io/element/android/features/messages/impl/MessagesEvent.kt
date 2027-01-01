@@ -29,6 +29,9 @@ sealed interface MessagesEvent {
     data object MarkAsFullyReadAndExit : MessagesEvent
     data object ConfirmSelectionAction : MessagesEvent
 
+    /** Save the selected messages' files to the device. */
+    data object SaveSelection : MessagesEvent
+
     /** Mark the chat as read after all, see [AnonymousViewing]. */
     data object EndAnonymousViewing : MessagesEvent
 

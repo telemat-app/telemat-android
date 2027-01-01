@@ -118,6 +118,7 @@ private fun List<TimelineItem.Event>.toGallery(): TimelineItem.Event {
         captionTree = captionTree,
         isEdited = false,
         items = chronological.mapNotNull { it.content.toGalleryItem() }.toImmutableList(),
+        albumEventIds = chronological.mapNotNull { it.eventId }.toImmutableList(),
     )
     // The album starts its sender's group if its oldest item did, and ends it if its newest item did.
     val startsGroup = oldest.groupPosition.isNew()

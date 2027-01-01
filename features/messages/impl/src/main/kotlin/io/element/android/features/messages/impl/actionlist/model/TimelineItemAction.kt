@@ -21,6 +21,7 @@ enum class TimelineItemAction(
 ) {
     ViewInTimeline(CommonStrings.action_view_in_timeline, CompoundDrawables.ic_compound_visibility_on),
     Forward(CommonStrings.action_forward, CompoundDrawables.ic_compound_forward),
+    Share(CommonStrings.action_share, CompoundDrawables.ic_compound_share_android),
     CopyText(CommonStrings.action_copy_text, CompoundDrawables.ic_compound_copy),
     CopyCaption(CommonStrings.action_copy_caption, CompoundDrawables.ic_compound_copy),
     CopyLink(CommonStrings.action_copy_link_to_message, CompoundDrawables.ic_compound_link),

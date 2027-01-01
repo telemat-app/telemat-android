@@ -8,6 +8,7 @@
 package io.element.android.features.messages.impl.timeline
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.messages.impl.timeline.components.event.aTimelineItemGalleryContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemRedactedContent
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
@@ -51,6 +52,19 @@ class TimelineStateTest {
             selectionState = SelectionState.Active(SelectionAction.Forward, persistentSetOf(AN_EVENT_ID_2, AN_EVENT_ID_3)),
         )
         assertThat(state.selectedEventIdsInTimelineOrder()).containsExactly(AN_EVENT_ID_2)
+    }
+
+    @Test
+    fun `selectedEventIdsInTimelineOrder - an album of several messages is all of them`() {
+        val album = aTimelineItemEvent(
+            eventId = AN_EVENT_ID,
+            content = aTimelineItemGalleryContent().copy(albumEventIds = persistentListOf(AN_EVENT_ID, AN_EVENT_ID_2)),
+        )
+        val state = aTimelineState(
+            timelineItems = persistentListOf(album),
+            selectionState = SelectionState.Active(SelectionAction.Forward, persistentSetOf(AN_EVENT_ID)),
+        )
+        assertThat(state.selectedEventIdsInTimelineOrder()).containsExactly(AN_EVENT_ID, AN_EVENT_ID_2).inOrder()
     }
 
     @Test

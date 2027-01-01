@@ -10,9 +10,13 @@ package io.element.android.libraries.mediaviewer.impl.gallery
 
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
+import io.element.android.libraries.matrix.api.core.UniqueId
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchState
+import io.element.android.libraries.mediaviewer.api.batch.aFileBatchState
 import io.element.android.libraries.mediaviewer.impl.R
 import io.element.android.libraries.mediaviewer.impl.details.MediaBottomSheetState
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
+import kotlinx.collections.immutable.ImmutableSet
 
 data class MediaGalleryState(
     val roomName: String,
@@ -20,6 +24,9 @@ data class MediaGalleryState(
     val groupedMediaItems: AsyncData<GroupedMediaItems>,
     val mediaBottomSheetState: MediaBottomSheetState,
     val snackbarMessage: SnackbarMessage?,
+    /** The chosen files, null when not choosing. */
+    val selection: ImmutableSet<UniqueId>? = null,
+    val fileBatchState: FileBatchState = aFileBatchState(),
     val eventSink: (MediaGalleryEvent) -> Unit,
 )
 

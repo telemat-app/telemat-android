@@ -17,5 +17,7 @@ android {
 dependencies {
     implementation(projects.libraries.core)
     implementation(projects.libraries.architecture)
+    implementation(projects.libraries.designsystem)
     implementation(projects.libraries.matrix.api)
+    implementation(projects.libraries.uiStrings)
 }

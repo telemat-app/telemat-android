@@ -20,6 +20,7 @@ class TimelineItemActionComparator : Comparator<TimelineItemAction> {
         TimelineItemAction.Reply,
         TimelineItemAction.ReplyInThread,
         TimelineItemAction.Forward,
+        TimelineItemAction.Share,
         TimelineItemAction.RemindMe,
         TimelineItemAction.Translate,
         TimelineItemAction.HideTranslation,

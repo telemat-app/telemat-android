@@ -30,6 +30,13 @@ sealed interface MediaGalleryEvent {
         val thumbnailSource: MediaSource?,
     ) : MediaGalleryEvent
 
+    /** Start choosing several files to share or save, with [mediaItem] as the first one if it's given. */
+    data class StartSelection(val mediaItem: MediaItem.Event? = null) : MediaGalleryEvent
+    data class ToggleSelection(val mediaItem: MediaItem.Event) : MediaGalleryEvent
+    data object EndSelection : MediaGalleryEvent
+    data object ShareSelection : MediaGalleryEvent
+    data object SaveSelection : MediaGalleryEvent
+
     data object CloseBottomSheet : MediaGalleryEvent
     data class Delete(val eventId: EventId) : MediaGalleryEvent
 }

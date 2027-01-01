@@ -38,6 +38,7 @@ fun SelectionModeTopBar(
     action: SelectionAction,
     onCancelClick: () -> Unit,
     onConfirmClick: () -> Unit,
+    onSaveClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val a11ySelectedCount = pluralStringResource(R.plurals.screen_room_selection_count, selectedCount, selectedCount)
@@ -61,6 +62,17 @@ fun SelectionModeTopBar(
             }
         },
         actions = {
+            if (action == SelectionAction.Share) {
+                IconButton(
+                    onClick = onSaveClick,
+                    enabled = selectedCount > 0,
+                ) {
+                    Icon(
+                        imageVector = CompoundIcons.Download(),
+                        contentDescription = stringResource(CommonStrings.action_download),
+                    )
+                }
+            }
             IconButton(
                 onClick = onConfirmClick,
                 enabled = selectedCount > 0,
@@ -84,6 +96,7 @@ internal fun SelectionModeTopBarPreview(
         action = SelectionAction.Forward,
         onCancelClick = {},
         onConfirmClick = {},
+        onSaveClick = {},
     )
 }
 

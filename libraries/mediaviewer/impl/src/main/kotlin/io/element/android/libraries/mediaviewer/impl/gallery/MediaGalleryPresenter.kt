@@ -29,9 +29,14 @@ import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatch
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.UniqueId
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
+import io.element.android.libraries.mediaviewer.api.batch.BatchFile
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchEvent
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchState
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchTarget
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import io.element.android.libraries.mediaviewer.api.local.LocalMediaFactory
 import io.element.android.libraries.mediaviewer.impl.datasource.MediaGalleryDataSource
@@ -41,15 +46,21 @@ import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
 import io.element.android.libraries.mediaviewer.impl.model.MediaItem
 import io.element.android.libraries.mediaviewer.impl.model.MediaPermissions
 import io.element.android.libraries.mediaviewer.impl.model.eventId
+import io.element.android.libraries.mediaviewer.impl.model.id
 import io.element.android.libraries.mediaviewer.impl.model.mediaInfo
 import io.element.android.libraries.mediaviewer.impl.model.mediaPermissions
 import io.element.android.libraries.mediaviewer.impl.model.mediaSource
 import io.element.android.libraries.mediaviewer.impl.model.thumbnailSource
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+
+/** How many files can be chosen at once. */
+private const val MAX_SELECTION_COUNT = 100
 
 @AssistedInject
 class MediaGalleryPresenter(
@@ -61,6 +72,7 @@ class MediaGalleryPresenter(
     private val localMediaActions: LocalMediaActions,
     private val snackbarDispatcher: SnackbarDispatcher,
     private val contentScannerService: ContentScannerService,
+    private val fileBatchPresenter: Presenter<FileBatchState>,
 ) : Presenter<MediaGalleryState> {
     @AssistedFactory
     interface Factory {
@@ -99,6 +111,24 @@ class MediaGalleryPresenter(
 
         val permissions by room.permissionsAsState(MediaPermissions.DEFAULT) { perms ->
             perms.mediaPermissions()
+        }
+
+        // Kept apart from the items: older ones are loaded, and others arrive, while choosing.
+        var selection by remember { mutableStateOf<ImmutableSet<UniqueId>?>(null) }
+        val fileBatchState = fileBatchPresenter.present()
+
+        fun startBatch(target: FileBatchTarget) {
+            val selected = groupedMediaItems.dataOrNull()?.allEvents().orEmpty()
+                .filter { it.id() in selection.orEmpty() }
+                // The most recent is the first in the gallery.
+                .reversed()
+            fileBatchState.eventSink(
+                FileBatchEvent.Start(
+                    files = selected.map { BatchFile(it.mediaSource(), it.mediaInfo().filename, it.mediaInfo().mimeType) },
+                    target = target,
+                    onDone = { selection = null },
+                )
+            )
         }
 
         val snackbarMessage by snackbarDispatcher.collectSnackbarMessageAsState()
@@ -169,6 +199,25 @@ class MediaGalleryPresenter(
                         thumbnailSource = event.thumbnailSource,
                     )
                 }
+                is MediaGalleryEvent.StartSelection -> {
+                    mediaBottomSheetState = MediaBottomSheetState.Hidden
+                    selection = setOfNotNull(event.mediaItem?.id()).toImmutableSet()
+                }
+                is MediaGalleryEvent.ToggleSelection -> {
+                    val id = event.mediaItem.id()
+                    val selected = selection ?: return
+                    selection = when {
+                        id in selected -> selected - id
+                        selected.size >= MAX_SELECTION_COUNT -> {
+                            snackbarDispatcher.post(SnackbarMessage(text = "You can choose up to $MAX_SELECTION_COUNT files at once"))
+                            selected
+                        }
+                        else -> selected + id
+                    }.toImmutableSet()
+                }
+                MediaGalleryEvent.EndSelection -> selection = null
+                MediaGalleryEvent.ShareSelection -> startBatch(FileBatchTarget.Share)
+                MediaGalleryEvent.SaveSelection -> startBatch(FileBatchTarget.Save)
                 MediaGalleryEvent.CloseBottomSheet -> {
                     mediaBottomSheetState = MediaBottomSheetState.Hidden
                 }
@@ -181,6 +230,8 @@ class MediaGalleryPresenter(
             groupedMediaItems = groupedMediaItems,
             mediaBottomSheetState = mediaBottomSheetState,
             snackbarMessage = snackbarMessage,
+            selection = selection,
+            fileBatchState = fileBatchState,
             eventSink = ::handleEvent,
         )
     }
@@ -264,6 +315,7 @@ private fun GroupedMediaItems?.find(eventId: EventId?): MediaItem.Event? {
     if (this == null || eventId == null) {
         return null
     }
-    return (imageAndVideoItems + fileItems).filterIsInstance<MediaItem.Event>()
-        .firstOrNull { it.eventId() == eventId }
+    return allEvents().firstOrNull { it.eventId() == eventId }
 }
+
+private fun GroupedMediaItems.allEvents(): List<MediaItem.Event> = (imageAndVideoItems + fileItems).filterIsInstance<MediaItem.Event>()

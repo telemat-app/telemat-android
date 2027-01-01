@@ -13,13 +13,12 @@ import androidx.compose.runtime.Immutable
 import io.element.android.compound.R
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.event.canBeForwarded
+import io.element.android.features.messages.impl.timeline.model.event.hasFiles
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableSet
 
-/** Maximum number of messages that can be selected at once. */
-const val MAX_SELECTION_COUNT = 10
 
 @Immutable
 sealed interface SelectionState {
@@ -38,9 +37,14 @@ sealed interface SelectionState {
 
 /**
  * An action which can be performed on several timeline events at once, and which selection mode can be entered for.
+ *
+ * @property maxCount the most messages that can be selected for it at once.
  */
-enum class SelectionAction(@field:StringRes val titleRes: Int, @field:DrawableRes val iconRes: Int) {
-    Forward(CommonStrings.action_forward, R.drawable.ic_compound_forward),
+enum class SelectionAction(@field:StringRes val titleRes: Int, @field:DrawableRes val iconRes: Int, val maxCount: Int) {
+    Forward(CommonStrings.action_forward, R.drawable.ic_compound_forward, maxCount = 10),
+
+    /** Sharing the messages' files with another app, or saving them. */
+    Share(CommonStrings.action_share, R.drawable.ic_compound_share_android, maxCount = 100),
 }
 
 /**
@@ -49,6 +53,7 @@ enum class SelectionAction(@field:StringRes val titleRes: Int, @field:DrawableRe
  */
 fun SelectionAction.canApplyTo(event: TimelineItem.Event): Boolean = when (this) {
     SelectionAction.Forward -> event.isRemote && event.content.canBeForwarded()
+    SelectionAction.Share -> event.isRemote && event.content.hasFiles()
 }
 
 /**

@@ -158,6 +158,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSen
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchView
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -316,6 +317,9 @@ fun MessagesView(
                                 },
                                 onConfirmClick = {
                                     state.eventSink(MessagesEvent.ConfirmSelectionAction)
+                                },
+                                onSaveClick = {
+                                    state.eventSink(MessagesEvent.SaveSelection)
                                 },
                             )
                         }
@@ -530,6 +534,7 @@ fun MessagesView(
         onUserDataClick = onUserDataClick,
     )
     ReinviteDialog(state = state)
+    FileBatchView(state.fileBatchState)
     LinkView(
         onLinkValid = { link ->
             onLinkClick(link.url, false)

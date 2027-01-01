@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_batch_downloading">Downloading %1$d of %2$d…</string>
+    <plurals name="file_batch_saved">
+        <item quantity="one">%1$d file saved to Downloads</item>
+        <item quantity="other">%1$d files saved to Downloads</item>
+    </plurals>
+    <plurals name="file_batch_failed">
+        <item quantity="one">%1$d of %2$d files couldn\'t be downloaded. Check your connection, or go on without it.</item>
+        <item quantity="other">%1$d of %2$d files couldn\'t be downloaded. Check your connection, or go on without them.</item>
+    </plurals>
+    <string name="file_batch_all_failed">Nothing could be downloaded. Check your connection.</string>
+    <string name="file_batch_save_failed">Couldn\'t save the files. Check that there\'s enough space.</string>
+    <string name="file_batch_go_on">Go on without</string>
+</resources>

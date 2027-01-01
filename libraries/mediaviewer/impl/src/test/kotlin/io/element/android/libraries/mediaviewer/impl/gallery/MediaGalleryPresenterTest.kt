@@ -17,6 +17,7 @@ import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.UniqueId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
@@ -29,10 +30,13 @@ import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchEvent
+import io.element.android.libraries.mediaviewer.api.batch.aFileBatchState
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import io.element.android.libraries.mediaviewer.impl.datasource.FakeMediaGalleryDataSource
 import io.element.android.libraries.mediaviewer.impl.datasource.MediaGalleryDataSource
 import io.element.android.libraries.mediaviewer.impl.details.MediaBottomSheetState
+import io.element.android.libraries.mediaviewer.impl.gallery.aGroupedMediaItems
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemImage
 import io.element.android.libraries.mediaviewer.test.FakeLocalMediaActions
 import io.element.android.libraries.mediaviewer.test.FakeLocalMediaFactory
@@ -42,6 +46,7 @@ import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -510,6 +515,33 @@ class MediaGalleryPresenterTest {
         }
     }
 
+    @Test
+    fun `present - chosen files are shared from the oldest, and the choice ends once they are`() = runTest {
+        val first = aMediaItemImage(id = UniqueId("1"), mediaSourceUrl = "older")
+        val second = aMediaItemImage(id = UniqueId("2"), mediaSourceUrl = "newer")
+        val batches = mutableListOf<FileBatchEvent>()
+        val presenter = createMediaGalleryPresenter(
+            fileBatchEventSink = { batches.add(it) },
+            mediaGalleryDataSource = FakeMediaGalleryDataSource(startLambda = { }).apply {
+                emitGroupedMediaItems(AsyncData.Success(aGroupedMediaItems(imageAndVideoItems = persistentListOf(second, first))))
+            },
+        )
+        presenter.test {
+            skipItems(1)
+            val initialState = awaitItem()
+            assertThat(initialState.selection).isNull()
+            initialState.eventSink(MediaGalleryEvent.StartSelection(second))
+            awaitItem().eventSink(MediaGalleryEvent.ToggleSelection(first))
+            val selecting = awaitItem()
+            assertThat(selecting.selection).containsExactly(UniqueId("1"), UniqueId("2"))
+            selecting.eventSink(MediaGalleryEvent.ShareSelection)
+            val batch = batches.single() as FileBatchEvent.Start
+            assertThat(batch.files.map { it.source.safeUrl }).containsExactly("older", "newer").inOrder()
+            batch.onDone()
+            assertThat(awaitItem().selection).isNull()
+        }
+    }
+
     private suspend fun <T> ReceiveTurbine<T>.awaitFirstItem(): T {
         return awaitItem()
     }
@@ -522,6 +554,7 @@ class MediaGalleryPresenterTest {
         localMediaActions: FakeLocalMediaActions = FakeLocalMediaActions(),
         snackbarDispatcher: SnackbarDispatcher = SnackbarDispatcher(),
         navigator: MediaGalleryNavigator = FakeMediaGalleryNavigator(),
+        fileBatchEventSink: (FileBatchEvent) -> Unit = {},
         room: JoinedRoom = FakeJoinedRoom(
             liveTimeline = FakeTimeline(),
         ),
@@ -535,6 +568,7 @@ class MediaGalleryPresenterTest {
             localMediaActions = localMediaActions,
             snackbarDispatcher = snackbarDispatcher,
             contentScannerService = { _, _ -> },
+            fileBatchPresenter = { aFileBatchState(eventSink = fileBatchEventSink) },
         )
     }
 }

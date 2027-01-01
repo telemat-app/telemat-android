@@ -31,6 +31,8 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.room.tombstone.SuccessorRoom
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchState
+import io.element.android.libraries.mediaviewer.api.batch.aFileBatchState
 import kotlinx.collections.immutable.ImmutableList
 
 data class MessagesState(
@@ -73,6 +75,7 @@ data class MessagesState(
     val threads: Threads,
     val showLiveLocationShareBanner: Boolean,
     val redactEventAction: AsyncAction<Unit>,
+    val fileBatchState: FileBatchState = aFileBatchState(),
     val eventSink: (MessagesEvent) -> Unit
 ) {
     val isTombstoned = successorRoom != null

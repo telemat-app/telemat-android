@@ -66,6 +66,8 @@ fun MediaDetailsBottomSheet(
     onDelete: (EventId) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Starts choosing several files with this one, from the gallery. */
+    onSelect: () -> Unit = {},
 ) {
     ModalBottomSheet(
         modifier = modifier,
@@ -126,6 +128,11 @@ fun MediaDetailsBottomSheet(
                     }
                 )
                 if (state.fromGallery) {
+                    ListItem(
+                        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.CheckCircle())),
+                        content = { Text(stringResource(R.string.screen_media_browser_select)) },
+                        onClick = onSelect,
+                    )
                     ListItem(
                         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ShareAndroid())),
                         content = { Text(stringResource(CommonStrings.action_share)) },

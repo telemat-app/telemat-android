@@ -67,9 +67,11 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.captionOrNull
+import io.element.android.features.messages.impl.timeline.model.event.files
 import io.element.android.features.messages.impl.timeline.model.event.htmlCaptionOrNull
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
 import io.element.android.features.messages.impl.timeline.selectedEventIdsInTimelineOrder
+import io.element.android.features.messages.impl.timeline.selectedEvents
 import io.element.android.features.messages.impl.voicemessages.composer.DefaultVoiceMessageComposerPresenter
 import io.element.android.features.messages.impl.voicemessages.save.VoiceMessageSaver
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
@@ -113,6 +115,9 @@ import io.element.android.libraries.matrix.ui.messages.reply.map
 import io.element.android.libraries.matrix.ui.model.dmUserStatus
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.room.getDirectRoomMember
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchEvent
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchState
+import io.element.android.libraries.mediaviewer.api.batch.FileBatchTarget
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.analytics.api.AnalyticsService
@@ -166,6 +171,7 @@ class MessagesPresenter(
     private val voiceTranscriber: VoiceTranscriber,
     private val telematChat: TelematChat,
     private val voiceMessageSaver: VoiceMessageSaver,
+    private val fileBatchPresenter: Presenter<FileBatchState>,
     private val notificationSettingsService: NotificationSettingsService,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) : Presenter<MessagesState> {
@@ -210,6 +216,7 @@ class MessagesPresenter(
             value = isNativeChat(room.getMembers(limit = 10).getOrNull().orEmpty().map { it.userId.value })
         }
         val roomMemberModerationState = roomMemberModerationPresenter.present()
+        val fileBatchState = fileBatchPresenter.present()
         val threadsList by produceState(persistentListOf()) {
             room.threadsListService.subscribeToItemUpdates()
                 .onStart { room.threadsListService.paginate() }
@@ -319,9 +326,11 @@ class MessagesPresenter(
                             SelectionAction.Forward -> {
                                 navigator.forwardEvents(timelineState.selectedEventIdsInTimelineOrder())
                             }
+                            SelectionAction.Share -> fileBatchState.start(timelineState, FileBatchTarget.Share)
                         }
                     }
                 }
+                MessagesEvent.SaveSelection -> fileBatchState.start(timelineState, FileBatchTarget.Save)
                 is MessagesEvent.ConfirmRedact -> {
                     val confirming = redactEventAction.value as? MessagesState.ConfirmingRedaction
                     redactEventAction.value = AsyncAction.Uninitialized
@@ -428,9 +437,18 @@ class MessagesPresenter(
                 timelineState.timelineMode !is Timeline.Mode.Thread &&
                 !timelineState.isSelectionModeActive,
             redactEventAction = redactEventAction.value,
+            fileBatchState = fileBatchState,
             eventSink = ::handleEvent,
         )
     }
+
+    private fun FileBatchState.start(timelineState: TimelineState, target: FileBatchTarget) = eventSink(
+        FileBatchEvent.Start(
+            files = timelineState.selectedEvents().flatMap { it.files() },
+            target = target,
+            onDone = { timelineState.eventSink(TimelineEvent.ExitSelectionMode) },
+        )
+    )
 
     private fun RoomInfo.sharedHistoryIcon(): SharedHistoryIcon {
         if (isEncrypted == true) {
@@ -496,6 +514,10 @@ class MessagesPresenter(
             TimelineItemAction.Forward -> {
                 val eventId = targetEvent.eventId ?: return@launch
                 timelineState.eventSink(TimelineEvent.EnterSelectionMode(SelectionAction.Forward, eventId))
+            }
+            TimelineItemAction.Share -> {
+                val eventId = targetEvent.eventId ?: return@launch
+                timelineState.eventSink(TimelineEvent.EnterSelectionMode(SelectionAction.Share, eventId))
             }
             TimelineItemAction.ReportContent -> handleReportAction(targetEvent)
             TimelineItemAction.EndPoll -> handleEndPollAction(targetEvent, timelineState)
