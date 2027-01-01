@@ -62,6 +62,16 @@ private fun LeaveRoomConfirmationDialog(
     val defaultOnSubmitClick = { roomId: RoomId -> { eventSink(LeaveRoomEvent.LeaveRoom(roomId, needsConfirmation = false)) } }
     val defaultDismissAction = { eventSink(InternalLeaveRoomEvent.ResetState) }
     when (confirmation) {
+        is Confirmation.Bridged -> LeaveRoomConfirmationDialog(
+            text = "The chat and its messages are only removed from Telemat, on all your devices. Nothing changes on ${confirmation.network}: " +
+                "the chat stays there, and you stay in it.",
+            isDm = false,
+            title = "Remove from Telemat?",
+            submitText = "Remove",
+            onSubmitClick = defaultOnSubmitClick(confirmation.roomId),
+            onDismiss = defaultDismissAction,
+        )
+
         is Confirmation.Dm -> LeaveRoomConfirmationDialog(
             text = stringResource(R.string.leave_room_alert_private_subtitle),
             isDm = false,

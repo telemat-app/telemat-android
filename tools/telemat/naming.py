@@ -14,6 +14,11 @@ OUT = ROOT / "app/src/main/res/values/strings_telemat_naming.xml"
 WORDS = re.compile(r"\b(rooms?|subspaces?|spaces?)\b", re.IGNORECASE)
 # Making a room is making a group: people pick "New group" to get there.
 GROUP_KEYS = re.compile(r"^(screen_create_room_|action_create_a_room$|action_create_room$)")
+# Deleting a message is called the same everywhere, as on the web.
+FIXED = {
+    "common_message_removed": '"Message deleted"',
+    "screen_room_confirm_removal_title": '"Delete message?"',
+}
 PHRASES = [(re.compile(r"\bchat rooms\b", re.IGNORECASE), "chats")]
 
 
@@ -50,9 +55,9 @@ def main() -> None:
         for m in entry.finditer(source.read_text(encoding="utf-8")):
             if m.group(1):
                 name, body = m.group(2), m.group(3)
-                if not WORDS.search(body):
+                if name not in FIXED and not WORDS.search(body):
                     continue
-                xml = f"{m.group(1)}{rename(body, name)}{m.group(4)}"
+                xml = f"{m.group(1)}{FIXED.get(name) or rename(body, name)}{m.group(4)}"
             else:
                 name, body = m.group(6), m.group(7)
                 if not WORDS.search(body):

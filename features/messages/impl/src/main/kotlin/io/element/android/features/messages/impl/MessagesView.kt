@@ -94,6 +94,7 @@ import io.element.android.features.messages.impl.roundvideo.RoundVideoRecorder
 import io.element.android.features.messages.impl.roundvideo.SendingVideoMessages
 import io.element.android.features.messages.impl.telemat.LocalTelematChat
 import io.element.android.features.messages.impl.telemat.MessengerSwitcher
+import io.element.android.features.messages.impl.telemat.deletionExplained
 import io.element.android.features.messages.impl.timeline.FOCUS_ON_PINNED_EVENT_DEBOUNCE_DURATION_IN_MILLIS
 import io.element.android.features.messages.impl.timeline.SelectionAction
 import io.element.android.features.messages.impl.timeline.SelectionState
@@ -564,10 +565,11 @@ fun MessagesView(
     if (state.redactEventAction is MessagesState.ConfirmingRedaction) {
         TextFieldDialog(
             title = stringResource(R.string.screen_room_confirm_removal_title),
+            content = LocalTelematChat.current?.deletionExplained(),
             placeholder = stringResource(R.string.screen_room_confirm_removal_reason_placeholder),
             supportingText = stringResource(R.string.screen_room_confirm_removal_reason_supporting_text),
             value = null,
-            submitText = stringResource(CommonStrings.action_remove),
+            submitText = stringResource(CommonStrings.action_delete),
             destructiveSubmit = true,
             onSubmit = { reason -> state.eventSink(MessagesEvent.ConfirmRedact(reason)) },
             onDismissRequest = { state.eventSink(MessagesEvent.CancelRedact) },

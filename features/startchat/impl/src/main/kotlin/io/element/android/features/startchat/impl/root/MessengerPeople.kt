@@ -12,10 +12,10 @@ import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.accounts.BridgeApi
 import io.element.android.features.preferences.impl.accounts.BridgeContact
 import io.element.android.features.preferences.impl.accounts.BridgeGroupType
-import io.element.android.features.preferences.impl.accounts.NETWORKS
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
+import io.element.android.libraries.matrix.api.telemat.NETWORKS
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

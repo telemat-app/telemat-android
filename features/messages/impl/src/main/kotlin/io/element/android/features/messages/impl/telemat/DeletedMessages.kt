@@ -82,6 +82,13 @@ class DeletedMessages(
     /** The one being looked at. */
     val shown: StateFlow<EventId?> = _shown.asStateFlow()
 
+    /** Whether a copy of what's deleted now is kept. */
+    val isKeeping: Boolean
+        get() {
+            val isOnByDefault = service.isOnByDefault.value ?: return false
+            return client.telemat.settings.flow.value.keepDeleted ?: isOnByDefault
+        }
+
     suspend fun load() = service.refresh()
 
     fun show(eventId: EventId) {
@@ -109,6 +116,13 @@ class DeletedMessages(
             snackbarDispatcher.post(SnackbarMessage(messageResId = 0, text = text))
         }
     }
+}
+
+/** What deleting a message does, to ask before it. */
+internal fun TelematChat.deletionExplained(): String {
+    val where = person.network?.let { ", and on $it too, if it still allows that" }.orEmpty()
+    val kept = if (deletedMessages.isKeeping) " You can still see what it said, from its menu." else ""
+    return "It's deleted for everyone in the chat$where.$kept"
 }
 
 /** A deleted message as it was, which only the user sees, and can delete for good. */

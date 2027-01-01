@@ -220,6 +220,14 @@ fun PreferencesRootView(
                 }
             }
             PreferenceCategory(title = stringResource(R.string.screen_settings_section_help)) {
+                var showWhatsSynced by rememberSaveable { mutableStateOf(false) }
+                ListItem(
+                    content = { Text("What's synced") },
+                    supportingContent = { Text("Between your devices, and with your other messengers") },
+                    leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Restart())),
+                    onClick = { showWhatsSynced = true },
+                )
+                if (showWhatsSynced) WhatsSyncedSheet(onDismiss = { showWhatsSynced = false })
                 // Telemat: bug reports and ideas, to the people who run the server.
                 var showFeedback by rememberSaveable { mutableStateOf(false) }
                 ListItem(

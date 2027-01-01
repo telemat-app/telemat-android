@@ -8,13 +8,13 @@
 package io.element.android.features.messages.impl.timeline
 
 import androidx.compose.runtime.Immutable
-import io.element.android.features.messages.impl.telemat.bridgeOf
 import io.element.android.features.preferences.impl.accounts.Backfill
 import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.accounts.BridgeApi
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.telemat.bridgeOf
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

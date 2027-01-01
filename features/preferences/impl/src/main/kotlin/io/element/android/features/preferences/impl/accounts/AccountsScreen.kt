@@ -58,6 +58,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
+import io.element.android.libraries.matrix.api.telemat.NETWORKS
 import io.element.android.libraries.qrcode.QrCodeImage
 import kotlinx.coroutines.launch
 

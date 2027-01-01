@@ -21,6 +21,8 @@ data class InternalLeaveRoomState(
 
 @Immutable
 sealed interface Confirmation : AsyncAction.Confirming {
+    /** @param network the messenger the chat is bridged from, where it stays. */
+    data class Bridged(val roomId: RoomId, val network: String) : Confirmation
     data class Dm(val roomId: RoomId) : Confirmation
     data class Generic(val roomId: RoomId) : Confirmation
     data class PrivateRoom(val roomId: RoomId) : Confirmation

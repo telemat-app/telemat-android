@@ -19,6 +19,7 @@
     <string name="common_header_rooms">"Chats"</string>
     <string name="common_leaving_room">"Leaving chat"</string>
     <string name="common_leaving_space">"Leaving community"</string>
+    <string name="common_message_removed">"Message deleted"</string>
     <string name="common_no_room_name">"No chat name"</string>
     <string name="common_no_space_name">"No community name"</string>
     <string name="common_private_room">"Private chat"</string>
@@ -124,6 +125,7 @@ You can change this anytime in group settings."</string>
     <string name="screen_room_change_permissions_manage_space">"Manage community"</string>
     <string name="screen_room_change_permissions_manage_space_rooms">"Manage chats"</string>
     <string name="screen_room_change_role_confirm_demote_self_description">"You will not be able to undo this change as you are demoting yourself, if you are the last privileged user in the chat it will be impossible to regain privileges."</string>
+    <string name="screen_room_confirm_removal_title">"Delete message?"</string>
     <string name="screen_room_details_badge_public">"Public chat"</string>
     <string name="screen_room_details_edition_error_title">"Unable to update chat"</string>
     <string name="screen_room_details_error_muting">"Failed muting this chat, please try again."</string>

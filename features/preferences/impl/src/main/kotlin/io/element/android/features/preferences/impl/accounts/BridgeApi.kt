@@ -24,15 +24,6 @@ import java.util.concurrent.TimeUnit
 /** What the Accounts screen needs to reach the bridges: the homeserver and the user's token. */
 data class BridgeAccess(val homeserverUrl: String, val sessionId: SessionId, val tokens: HomeserverTokens)
 
-/** The messengers Telemat bridges, by the name the homeserver knows each bridge by. */
-val NETWORKS = listOf(
-    "telegram" to "Telegram",
-    "whatsapp" to "WhatsApp",
-    "instagram" to "Instagram",
-    "messenger" to "FB Messenger",
-    "signal" to "Signal",
-)
-
 enum class Backfill { More, Done, Unsupported }
 
 /**

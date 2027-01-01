@@ -25,6 +25,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.powerlevels.usersWithRole
+import io.element.android.libraries.matrix.api.telemat.bridgeOf
 import io.element.android.libraries.push.api.notifications.conversations.NotificationConversationService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -68,7 +69,9 @@ class LeaveRoomPresenter(
         }
         room.use {
             val roomInfo = room.roomInfoFlow.first()
+            val network = bridgeOf(roomInfo.creators)?.second
             leaveAction.value = when {
+                network != null -> Confirmation.Bridged(roomId, network)
                 roomInfo.isDm -> Confirmation.Dm(roomId)
                 room.isLastOwner() && roomInfo.joinedMembersCount > 1L -> Confirmation.LastOwnerInRoom(roomId)
                 // If unknown, assume the room is private
