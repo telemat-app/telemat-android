@@ -7,7 +7,6 @@
 
 package io.element.android.libraries.matrix.ui.wallpaper
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -40,9 +39,7 @@ import io.element.android.libraries.matrix.api.telemat.WallpaperStrength
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** The pixels of a tile for each dp. */
@@ -67,10 +64,10 @@ fun OrnamentLayer(
     zoom: Float = 1f,
     fade: Dp = 0.dp,
 ) {
-    val resources = LocalContext.current.resources
-    val drawable = if (ElementTheme.isLightTheme) ornament.light else ornament.dark
-    val tile by produceState<ImageBitmap?>(null, drawable) {
-        value = withContext(Dispatchers.IO) { BitmapFactory.decodeResource(resources, drawable)?.asImageBitmap() }
+    val context = LocalContext.current.applicationContext
+    val isLight = ElementTheme.isLightTheme
+    val tile by produceState<ImageBitmap?>(null, ornament, isLight) {
+        value = Ornaments.tile(context, ornament, isLight)?.asImageBitmap()
     }
     val brush = remember(tile) { tile?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) } }
     val ground = ornament.ground

@@ -23,6 +23,7 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.telemat.AccountSettings
 import io.element.android.libraries.matrix.ui.wallpaper.WallpaperSheet
 import io.element.android.libraries.matrix.ui.wallpaper.ornament
+import io.element.android.libraries.matrix.ui.wallpaper.rememberOrnaments
 
 /** The ornament behind the messages of all chats. */
 @Composable
@@ -32,7 +33,7 @@ internal fun WallpaperItem(settings: AccountSettings) {
     ListItem(
         content = { Text(stringResource(R.string.screen_settings_wallpaper)) },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
-        trailingContent = ListItemContent.Text(ornament(values.wallpaper.id)?.title ?: stringResource(R.string.screen_settings_wallpaper_none)),
+        trailingContent = ListItemContent.Text(rememberOrnaments().ornament(values.wallpaper.id)?.title ?: stringResource(R.string.screen_settings_wallpaper_none)),
         onClick = { isPicking = true },
     )
     if (isPicking) WallpaperSheet(settings = settings, roomId = null, onDismiss = { isPicking = false })

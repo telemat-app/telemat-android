@@ -67,6 +67,7 @@ fun WallpaperSheet(
     var hasFailed by remember { mutableStateOf(false) }
     val wallpaper = values.wallpaper
     val hour = rememberHour()
+    val groups = rememberOrnaments(maxAge = WHILE_CHOOSING)
     val selected = if (roomId == null) wallpaper.id ?: NONE else values.chatWallpapers[roomId]
 
     fun save(work: suspend () -> Result<Unit>) {
@@ -106,13 +107,13 @@ fun WallpaperSheet(
             ListItem(
                 content = { Text("Change every hour") },
                 supportingContent = {
-                    val now = ornament(wallpaper.current(hour)).takeIf { wallpaper.hourly }
+                    val now = groups.ornament(wallpaper.current(hour, groups)).takeIf { wallpaper.hourly }
                     Text(if (now == null) "To the next one of the same group" else "Now: ${now.title}")
                 },
                 trailingContent = ListItemContent.Switch(checked = wallpaper.hourly),
                 onClick = { save { settings.setWallpaper(wallpaper.copy(hourly = !wallpaper.hourly)) } },
             )
-            val holiday = ornament(holidayOrnament(hour.toLocalDate()))
+            val holiday = groups.ornament(holidayOrnament(hour.toLocalDate()))
             ListItem(
                 content = { Text("Change for holidays") },
                 supportingContent = {
@@ -140,7 +141,7 @@ fun WallpaperSheet(
             choice(NONE, "Plain", "No background", null, Modifier.weight(1f))
             repeat(if (roomId == null) COLUMNS - 1 else COLUMNS - 2) { Spacer(modifier = Modifier.weight(1f)) }
         }
-        ORNAMENTS.forEach { group ->
+        groups.forEach { group ->
             Text(
                 text = group.title,
                 style = ElementTheme.typography.fontBodyMdMedium,
