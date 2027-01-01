@@ -71,7 +71,7 @@ class LeaveRoomPresenter(
             val roomInfo = room.roomInfoFlow.first()
             val network = bridgeOf(roomInfo.creators)?.second
             leaveAction.value = when {
-                network != null -> Confirmation.Bridged(roomId, network)
+                network != null -> Confirmation.Bridged(roomId, network, isDeletedThere = isDeletedOnMessenger(roomId))
                 roomInfo.isDm -> Confirmation.Dm(roomId)
                 room.isLastOwner() && roomInfo.joinedMembersCount > 1L -> Confirmation.LastOwnerInRoom(roomId)
                 // If unknown, assume the room is private
@@ -81,6 +81,11 @@ class LeaveRoomPresenter(
             }
         }
     }
+
+    /** Whether the bridge told that the chat was deleted on its messenger, and is kept only here. */
+    private suspend fun isDeletedOnMessenger(roomId: RoomId): Boolean = client.getJoinedRoom(roomId)?.use { room ->
+        room.cachedEventsJson("m.room.message").getOrNull().orEmpty().any { "\"app.telemat.deleted_chat\"" in it }
+    } ?: false
 
     private fun CoroutineScope.leaveRoom(
         roomId: RoomId,

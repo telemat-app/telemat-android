@@ -115,6 +115,11 @@ class FtueSessionVerificationFlowNode(
                         learnMoreUrl.value = LearnMoreConfig.DEVICE_VERIFICATION_URL
                     }
 
+                    override fun onVerifiedWithCode() {
+                        // Shows that it's verified
+                        backstack.newRoot(NavTarget.UseAnotherDevice)
+                    }
+
                     override fun onSignOut() = signOut()
                 }
                 createNode<ChooseSelfVerificationModeNode>(buildContext, plugins = listOf(callback))

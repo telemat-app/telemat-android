@@ -78,6 +78,7 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.components.switchaccount.AccountSwitchSection
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
+import io.element.android.libraries.matrix.ui.verification.ShowVerificationCodeSheet
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.toImmutableList
 
@@ -205,6 +206,17 @@ fun PreferencesRootView(
                     onManageAccountClick = onManageAccountClick,
                     onLinkNewDeviceClick = onLinkNewDeviceClick,
                 )
+                // Telemat: with a code, which works also when a request doesn't get through.
+                state.verificationCodes?.let { codes ->
+                    var showCode by rememberSaveable { mutableStateOf(false) }
+                    ListItem(
+                        content = { Text("Verify another device") },
+                        supportingContent = { Text("With a code you enter there") },
+                        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Verified())),
+                        onClick = { showCode = true },
+                    )
+                    if (showCode) ShowVerificationCodeSheet(codes = codes, onDismiss = { showCode = false })
+                }
                 // Telemat: for the server's admins, a link to make an account on it.
                 if (state.canInviteToServer && bridgeAccess != null) {
                     var showInvite by rememberSaveable { mutableStateOf(false) }
@@ -349,6 +361,7 @@ private fun ChatsSection(
         PreferenceDropdown(
             icon = CompoundIcons.Image(),
             dropDownIcon = CompoundIcons.ChevronUpDown(),
+            isSelectedOptionBelow = true,
             title = stringResource(id = R.string.screen_settings_photo_groups),
             selectedOption = state.photoGroups,
             options = PhotoGroupOption.entries.toImmutableList(),
@@ -357,6 +370,7 @@ private fun ChatsSection(
         PreferenceDropdown(
             icon = CompoundIcons.Send(),
             dropDownIcon = CompoundIcons.ChevronUpDown(),
+            isSelectedOptionBelow = true,
             title = "Undo sending",
             supportingText = "A text waits 5 seconds before it goes, as other messengers can't always take it back.",
             selectedOption = state.undoSend,

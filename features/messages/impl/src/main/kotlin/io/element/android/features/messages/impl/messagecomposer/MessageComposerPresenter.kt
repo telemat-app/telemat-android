@@ -362,17 +362,23 @@ class MessageComposerPresenter(
                     sessionCoroutineScope.scheduleMessage(event.sendAtMillis, markdownTextEditorState, richTextEditorState)
                 }
                 is MessageComposerEvent.CancelScheduledMessage -> sessionCoroutineScope.launch {
-                    scheduledMessagesService.cancel(event.delayId).onFailure { Timber.e(it, "Failed to cancel a scheduled message") }
+                    scheduledMessagesService.cancel(event.delayId).onFailure {
+                        Timber.e(it, "Failed to cancel a scheduled message")
+                        snackbarDispatcher.post(SnackbarMessage(messageResId = 0, text = "Couldn't delete the scheduled message"))
+                    }
                 }
                 is MessageComposerEvent.EditScheduledMessage -> sessionCoroutineScope.launch {
                     scheduledMessagesService.replace(event.delayId, event.body, event.sendAtMillis)
                         .onFailure {
                             Timber.e(it, "Failed to change a scheduled message")
-                            snackbarDispatcher.post(SnackbarMessage(CommonStrings.error_unknown))
+                            snackbarDispatcher.post(SnackbarMessage(messageResId = 0, text = "Couldn't change the scheduled message"))
                         }
                 }
                 is MessageComposerEvent.SendScheduledMessageNow -> sessionCoroutineScope.launch {
-                    scheduledMessagesService.sendNow(event.delayId).onFailure { Timber.e(it, "Failed to send a scheduled message") }
+                    scheduledMessagesService.sendNow(event.delayId).onFailure {
+                        Timber.e(it, "Failed to send a scheduled message")
+                        snackbarDispatcher.post(SnackbarMessage(messageResId = 0, text = "Couldn't send the scheduled message"))
+                    }
                 }
                 is MessageComposerEvent.SendMessage -> {
                     sessionCoroutineScope.sendMessage(

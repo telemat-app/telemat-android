@@ -106,9 +106,9 @@ internal fun ScheduledMessagesBar(
                 tint = ElementTheme.colors.iconSecondary,
                 modifier = Modifier.size(16.dp),
             )
-            val count = if (messages.size == 1) "1 scheduled message" else "${messages.size} scheduled messages"
+            val next = formatSendAt(messages.first().sendAtMillis)
             Text(
-                text = "$count · next ${formatSendAt(messages.first().sendAtMillis)}",
+                text = if (messages.size == 1) "Scheduled for $next" else "${messages.size} scheduled messages · the next $next",
                 style = ElementTheme.typography.fontBodySmRegular,
                 color = ElementTheme.colors.textSecondary,
                 modifier = Modifier

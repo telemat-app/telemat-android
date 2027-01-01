@@ -94,6 +94,7 @@ class RustScheduledMessagesService(
     ): Result<Unit> {
         return schedule(roomId, listOf(textContent(body, htmlBody ?: markdownToHtml(body)).with(relation)), sendAtMillis)
             .onSuccess { refresh() }
+            .map { }
     }
 
     override suspend fun uploadFiles(
@@ -144,10 +145,11 @@ class RustScheduledMessagesService(
         return schedule(roomId, related, sendAtMillis)
             .onSuccess { refresh() }
             .onFailure { deleteFiles(contents) }
+            .map { }
     }
 
-    /** Schedules what is one message here, all of it or nothing. */
-    private suspend fun schedule(roomId: RoomId, contents: List<JSONObject>, sendAtMillis: Long): Result<Unit> = withContext(sessionDispatcher) {
+    /** Schedules what is one message here, all of it or nothing. Returns the IDs of its events. */
+    private suspend fun schedule(roomId: RoomId, contents: List<JSONObject>, sendAtMillis: Long): Result<List<String>> = withContext(sessionDispatcher) {
         val scheduled = mutableMapOf<String, JSONObject>()
         runCatchingExceptions {
             val room = client.getRoom(roomId.value) ?: error("Not a joined room: $roomId")
@@ -166,18 +168,30 @@ class RustScheduledMessagesService(
                 }
             }
             writeContents(readContents() + scheduled)
-        }.onFailure {
-            scheduled.keys.forEach { delayId ->
-                runCatchingExceptions { client.updateDelayedEvent(delayId, DelayedEventUpdateAction.CANCEL) }
-            }
-        }
+            scheduled.keys.toList()
+        }.onFailure { takeBack(scheduled.keys) }
+    }
+
+    private suspend fun takeBack(delayIds: Collection<String>) = withContext(sessionDispatcher) {
+        delayIds.forEach { runCatchingExceptions { client.updateDelayedEvent(it, DelayedEventUpdateAction.CANCEL) } }
     }
 
     override suspend fun replace(delayId: String, body: String, sendAtMillis: Long): Result<Unit> {
         val parts = events[delayId] ?: return Result.failure(IllegalStateException("Not a scheduled message: $delayId"))
         val contents = parts.map { it.content ?: return Result.failure(IllegalStateException("Its content can't be read: $delayId")) }
         return schedule(parts.first().roomId, contents.dropLast(1) + contents.last().withBody(body), sendAtMillis)
-            .mapCatchingExceptions { update(parts, DelayedEventUpdateAction.CANCEL).getOrThrow() }
+            .mapCatchingExceptions { scheduled ->
+                var isFirstCancelled = false
+                update(parts, DelayedEventUpdateAction.CANCEL) { isFirstCancelled = it.isNotEmpty() }
+                    .onFailure {
+                        // The first is the first to be sent: it may just have been, and isn't to be sent twice.
+                        if (!isFirstCancelled) {
+                            takeBack(scheduled)
+                            refresh()
+                        }
+                    }
+                    .getOrThrow()
+            }
     }
 
     override suspend fun cancel(delayId: String): Result<Unit> {

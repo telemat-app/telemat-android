@@ -9,6 +9,10 @@
 package io.element.android.features.verifysession.impl.outgoing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
@@ -20,6 +24,8 @@ import io.element.android.features.verifysession.api.OutgoingVerificationEntryPo
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.architecture.inputs
 import io.element.android.libraries.di.SessionScope
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.ui.verification.EnterVerificationCodeSheet
 
 @ContributesNode(SessionScope::class)
 @AssistedInject
@@ -27,6 +33,7 @@ class OutgoingVerificationNode(
     @Assisted buildContext: BuildContext,
     @Assisted plugins: List<Plugin>,
     presenterFactory: OutgoingVerificationPresenter.Factory,
+    private val matrixClient: MatrixClient,
 ) : Node(buildContext, plugins = plugins) {
     private val callback: OutgoingVerificationEntryPoint.Callback = callback()
     private val inputs = inputs<OutgoingVerificationEntryPoint.Params>()
@@ -39,9 +46,19 @@ class OutgoingVerificationNode(
     @Composable
     override fun View(modifier: Modifier) {
         val state = presenter.present()
+        var isEnteringCode by rememberSaveable { mutableStateOf(false) }
+        if (isEnteringCode) {
+            EnterVerificationCodeSheet(
+                codes = matrixClient.verificationCodes,
+                // The screen then shows that it's verified
+                onVerified = { isEnteringCode = false },
+                onDismiss = { isEnteringCode = false },
+            )
+        }
         OutgoingVerificationView(
             state = state,
             modifier = modifier,
+            onUseCodeClick = { isEnteringCode = true },
             onLearnMoreClick = callback::navigateToLearnMoreAboutEncryption,
             onFinish = callback::onDone,
             onBack = callback::onBack,

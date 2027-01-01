@@ -53,6 +53,7 @@ import io.element.android.libraries.ui.strings.CommonStrings
 fun ChooseSelfVerificationModeView(
     state: ChooseSelfVerificationModeState,
     onUseAnotherDevice: () -> Unit,
+    onEnterCode: () -> Unit,
     onUseRecoveryKey: () -> Unit,
     onResetKey: () -> Unit,
     onLearnMore: () -> Unit,
@@ -89,6 +90,7 @@ fun ChooseSelfVerificationModeView(
             ChooseSelfVerificationModeButtons(
                 state = state,
                 onUseAnotherDevice = onUseAnotherDevice,
+                onEnterCode = onEnterCode,
                 onUseRecoveryKey = onUseRecoveryKey,
                 onResetKey = onResetKey,
             )
@@ -128,6 +130,7 @@ fun ChooseSelfVerificationModeView(
 private fun ChooseSelfVerificationModeButtons(
     state: ChooseSelfVerificationModeState,
     onUseAnotherDevice: () -> Unit,
+    onEnterCode: () -> Unit,
     onUseRecoveryKey: () -> Unit,
     onResetKey: () -> Unit,
 ) {
@@ -149,6 +152,13 @@ private fun ChooseSelfVerificationModeButtons(
                         text = stringResource(R.string.screen_identity_use_another_device),
                         onClick = onUseAnotherDevice,
                         leadingIcon = IconSource.Vector(CompoundIcons.Devices()),
+                    )
+                    // Telemat: works also when no request gets to the other device.
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = "Enter a code",
+                        onClick = onEnterCode,
+                        leadingIcon = IconSource.Vector(CompoundIcons.Code()),
                     )
                 }
                 if (buttonsState.canUseRecoveryKey) {
@@ -187,6 +197,7 @@ internal fun ChooseSelfVerificationModeViewPreview(
     ChooseSelfVerificationModeView(
         state = state,
         onUseAnotherDevice = {},
+        onEnterCode = {},
         onUseRecoveryKey = {},
         onResetKey = {},
         onLearnMore = {},

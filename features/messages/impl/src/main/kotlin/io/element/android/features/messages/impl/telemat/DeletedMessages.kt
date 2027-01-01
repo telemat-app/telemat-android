@@ -74,8 +74,8 @@ class DeletedMessages(
 ) {
     private val service = client.deletedMessagesService
 
-    /** Whether the homeserver can keep them. */
-    val isSupported get() = service.isOnByDefault.value != null
+    /** Whether a deleted message may have a copy, so that seeing it is offered. */
+    val mayHaveCopies get() = isKeeping || (service.isOnByDefault.value != null && service.hasCopies)
 
     private val _shown = MutableStateFlow<EventId?>(null)
 

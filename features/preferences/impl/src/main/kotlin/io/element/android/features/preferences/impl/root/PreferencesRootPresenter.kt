@@ -237,12 +237,14 @@ class PreferencesRootPresenter(
             }
         }
 
+        val sessionVerifiedStatus by matrixClient.sessionVerificationService.sessionVerifiedStatus.collectAsState()
         val isOnByDefault by matrixClient.deletedMessagesService.isOnByDefault.collectAsState()
         LaunchedEffect(Unit) { matrixClient.deletedMessagesService.refresh() }
 
         return PreferencesRootState(
             myUser = matrixUser.value,
             userStatusState = userStatusState,
+            verificationCodes = matrixClient.verificationCodes.takeIf { sessionVerifiedStatus.isVerified() },
             preferencesAccountState = preferencesAccountState,
             theme = themeOption,
             messageTextSize = messageTextSize,

@@ -52,6 +52,7 @@ import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.api.user.UserStatus
 import io.element.android.libraries.matrix.api.verification.SessionVerificationService
+import io.element.android.libraries.matrix.api.verification.VerificationCodes
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -127,6 +128,9 @@ interface MatrixClient {
     /** The messages the user scheduled, which the homeserver sends later. */
     val scheduledMessagesService: ScheduledMessagesService
     val deletedMessagesService: DeletedMessagesService
+
+    /** Verifies another device of the user, or this one, with a code. */
+    val verificationCodes: VerificationCodes
 
     /** What Telemat keeps on the account: reminders, people with several chats, settings. */
     val telemat: Telemat

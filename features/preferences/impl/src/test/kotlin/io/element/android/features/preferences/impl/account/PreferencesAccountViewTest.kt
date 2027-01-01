@@ -111,7 +111,7 @@ class PreferencesAccountViewTest : RobolectricTest() {
                 aPreferencesAccountState(canReportBug = true),
                 onOpenRageShake = callback,
             )
-            val text = activity!!.getString(CommonStrings.common_report_a_problem)
+            val text = "Send the app's logs"
             onNode(hasText(text) and hasClickAction()).performClick()
         }
     }
@@ -119,7 +119,7 @@ class PreferencesAccountViewTest : RobolectricTest() {
     @Test
     fun `when canReportBug is false, item is not shown`() = runAndroidComposeUiTest {
         setView(aPreferencesAccountState(canReportBug = false))
-        onNodeWithText(activity!!.getString(CommonStrings.common_report_a_problem)).assertDoesNotExist()
+        onNodeWithText("Send the app's logs").assertDoesNotExist()
     }
 
     @Test

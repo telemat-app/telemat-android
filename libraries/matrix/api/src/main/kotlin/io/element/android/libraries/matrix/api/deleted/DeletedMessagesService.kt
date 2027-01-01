@@ -47,6 +47,9 @@ interface DeletedMessagesService {
     /** Whether they are kept, unless the user's settings say otherwise. Null where the homeserver can't keep them. */
     val isOnByDefault: StateFlow<Boolean?>
 
+    /** Whether the user has copies, also if none are kept any more. */
+    val hasCopies: Boolean
+
     suspend fun refresh()
 
     /** The message as it was, or null if there's no copy. */

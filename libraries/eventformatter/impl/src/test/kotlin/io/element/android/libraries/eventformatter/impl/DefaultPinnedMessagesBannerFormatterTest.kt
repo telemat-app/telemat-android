@@ -161,13 +161,13 @@ class DefaultPinnedMessagesBannerFormatterTest : RobolectricTest() {
         // Verify results type
         for ((type, result) in results) {
             val expectedResult = when (type) {
-                is VideoMessageType,
                 is AudioMessageType,
-                is ImageMessageType,
                 is GalleryMessageType,
-                is StickerMessageType,
                 is FileMessageType,
                 is LocationMessageType -> AnnotatedString::class.java
+                is VideoMessageType,
+                is ImageMessageType,
+                is StickerMessageType,
                 is VoiceMessageType,
                 is EmoteMessageType,
                 is TextMessageType,
@@ -179,12 +179,12 @@ class DefaultPinnedMessagesBannerFormatterTest : RobolectricTest() {
         // Verify results content
         for ((type, result) in results) {
             val expectedResult = when (type) {
-                is VideoMessageType -> "Video: Shared body"
+                is VideoMessageType -> "Video"
                 is AudioMessageType -> "Audio: Shared body"
                 is VoiceMessageType -> "Voice message"
-                is ImageMessageType -> "Image: Shared body"
+                is ImageMessageType -> "Image"
                 is GalleryMessageType -> "Gallery: Shared body"
-                is StickerMessageType -> "Sticker: Shared body"
+                is StickerMessageType -> "Sticker"
                 is FileMessageType -> "File: Shared body"
                 is LocationMessageType -> "Shared location: Shared body"
                 is EmoteMessageType -> "* Someone ${type.body}"

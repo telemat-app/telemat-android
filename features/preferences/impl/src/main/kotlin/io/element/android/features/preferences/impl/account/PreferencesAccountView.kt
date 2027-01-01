@@ -87,8 +87,9 @@ internal fun ReportProblemItem(
 ) {
     if (state.canReportBug) {
         ListItem(
-            content = { Text(stringResource(id = CommonStrings.common_report_a_problem)) },
-            supportingContent = { Text(stringResource(id = R.string.screen_settings_report_problem_description)) },
+            // Telemat: told apart from "Report a bug or suggest a feature" above it, which is a message to the people of the server.
+            content = { Text("Send the app's logs") },
+            supportingContent = { Text("When something went wrong just now") },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChatProblem())),
             onClick = onOpenRageShake,
         )

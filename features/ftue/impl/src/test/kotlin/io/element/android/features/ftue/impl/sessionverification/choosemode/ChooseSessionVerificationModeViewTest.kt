@@ -16,6 +16,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import io.element.android.features.ftue.impl.R
 import io.element.android.libraries.architecture.AsyncData
@@ -53,6 +54,17 @@ class ChooseSessionVerificationModeViewTest : RobolectricTest() {
     }
 
     @Config(qualifiers = "h1024dp")
+    @Test
+    fun `clicking on enter a code calls the callback`() = runAndroidComposeUiTest {
+        ensureCalledOnce { callback ->
+            setChooseSelfVerificationModeView(
+                aChooseSelfVerificationModeState(AsyncData.Success(aButtonsState(canUseAnotherDevice = true))),
+                onEnterCode = callback,
+            )
+            onNodeWithText("Enter a code").performClick()
+        }
+    }
+
     @Test
     fun `clicking on enter recovery key calls the callback`() = runAndroidComposeUiTest {
         ensureCalledOnce { callback ->
@@ -118,6 +130,7 @@ class ChooseSessionVerificationModeViewTest : RobolectricTest() {
         state: ChooseSelfVerificationModeState,
         onLearnMoreClick: () -> Unit = EnsureNeverCalled(),
         onUseAnotherDevice: () -> Unit = EnsureNeverCalled(),
+        onEnterCode: () -> Unit = EnsureNeverCalled(),
         onResetKey: () -> Unit = EnsureNeverCalled(),
         onEnterRecoveryKey: () -> Unit = EnsureNeverCalled(),
         onSignOut: () -> Unit = EnsureNeverCalled(),
@@ -127,6 +140,7 @@ class ChooseSessionVerificationModeViewTest : RobolectricTest() {
                 state = state,
                 onLearnMore = onLearnMoreClick,
                 onUseAnotherDevice = onUseAnotherDevice,
+                onEnterCode = onEnterCode,
                 onResetKey = onResetKey,
                 onUseRecoveryKey = onEnterRecoveryKey,
                 onSignOut = onSignOut,

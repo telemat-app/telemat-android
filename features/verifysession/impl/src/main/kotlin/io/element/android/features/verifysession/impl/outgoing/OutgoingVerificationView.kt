@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.focused
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -56,6 +58,7 @@ import io.element.android.libraries.ui.strings.CommonStrings
 @Composable
 fun OutgoingVerificationView(
     state: OutgoingVerificationState,
+    onUseCodeClick: () -> Unit,
     onLearnMoreClick: () -> Unit,
     onFinish: () -> Unit,
     onBack: () -> Unit,
@@ -119,6 +122,7 @@ fun OutgoingVerificationView(
             OutgoingVerificationContent(
                 step = step,
                 request = state.request,
+                onUseCodeClick = onUseCodeClick,
                 onLearnMoreClick = onLearnMoreClick,
             )
         }
@@ -221,6 +225,7 @@ private fun OutgoingVerificationHeader(
 private fun OutgoingVerificationContent(
     step: Step,
     request: VerificationRequest.Outgoing,
+    onUseCodeClick: () -> Unit,
     onLearnMoreClick: () -> Unit,
 ) {
     when (step) {
@@ -229,12 +234,29 @@ private fun OutgoingVerificationContent(
             is VerificationRequest.Outgoing.User -> ContentInitial(onLearnMoreClick)
         }
         is Step.Verifying -> VerificationContentVerifying(step.data)
-        Step.Loading,
         Step.Canceled,
-        Step.AwaitingOtherDeviceResponse,
+        Step.AwaitingOtherDeviceResponse -> if (request is VerificationRequest.Outgoing.CurrentSession) UseCodeHint(onUseCodeClick)
+        Step.Loading,
         Step.Ready,
         Step.Completed,
         Step.Exit -> Unit
+    }
+}
+
+/** Telemat: the way that needs no request to get to the other device. */
+@Composable
+private fun UseCodeHint(onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "The request didn't appear? One device can show a code, and you enter it on the other. No request is needed for it.",
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        TextButton(text = "Use a code instead", onClick = onClick)
     }
 }
 
@@ -368,6 +390,7 @@ internal fun OutgoingVerificationViewPreview(@PreviewParameter(
 ) state: OutgoingVerificationState) = ElementPreview {
     OutgoingVerificationView(
         state = state,
+        onUseCodeClick = {},
         onLearnMoreClick = {},
         onFinish = {},
         onBack = {},

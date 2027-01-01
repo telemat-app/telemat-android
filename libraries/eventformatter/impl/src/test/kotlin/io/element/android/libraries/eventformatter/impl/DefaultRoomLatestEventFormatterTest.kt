@@ -241,12 +241,12 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
         for ((type, result) in resultsInDm) {
             val string = result.toString()
             val expectedResult = when (type) {
-                is VideoMessageType -> "Video: Shared body"
+                is VideoMessageType -> "Video"
                 is AudioMessageType -> "Audio: Shared body"
                 is VoiceMessageType -> "Voice message"
-                is ImageMessageType -> "Image: Shared body"
+                is ImageMessageType -> "Image"
                 is GalleryMessageType -> "Gallery: Shared body"
-                is StickerMessageType -> "Sticker: Shared body"
+                is StickerMessageType -> "Sticker"
                 is FileMessageType -> "File: Shared body"
                 is LocationMessageType -> "Shared location"
                 is EmoteMessageType -> "* ⁨$senderName⁩ ${type.body}"
@@ -255,11 +255,11 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
                 is OtherMessageType -> body
             }
             val shouldCreateAnnotatedString = when (type) {
-                is VideoMessageType -> true
+                is VideoMessageType -> false
                 is AudioMessageType -> true
                 is VoiceMessageType -> false
-                is ImageMessageType -> true
-                is StickerMessageType -> true
+                is ImageMessageType -> false
+                is StickerMessageType -> false
                 is FileMessageType -> true
                 is LocationMessageType -> false
                 is EmoteMessageType -> false
@@ -280,12 +280,12 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
         for ((type, result) in resultsInRoom) {
             val string = result.toString()
             val expectedResult = when (type) {
-                is VideoMessageType -> "$expectedPrefix: Video: Shared body"
+                is VideoMessageType -> "$expectedPrefix: Video"
                 is AudioMessageType -> "$expectedPrefix: Audio: Shared body"
                 is VoiceMessageType -> "$expectedPrefix: Voice message"
-                is ImageMessageType -> "$expectedPrefix: Image: Shared body"
+                is ImageMessageType -> "$expectedPrefix: Image"
                 is GalleryMessageType -> "$expectedPrefix: Gallery: Shared body"
-                is StickerMessageType -> "$expectedPrefix: Sticker: Shared body"
+                is StickerMessageType -> "$expectedPrefix: Sticker"
                 is FileMessageType -> "$expectedPrefix: File: Shared body"
                 is LocationMessageType -> "$expectedPrefix: Shared location"
                 is TextMessageType,

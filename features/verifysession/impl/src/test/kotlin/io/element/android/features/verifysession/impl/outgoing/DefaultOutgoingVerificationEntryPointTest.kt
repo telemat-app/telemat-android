@@ -12,6 +12,7 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.bumble.appyx.core.modality.BuildContext
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.verifysession.api.OutgoingVerificationEntryPoint
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.node.TestParentNode
 import org.junit.Rule
@@ -31,7 +32,8 @@ class DefaultOutgoingVerificationEntryPointTest {
                 plugins = plugins,
                 presenterFactory = { _, _ ->
                     createOutgoingVerificationPresenter()
-                }
+                },
+                matrixClient = FakeMatrixClient(),
             )
         }
         val callback = object : OutgoingVerificationEntryPoint.Callback {

@@ -23,6 +23,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
@@ -80,13 +81,13 @@ class DefaultPinnedMessagesBannerFormatter(
                 messageType.toPlainText(permalinkParser)
             }
             is VideoMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_video)
+                messageType.captionOr(CommonStrings.common_video)
             }
             is ImageMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_image)
+                messageType.captionOr(CommonStrings.common_image)
             }
             is StickerMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_sticker)
+                messageType.captionOr(CommonStrings.common_sticker)
             }
             is LocationMessageType -> {
                 messageType.body.prefixWith(CommonStrings.common_shared_location)
@@ -98,11 +99,7 @@ class DefaultPinnedMessagesBannerFormatter(
                 messageType.toPlainText(permalinkParser).prefixWith(CommonStrings.common_audio)
             }
             is VoiceMessageType -> {
-                messageType
-                    .toPlainText(permalinkParser, "")
-                    .takeIf { it.isNotEmpty() }
-                    ?.prefixWith(sp.getString(CommonStrings.common_voice_message))
-                    ?: sp.getString(CommonStrings.common_voice_message)
+                messageType.captionOr(CommonStrings.common_voice_message)
             }
             is OtherMessageType -> {
                 messageType.body
@@ -115,6 +112,10 @@ class DefaultPinnedMessagesBannerFormatter(
             }
         }
     }
+
+    /** What it is, and its caption if it has one, not its file name. */
+    private fun MessageTypeWithAttachment.captionOr(@StringRes kind: Int): CharSequence =
+        toPlainText(permalinkParser, "").takeIf { it.isNotEmpty() }?.prefixWith(kind) ?: sp.getString(kind)
 
     private fun CharSequence.prefixWith(@StringRes res: Int): AnnotatedString {
         val prefix = sp.getString(res)

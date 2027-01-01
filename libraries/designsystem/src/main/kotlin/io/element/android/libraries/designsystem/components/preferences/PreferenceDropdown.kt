@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +56,10 @@ fun <T : DropdownOption> PreferenceDropdown(
     dropDownIcon: ImageVector = CompoundIcons.ChevronDown(),
     @DrawableRes iconResourceId: Int? = null,
     showIconAreaIfNoIcon: Boolean = false,
+    /** Shows what's selected under the title, where it has the whole width, rather than beside it. */
+    isSelectedOptionBelow: Boolean = false,
 ) {
+    val supportingLines = listOfNotNull(selectedOption?.getText().takeIf { isSelectedOptionBelow }, supportingText)
     var isDropdownExpanded by remember { mutableStateOf(false) }
     ListItem(
         modifier = modifier,
@@ -71,12 +75,17 @@ fun <T : DropdownOption> PreferenceDropdown(
                 text = title,
             )
         },
-        supportingContent = supportingText?.let {
+        supportingContent = supportingLines.takeIf { it.isNotEmpty() }?.let { lines ->
             {
-                Text(
-                    style = ElementTheme.typography.fontBodyMdRegular,
-                    text = it,
-                )
+                Column {
+                    lines.forEachIndexed { index, line ->
+                        Text(
+                            style = ElementTheme.typography.fontBodyMdRegular,
+                            color = if (isSelectedOptionBelow && index == 0) ElementTheme.colors.textActionAccent else Color.Unspecified,
+                            text = line,
+                        )
+                    }
+                }
             }
         },
         trailingContent = ListItemContent.Custom(
@@ -89,6 +98,7 @@ fun <T : DropdownOption> PreferenceDropdown(
                     expanded = isDropdownExpanded,
                     onExpandedChange = { isDropdownExpanded = it },
                     enabled = isContentEnabled,
+                    isTextShown = !isSelectedOptionBelow,
                     modifier = Modifier.widthIn(max = 160.dp),
                 )
             }
@@ -117,6 +127,7 @@ private fun <T : DropdownOption> DropdownTrailingContent(
     onExpandedChange: (Boolean) -> Unit,
     onSelectOption: (T) -> Unit,
     enabled: Boolean,
+    isTextShown: Boolean,
     modifier: Modifier = Modifier,
     dropDownIcon: ImageVector = CompoundIcons.ChevronDown(),
 ) {
@@ -126,7 +137,7 @@ private fun <T : DropdownOption> DropdownTrailingContent(
         horizontalArrangement = Arrangement.End,
     ) {
         Text(
-            text = selectedOption?.getText().orEmpty(),
+            text = selectedOption?.getText().orEmpty().takeIf { isTextShown }.orEmpty(),
             maxLines = 1,
             style = ElementTheme.typography.fontBodyMdRegular,
             color = enabled.toSecondaryEnabledColor(),

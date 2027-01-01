@@ -34,11 +34,18 @@ class RustDeletedMessagesService(
     private val _isOnByDefault = MutableStateFlow<Boolean?>(null)
     override val isOnByDefault: StateFlow<Boolean?> = _isOnByDefault.asStateFlow()
 
+    @Volatile
+    override var hasCopies: Boolean = false
+        private set
+
     override suspend fun refresh() = withContext(sessionDispatcher) {
         runCatchingExceptions { client.request(PATH) }
             .onSuccess { (code, json) ->
                 when {
-                    json != null -> _isOnByDefault.value = json.optBoolean("on")
+                    json != null -> {
+                        hasCopies = json.optBoolean("has_copies", true)
+                        _isOnByDefault.value = json.optBoolean("on")
+                    }
                     code == 404 -> _isOnByDefault.value = null
                 }
             }

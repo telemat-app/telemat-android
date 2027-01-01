@@ -14,14 +14,20 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * A request to the homeserver that the SDK has no call for: a GET, or with a [body] a POST. Returns the status, and the
+ * A request to the homeserver that the SDK has no call for: a GET, or with a [body] a POST, unless the [method]
+ * is given. Returns the status, and the
  * response if it succeeded.
  */
-internal suspend fun Client.request(path: String, body: JSONObject? = null): Pair<Int, JSONObject?> {
+internal suspend fun Client.request(
+    path: String,
+    body: JSONObject? = null,
+    method: String = if (body == null) "GET" else "POST",
+): Pair<Int, JSONObject?> {
     val url = URL(homeserver().trimEnd('/') + path)
     fun send(): Pair<Int, JSONObject?> {
         val connection = url.openConnection() as HttpURLConnection
         return try {
+            connection.requestMethod = method
             connection.setRequestProperty("Authorization", "Bearer ${session().accessToken}")
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000

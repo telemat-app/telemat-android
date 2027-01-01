@@ -31,6 +31,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessa
 import io.element.android.libraries.matrix.api.timeline.item.event.MembershipChange
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
@@ -148,14 +149,14 @@ class DefaultRoomLatestEventFormatter(
                     // Like Telegram: a video message has no meaningful name to show.
                     sp.getString(R.string.common_video_message)
                 } else {
-                    messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_video))
+                    messageType.captionOr(sp.getString(CommonStrings.common_video))
                 }
             }
             is ImageMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_image))
+                messageType.captionOr(sp.getString(CommonStrings.common_image))
             }
             is StickerMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_sticker))
+                messageType.captionOr(sp.getString(CommonStrings.common_sticker))
             }
             is LocationMessageType -> {
                 sp.getString(CommonStrings.common_shared_location)
@@ -167,11 +168,7 @@ class DefaultRoomLatestEventFormatter(
                 messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_audio))
             }
             is VoiceMessageType -> {
-                messageType
-                    .toPlainText(permalinkParser, "")
-                    .takeIf { it.isNotEmpty() }
-                    ?.prefixWith(sp.getString(CommonStrings.common_voice_message))
-                    ?: sp.getString(CommonStrings.common_voice_message)
+                messageType.captionOr(sp.getString(CommonStrings.common_voice_message))
             }
             is OtherMessageType -> {
                 messageType.body
@@ -187,6 +184,10 @@ class DefaultRoomLatestEventFormatter(
         }
         return message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
     }
+
+    /** What it is, and its caption if it has one. Its file name says nothing: "video_document.mp4", "IMG_2041.jpg". */
+    private fun MessageTypeWithAttachment.captionOr(kind: String): CharSequence =
+        toPlainText(permalinkParser, "").takeIf { it.isNotEmpty() }?.prefixWith(kind) ?: kind
 
     /**
      * A short preview for a bridge's notice that some media couldn't be bridged, e.g. "Failed to bridge photo, please

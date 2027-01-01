@@ -31,7 +31,6 @@
     <string name="screen_settings_section_help">Help</string>
     <string name="screen_settings_backup">Chat backup</string>
     <string name="screen_settings_backup_description">Keeps your encrypted chats readable if you lose this phone</string>
-    <string name="screen_settings_report_problem_description">Sends the app\'s logs along</string>
     <string name="screen_settings_accent_color">Colour</string>
     <string name="screen_settings_accent_color_blue">Blue</string>
     <string name="screen_settings_accent_color_green">Green</string>

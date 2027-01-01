@@ -9,6 +9,10 @@
 package io.element.android.features.ftue.impl.sessionverification.choosemode
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
@@ -19,6 +23,8 @@ import io.element.android.annotations.ContributesNode
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.di.SessionScope
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.ui.verification.EnterVerificationCodeSheet
 
 @ContributesNode(SessionScope::class)
 @AssistedInject
@@ -26,12 +32,14 @@ class ChooseSelfVerificationModeNode(
     @Assisted buildContext: BuildContext,
     @Assisted plugins: List<Plugin>,
     private val presenter: Presenter<ChooseSelfVerificationModeState>,
+    private val matrixClient: MatrixClient,
 ) : Node(buildContext, plugins = plugins) {
     interface Callback : Plugin {
         fun navigateToUseAnotherDevice()
         fun navigateToUseRecoveryKey()
         fun navigateToResetKey()
         fun navigateToLearnMoreAboutEncryption()
+        fun onVerifiedWithCode()
         fun onSignOut()
     }
 
@@ -40,10 +48,22 @@ class ChooseSelfVerificationModeNode(
     @Composable
     override fun View(modifier: Modifier) {
         val state = presenter.present()
+        var isEnteringCode by rememberSaveable { mutableStateOf(false) }
+        if (isEnteringCode) {
+            EnterVerificationCodeSheet(
+                codes = matrixClient.verificationCodes,
+                onVerified = {
+                    isEnteringCode = false
+                    callback.onVerifiedWithCode()
+                },
+                onDismiss = { isEnteringCode = false },
+            )
+        }
 
         ChooseSelfVerificationModeView(
             state = state,
             onUseAnotherDevice = callback::navigateToUseAnotherDevice,
+            onEnterCode = { isEnteringCode = true },
             onUseRecoveryKey = callback::navigateToUseRecoveryKey,
             onResetKey = callback::navigateToResetKey,
             onLearnMore = callback::navigateToLearnMoreAboutEncryption,

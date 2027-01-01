@@ -23,6 +23,7 @@ import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.components.switchaccount.OtherAccount
 import io.element.android.libraries.preferences.api.store.AccentColor
+import io.element.android.libraries.matrix.api.verification.VerificationCodes
 import kotlinx.collections.immutable.ImmutableList
 
 data class PreferencesRootState(
@@ -42,6 +43,8 @@ data class PreferencesRootState(
     val bridgeAccess: BridgeAccess? = null,
     /** Whether the user is an admin of the homeserver, who can make invite links to it. */
     val canInviteToServer: Boolean = false,
+    /** To verify another device; null while this one isn't verified itself. */
+    val verificationCodes: VerificationCodes? = null,
     val preferencesAccountState: PreferencesAccountState,
     val availableThemeOptions: ImmutableList<ThemeOption>,
     val userStatusState: UserStatusState?,

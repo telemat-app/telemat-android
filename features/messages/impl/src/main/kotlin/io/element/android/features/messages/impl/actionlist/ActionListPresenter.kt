@@ -250,7 +250,7 @@ class DefaultActionListPresenter(
                 val isTranslated = telematChat.assistant.translations.value[timelineItem.eventId]?.source == text
                 add(if (isTranslated) TimelineItemAction.HideTranslation else TimelineItemAction.Translate)
             }
-            if (timelineItem.isRemote && timelineItem.content is TimelineItemRedactedContent && telematChat.deletedMessages.isSupported) {
+            if (timelineItem.isRemote && timelineItem.content is TimelineItemRedactedContent && telematChat.deletedMessages.mayHaveCopies) {
                 add(TimelineItemAction.ShowDeleted)
             }
             val isVideoMessage = (timelineItem.content as? TimelineItemVideoContent)?.isRound == true

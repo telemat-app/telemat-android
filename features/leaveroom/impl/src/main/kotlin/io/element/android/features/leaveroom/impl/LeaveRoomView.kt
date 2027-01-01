@@ -63,8 +63,12 @@ private fun LeaveRoomConfirmationDialog(
     val defaultDismissAction = { eventSink(InternalLeaveRoomEvent.ResetState) }
     when (confirmation) {
         is Confirmation.Bridged -> LeaveRoomConfirmationDialog(
-            text = "The chat and its messages are only removed from Telemat, on all your devices. Nothing changes on ${confirmation.network}: " +
-                "the chat stays there, and you stay in it.",
+            text = if (confirmation.isDeletedThere) {
+                "It was deleted on ${confirmation.network} already: this is your only copy of it. Once removed it can't be brought back."
+            } else {
+                "The chat and its messages are only removed from Telemat, on all your devices. Nothing changes on ${confirmation.network}: " +
+                    "the chat stays there, and you stay in it."
+            },
             isDm = false,
             title = "Remove from Telemat?",
             submitText = "Remove",

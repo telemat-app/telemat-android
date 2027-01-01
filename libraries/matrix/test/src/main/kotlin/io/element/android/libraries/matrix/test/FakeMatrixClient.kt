@@ -52,6 +52,7 @@ import io.element.android.libraries.matrix.api.user.MatrixSearchUserResults
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.api.user.UserStatus
 import io.element.android.libraries.matrix.api.verification.SessionVerificationService
+import io.element.android.libraries.matrix.api.verification.VerificationCodes
 import io.element.android.libraries.matrix.test.deleted.FakeDeletedMessagesService
 import io.element.android.libraries.matrix.test.encryption.FakeEncryptionService
 import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
@@ -68,6 +69,7 @@ import io.element.android.libraries.matrix.test.spaces.FakeSpaceService
 import io.element.android.libraries.matrix.test.sync.FakeSyncService
 import io.element.android.libraries.matrix.test.telemat.FakeAccountDataStore
 import io.element.android.libraries.matrix.test.verification.FakeSessionVerificationService
+import io.element.android.libraries.matrix.test.verification.FakeVerificationCodes
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.simulateLongTask
@@ -107,6 +109,7 @@ class FakeMatrixClient(
     override val messageSearchService: MessageSearchService = FakeMessageSearchService(),
     override val scheduledMessagesService: ScheduledMessagesService = FakeScheduledMessagesService(),
     override val deletedMessagesService: DeletedMessagesService = FakeDeletedMessagesService(),
+    override val verificationCodes: VerificationCodes = FakeVerificationCodes(),
     accountDataStore: AccountDataStore = FakeAccountDataStore(),
     override val mediaPreviewService: MediaPreviewService = FakeMediaPreviewService(),
     override val roomMembershipObserver: RoomMembershipObserver = RoomMembershipObserver(),

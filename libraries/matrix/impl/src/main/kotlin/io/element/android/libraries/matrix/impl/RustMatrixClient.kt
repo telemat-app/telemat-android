@@ -100,6 +100,7 @@ import io.element.android.libraries.matrix.impl.user.map
 import io.element.android.libraries.matrix.impl.util.cancelAndDestroy
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
 import io.element.android.libraries.matrix.impl.verification.RustSessionVerificationService
+import io.element.android.libraries.matrix.impl.verification.RustVerificationCodes
 import io.element.android.libraries.matrix.impl.workmanager.PerformDatabaseVacuumRequestBuilder
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.workmanager.api.WorkManagerRequestType
@@ -256,6 +257,7 @@ class RustMatrixClient(
     )
 
     override val deletedMessagesService = RustDeletedMessagesService(innerClient, sessionDispatcher)
+    override val verificationCodes = RustVerificationCodes(innerClient, sessionDispatcher)
 
     private val roomSyncSubscriber: RoomSyncSubscriber = RoomSyncSubscriber(innerRoomListService, dispatchers)
 

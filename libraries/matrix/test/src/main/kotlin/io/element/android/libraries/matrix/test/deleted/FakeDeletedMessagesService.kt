@@ -17,6 +17,8 @@ class FakeDeletedMessagesService(
     override val isOnByDefault: MutableStateFlow<Boolean?> = MutableStateFlow(null),
     private val messages: MutableMap<EventId, DeletedMessage> = mutableMapOf(),
 ) : DeletedMessagesService {
+    override val hasCopies get() = messages.isNotEmpty()
+
     override suspend fun refresh() = Unit
 
     override suspend fun get(roomId: RoomId, eventId: EventId): Result<DeletedMessage?> = Result.success(messages[eventId])

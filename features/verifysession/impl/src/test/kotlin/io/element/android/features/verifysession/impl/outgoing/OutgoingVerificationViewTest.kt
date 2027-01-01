@@ -160,6 +160,7 @@ class OutgoingVerificationViewTest : RobolectricTest() {
 
     private fun AndroidComposeUiTest<ComponentActivity>.setOutgoingVerificationView(
         state: OutgoingVerificationState,
+        onUseCodeClick: () -> Unit = EnsureNeverCalled(),
         onLearnMoreClick: () -> Unit = EnsureNeverCalled(),
         onFinished: () -> Unit = EnsureNeverCalled(),
         onBack: () -> Unit = EnsureNeverCalled(),
@@ -167,6 +168,7 @@ class OutgoingVerificationViewTest : RobolectricTest() {
         setContent {
             OutgoingVerificationView(
                 state = state,
+                onUseCodeClick = onUseCodeClick,
                 onLearnMoreClick = onLearnMoreClick,
                 onFinish = onFinished,
                 onBack = onBack,

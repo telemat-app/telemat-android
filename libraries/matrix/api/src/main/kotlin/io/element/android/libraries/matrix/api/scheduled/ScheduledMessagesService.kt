@@ -88,7 +88,8 @@ interface ScheduledMessagesService {
 
     /**
      * Changes a scheduled message's text or time. The homeserver can't change one, so a new one is scheduled, then
-     * the old one cancelled: the message is never lost, at worst it's there twice.
+     * the old one cancelled: the message is never lost. If that one can't be, e.g. as it was just sent, the new one is
+     * taken back, so that it isn't sent twice.
      */
     suspend fun replace(delayId: String, body: String, sendAtMillis: Long): Result<Unit>
 
