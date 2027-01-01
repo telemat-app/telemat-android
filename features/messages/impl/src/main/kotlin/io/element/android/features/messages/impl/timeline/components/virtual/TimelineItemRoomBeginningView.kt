@@ -30,6 +30,7 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.allBooleans
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
+import io.element.android.libraries.matrix.ui.wallpaper.readableOnWallpaper
 
 @Composable
 fun TimelineItemRoomBeginningView(
@@ -64,6 +65,7 @@ fun TimelineItemRoomBeginningView(
                     stringResource(id = R.string.screen_room_timeline_beginning_of_room, roomName)
                 }
                 Text(
+                    modifier = Modifier.readableOnWallpaper(),
                     color = ElementTheme.colors.textSecondary,
                     style = ElementTheme.typography.fontBodyMdRegular,
                     text = text,
