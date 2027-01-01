@@ -62,6 +62,8 @@ internal val BUILT_IN_ORNAMENTS = listOf(
             Ornament("bojagi", "Bojagi", "A gift cloth pieced of silk, Korea", R.drawable.ornament_bojagi_light, R.drawable.ornament_bojagi_dark, 0xFFF8F5F1, 0xFF1A1A1D, "9cc5c51d"),
             Ornament("jali", "Jali", "A pierced stone screen of Mughal India", R.drawable.ornament_jali_light, R.drawable.ornament_jali_dark, 0xFFF6EEE6, 0xFF211C1A, "a50d4843"),
             Ornament("blockprint", "Block print", "Small flowers stamped by hand in Jaipur, India", R.drawable.ornament_blockprint_light, R.drawable.ornament_blockprint_dark, 0xFFFAF3EA, 0xFF1E1A1B, "f07ff419"),
+            Ornament("dongson", "Đông Sơn", "The sun and the herons of Vietnam's bronze drums", R.drawable.ornament_dongson_light, R.drawable.ornament_dongson_dark, 0xFFF4F1E6, 0xFF1A1A15, "3e6dcf66"),
+            Ornament("ikat", "Ikat", "The cloth of clouds, Uzbekistan", R.drawable.ornament_ikat_light, R.drawable.ornament_ikat_dark, 0xFFF8EFE8, 0xFF1F181C, "09248a97"),
             Ornament("kawung", "Kawung", "Palm fruit in the batik of Java", R.drawable.ornament_kawung_light, R.drawable.ornament_kawung_dark, 0xFFF6EEE2, 0xFF1F1A16, "cafe1315"),
             Ornament("iznik", "Iznik", "Tulips and carnations on Ottoman tiles", R.drawable.ornament_iznik_light, R.drawable.ornament_iznik_dark, 0xFFF2F5F7, 0xFF121A25, "110d23c9"),
             Ornament("borjgali", "Borjgali", "The turning sun of Georgia, and grapevine", R.drawable.ornament_borjgali_light, R.drawable.ornament_borjgali_dark, 0xFFF6EFE7, 0xFF1E191B, "e5965ab0"),
