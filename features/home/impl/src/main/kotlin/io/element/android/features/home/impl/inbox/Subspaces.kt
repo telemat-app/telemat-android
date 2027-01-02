@@ -9,10 +9,15 @@ package io.element.android.features.home.impl.inbox
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -58,7 +64,27 @@ fun SubspaceGroupRow(
     Column(modifier) {
         run {
             var isExpanded by rememberSaveable(group.roomId) { mutableStateOf(false) }
-            SubspaceRow(group = group, isExpanded = isExpanded, onClick = { isExpanded = !isExpanded })
+            var isMenuOpen by remember { mutableStateOf(false) }
+            Box {
+                SubspaceRow(
+                    group = group,
+                    isExpanded = isExpanded,
+                    onClick = { isExpanded = !isExpanded },
+                    onLongClick = { isMenuOpen = true },
+                )
+                DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                    group.menuItems(eventSink).forEach { (label, icon, onClick) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            leadingIcon = { Icon(icon(), contentDescription = null) },
+                            onClick = {
+                                isMenuOpen = false
+                                onClick()
+                            },
+                        )
+                    }
+                }
+            }
             if (isExpanded) {
                 group.rooms.forEach { room ->
                     RoomSummaryRow(
@@ -77,16 +103,38 @@ fun SubspaceGroupRow(
     }
 }
 
+private data class CommunityMenuItem(val label: String, val icon: @Composable () -> ImageVector, val onClick: () -> Unit)
+
+/** What can be done with a community as the group of chats it is in the list; the same as on the web. */
+private fun SubspaceGroup.menuItems(eventSink: (RoomListEvent) -> Unit): List<CommunityMenuItem> {
+    val unread = rooms.filter { it.hasNewContent }
+    val isArchived = rooms.all { it.isLowPriority }
+    val toArchive = rooms.filter { it.isLowPriority == isArchived }
+    val count = if (toArchive.size == 1) "the chat" else "all ${toArchive.size} chats"
+    return buildList {
+        if (unread.isNotEmpty()) {
+            add(CommunityMenuItem("Mark all as read", { CompoundIcons.MarkAsRead() }) { unread.forEach { eventSink(RoomListEvent.MarkAsRead(it.roomId)) } })
+        }
+        add(CommunityMenuItem("Show only this community", { CompoundIcons.Filter() }) { eventSink(RoomListEvent.SelectSubspace(roomId)) })
+        add(
+            CommunityMenuItem("${if (isArchived) "Unarchive" else "Archive"} $count", { CompoundIcons.ArrowDown() }) {
+                toArchive.forEach { eventSink(RoomListEvent.SetRoomIsArchived(it.roomId, !isArchived)) }
+            }
+        )
+    }
+}
+
 @Composable
 private fun SubspaceRow(
     group: SubspaceGroup,
     isExpanded: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

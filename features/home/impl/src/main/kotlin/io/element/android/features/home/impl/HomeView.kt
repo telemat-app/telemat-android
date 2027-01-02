@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FabPosition
@@ -401,7 +402,14 @@ private fun HomeScaffold(
                 inboxState = roomListState.inboxState,
                 areInboxesLoading = roomListState.areInboxesLoading,
                 syncStatus = roomListState.syncStatus,
-                onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
+                onSelectInbox = { inbox ->
+                    // The open tab again: to the top of its chats, like in Telegram.
+                    if (inbox == roomListState.inboxState?.selected) {
+                        coroutineScope.launch { roomsLazyListState.scrollUp() }
+                    } else {
+                        roomListState.eventSink(RoomListEvent.SelectInbox(inbox))
+                    }
+                },
                 onOpenAccounts = { showAccounts = true }.takeIf { roomListAccess != null },
                 onCreateSpaceClick = onCreateSpaceClick,
                 onSelectSubspace = { roomId -> roomListState.eventSink(RoomListEvent.SelectSubspace(roomId)) },
@@ -436,9 +444,7 @@ private fun HomeScaffold(
                     ScrollToTopButton(
                         onClick = {
                             coroutineScope.launch {
-                                // From far down, only the last screen is animated.
-                                roomsLazyListState.scrollToItem(SCROLL_TO_TOP_MIN_INDEX)
-                                roomsLazyListState.animateScrollToItem(0)
+                                roomsLazyListState.scrollUp()
                                 scrollBehavior.state.heightOffset = 0f
                             }
                         },
@@ -644,4 +650,10 @@ internal fun HomeViewA11yPreview() = ElementPreview {
         acceptDeclineInviteView = {},
         leaveRoomView = {}
     )
+}
+
+private suspend fun LazyListState.scrollUp() {
+    // From far down, only the last screen is animated.
+    if (firstVisibleItemIndex > SCROLL_TO_TOP_MIN_INDEX) scrollToItem(SCROLL_TO_TOP_MIN_INDEX)
+    animateScrollToItem(0)
 }
