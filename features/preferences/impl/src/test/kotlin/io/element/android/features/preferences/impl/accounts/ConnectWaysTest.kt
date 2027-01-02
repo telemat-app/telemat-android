@@ -14,10 +14,10 @@ class ConnectWaysTest {
     private fun flows(vararg ids: String) = ids.map { BridgeLoginFlow(it, "Name of $it", "") }
 
     @Test
-    fun `bots' and manual sign-ins are never offered, and the code to scan comes last`() {
+    fun `bots' and manual sign-ins are never offered, and the code to scan is for another phone`() {
         val ways = connectWays("telegram", flows("qr", "phone", "bot", "manual"))
-        assertThat(ways.main.map { it.id }).containsExactly("phone", "qr").inOrder()
-        assertThat(ways.other).isEmpty()
+        assertThat(ways.main.map { it.id }).containsExactly("phone")
+        assertThat(ways.other.map { it.id }).containsExactly("qr")
     }
 
     @Test

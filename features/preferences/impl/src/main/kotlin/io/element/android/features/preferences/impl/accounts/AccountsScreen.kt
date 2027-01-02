@@ -50,9 +50,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -275,6 +279,12 @@ private fun LoginView(api: BridgeApi, access: BridgeAccess, network: String, nam
         }
     }
 
+    // Most likely the same as on the messengers that are connected already.
+    val knownPhone by produceState<String?>(null) {
+        value = runCatching { api.bridges().firstNotNullOfOrNull { (bridge, _) -> runCatching { api.logins(bridge) }.getOrNull()?.firstNotNullOfOrNull { it.phone } } }
+            .getOrNull()
+            ?.let { if (it.startsWith("+")) it else "+$it" }
+    }
     LaunchedEffect(network) {
         val own = if (ownBridges.canRun(network)) runCatching { api.ownBridges() }.getOrDefault(OwnBridgeNetworks()) else OwnBridgeNetworks()
         val canBeHere = network in own.possible
@@ -325,8 +335,9 @@ private fun LoginView(api: BridgeApi, access: BridgeAccess, network: String, nam
                 if (busy) CircularProgressIndicator()
                 CookieWebView(params = current.cookies, onCookies = { cookies -> run { api.submit(bridge, current, cookies) } })
             }
+            current?.type == "display_and_wait" && current.display?.optString("type") == "code" -> CodeForApp(current, network, name)
             current?.type == "display_and_wait" -> DisplayStep(current)
-            current != null -> InputStep(current, busy, onSubmit = { fields -> run { api.submit(bridge, current, fields) } })
+            current != null -> InputStep(current, busy, network, knownPhone, onSubmit = { fields -> run { api.submit(bridge, current, fields) } })
             place == null || place?.onPhone == false && flows == null -> CircularProgressIndicator()
             else -> {
                 val onPhone = place?.onPhone == true
@@ -429,6 +440,58 @@ private fun ConnectFacts(api: BridgeApi, network: String, name: String, place: C
     }
 }
 
+/** A code the messenger's own app asks for, which is on this phone most likely: it's copied, and the app opened. */
+@Composable
+private fun CodeForApp(step: BridgeLoginStep, network: String, name: String) {
+    val context = LocalContext.current
+    val code = step.display?.optString("data").orEmpty()
+    val app = remember { SamePhone.appOf(context, network) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(code, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, modifier = Modifier.padding(vertical = 8.dp))
+        if (network == "whatsapp") {
+            Text("WhatsApp now shows a notification about linking a device. Tap it, and paste or type this code.")
+            Text(
+                "No notification? In WhatsApp, open ⋮ → Linked devices → Link a device → Link with phone number instead.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (step.instructions.isNotEmpty()) {
+            Text(step.instructions)
+        }
+        Button(
+            onClick = {
+                SamePhone.copyCode(context, code)
+                app?.let { runCatching { context.startActivity(it) } }
+            },
+        ) { Text(if (app != null) "Copy the code and open $name" else "Copy the code") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text("Telemat goes on by itself once you're done there", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Opens Telegram for its code, and takes the one copied there on the way back. */
+@Composable
+private fun CodeFromTelegram(onCode: (String) -> Unit) {
+    val context = LocalContext.current
+    val app = remember { SamePhone.appOf(context, "telegram") } ?: return
+    var wentThere by remember { mutableStateOf(false) }
+    val window = LocalWindowInfo.current
+    // The clipboard can only be read once the app has the screen again.
+    LaunchedEffect(window.isWindowFocused) {
+        if (!wentThere || !window.isWindowFocused) return@LaunchedEffect
+        wentThere = false
+        SamePhone.copiedTelegramCode(context)?.let(onCode)
+    }
+    Text("Copy the code from the chat “Telegram” in your Telegram app. It's filled in here when you come back.")
+    OutlinedButton(
+        onClick = {
+            wentThere = true
+            runCatching { context.startActivity(app) }
+        },
+    ) { Text("Open Telegram") }
+}
+
 @Composable
 private fun DisplayStep(step: BridgeLoginStep) {
     val display = step.display
@@ -444,14 +507,30 @@ private fun DisplayStep(step: BridgeLoginStep) {
 }
 
 @Composable
-private fun InputStep(step: BridgeLoginStep, busy: Boolean, onSubmit: (Map<String, String>) -> Unit) {
+private fun InputStep(
+    step: BridgeLoginStep,
+    busy: Boolean,
+    network: String,
+    knownPhone: String?,
+    onSubmit: (Map<String, String>) -> Unit,
+) {
     val values = remember(step.stepId) {
         mutableStateMapOf<String, String>().apply {
-            step.inputFields.forEach { put(it.optString("id"), it.optString("default_value")) }
+            step.inputFields.forEach { field ->
+                val known = knownPhone.takeIf { field.optString("type") == "phone_number" }
+                put(field.optString("id"), field.optString("default_value").ifEmpty { known.orEmpty() })
+            }
         }
     }
+    val telegramCode = step.inputFields.singleOrNull()?.takeIf { network == "telegram" && "login.code" in step.stepId }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
         if (step.instructions.isNotEmpty()) Text(step.instructions)
+        telegramCode?.let { field ->
+            CodeFromTelegram(onCode = { code ->
+                values[field.optString("id")] = code
+                onSubmit(values.toMap())
+            })
+        }
         step.inputFields.forEach { field ->
             val id = field.optString("id")
             val type = field.optString("type")
@@ -490,7 +569,15 @@ private fun InputStep(step: BridgeLoginStep, busy: Boolean, onSubmit: (Map<Strin
                         else -> KeyboardType.Text
                     },
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                // What the phone knows, offered above the keyboard.
+                modifier = Modifier.fillMaxWidth().semantics {
+                    when (type) {
+                        "phone_number" -> contentType = ContentType.PhoneNumber
+                        "2fa_code" -> contentType = ContentType.SmsOtpCode
+                        "password" -> contentType = ContentType.Password
+                        "username" -> contentType = ContentType.Username
+                    }
+                },
             )
         }
         Button(onClick = { onSubmit(values.toMap()) }, enabled = !busy) {

@@ -80,6 +80,7 @@ data class BridgeLoginFlow(val id: String, val name: String, val description: St
  * @param spaceRoom the account's personal space, which holds its chats.
  * @param handle how the account is told apart from another one on the same messenger: its @username, else its phone.
  * @param avatar the mxc address of its photo.
+ * @param phone its number, with the country code.
  * @param bridge the bridge it's on, as the other calls of [BridgeApi] take it.
  */
 data class BridgeLogin(
@@ -90,6 +91,7 @@ data class BridgeLogin(
     val handle: String? = null,
     val avatar: String? = null,
     val bridge: String = "",
+    val phone: String? = null,
 )
 
 /**
@@ -181,6 +183,7 @@ class BridgeApi(private val access: BridgeAccess) {
                     ?: profile?.optString("phone")?.takeIf { it.isNotEmpty() },
                 avatar = profile?.optString("avatar")?.takeIf { it.startsWith("mxc://") },
                 bridge = bridge,
+                phone = profile?.optString("phone")?.takeIf { it.isNotEmpty() },
             )
         }
 

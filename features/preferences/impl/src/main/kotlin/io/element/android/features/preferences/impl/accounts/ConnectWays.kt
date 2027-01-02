@@ -13,26 +13,26 @@ data class ConnectWay(val id: String, val title: String, val detail: String)
 /** @param main offered at once; [other] are behind "Other ways", for when those don't work. */
 data class ConnectWays(val main: List<ConnectWay>, val other: List<ConnectWay>)
 
-private class KnownWay(val title: String, val detail: String, val isOther: Boolean = false, val isScan: Boolean = false)
+private class KnownWay(val title: String, val detail: String, val isOther: Boolean = false)
 
-private const val SECOND_SCREEN = "Needs a second screen: open telemat.app on a computer and scan it there"
+private const val SECOND_SCREEN = "For when the messenger is on another phone than Telemat"
 
 /**
  * By bridge, then by login flow, in the order offered. The same as the web's connectWays.ts, except that here the
- * codes to scan come last, as the phone can't scan its own screen, and that signing in on the messenger's website is
+ * messenger is most likely on the same phone, which can't scan its own screen, and that signing in on the messenger's website is
  * easy, in a browser inside the app.
  */
 private val KNOWN: Map<String, Map<String, KnownWay>> = mapOf(
     "telegram" to mapOf(
-        "phone" to KnownWay("Use your phone number", "Telegram sends you a code"),
-        "qr" to KnownWay("Scan a code", SECOND_SCREEN, isScan = true),
+        "phone" to KnownWay("Use your phone number", "Telegram sends you a code, on this phone too"),
+        "qr" to KnownWay("Scan a code", SECOND_SCREEN, isOther = true),
     ),
     "whatsapp" to mapOf(
-        "phone" to KnownWay("Use your phone number", "You get a code to type into WhatsApp"),
-        "qr" to KnownWay("Scan a code", SECOND_SCREEN, isScan = true),
+        "phone" to KnownWay("Use your phone number", "Then you confirm in WhatsApp, on this phone too"),
+        "qr" to KnownWay("Scan a code", SECOND_SCREEN, isOther = true),
     ),
     "signal" to mapOf(
-        "qr" to KnownWay("Scan a code", SECOND_SCREEN, isScan = true),
+        "qr" to KnownWay("Scan a code", "Needs a second screen: open telemat.app on a computer and scan it there"),
     ),
     "instagram" to mapOf(
         "instagram" to KnownWay("Sign in at instagram.com", "Telemat goes on by itself once you're in"),
