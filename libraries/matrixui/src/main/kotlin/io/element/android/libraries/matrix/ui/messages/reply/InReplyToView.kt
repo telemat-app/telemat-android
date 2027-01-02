@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +63,7 @@ fun InReplyToView(
     contentValidationValue: ContentValidationValue,
     modifier: Modifier = Modifier,
     maxLines: Int = 2,
+    background: Color = ElementTheme.colors.bgCanvasDefault,
 ) {
     when (inReplyTo) {
         is InReplyToDetails.Ready -> when (contentValidationValue) {
@@ -70,17 +72,18 @@ fun InReplyToView(
                 senderProfile = inReplyTo.senderProfile,
                 metadata = inReplyTo.metadata(hideImage),
                 maxLines = maxLines,
+                background = background,
                 modifier = modifier,
             )
             ContentValidationValue.Invalid -> ReplyToInvalidContent(modifier = modifier)
             is ContentValidationValue.UnrecoverableError -> ReplyToNotFoundContent(modifier = modifier)
             ContentValidationValue.Loading,
-            ContentValidationValue.Unknown -> ReplyToLoadingContent(modifier = modifier)
+            ContentValidationValue.Unknown -> ReplyToLoadingContent(background = background, modifier = modifier)
         }
         is InReplyToDetails.Error ->
             ReplyToErrorContent(modifier = modifier)
         is InReplyToDetails.Loading ->
-            ReplyToLoadingContent(modifier = modifier)
+            ReplyToLoadingContent(background = background, modifier = modifier)
     }
 }
 
@@ -90,6 +93,7 @@ private fun ReplyToReadyContent(
     senderProfile: ProfileDetails,
     metadata: InReplyToMetadata?,
     maxLines: Int,
+    background: Color,
     modifier: Modifier = Modifier,
 ) {
     val paddings = if (metadata is InReplyToMetadata.Thumbnail) {
@@ -99,7 +103,7 @@ private fun ReplyToReadyContent(
     }
     Row(
         modifier
-            .background(ElementTheme.colors.bgCanvasDefault)
+            .background(background)
             .padding(paddings)
     ) {
         if (metadata is InReplyToMetadata.Thumbnail) {
@@ -134,12 +138,13 @@ private fun ReplyToReadyContent(
 
 @Composable
 private fun ReplyToLoadingContent(
+    background: Color,
     modifier: Modifier = Modifier,
 ) {
     val paddings = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
     Row(
         modifier
-            .background(ElementTheme.colors.bgCanvasDefault)
+            .background(background)
             .padding(paddings)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -171,9 +176,9 @@ private fun ReplyToContentText(
         InReplyToMetadata.Redacted -> stringResource(id = CommonStrings.common_message_removed)
         InReplyToMetadata.UnableToDecrypt -> stringResource(id = CommonStrings.common_waiting_for_decryption_key)
         // Add a limit to the text length to avoid a crash in Compose
-        is InReplyToMetadata.Text -> metadata.text.toSafeLength()
+        is InReplyToMetadata.Text -> metadata.text.withoutForwardHeader().toSafeLength()
         // Add a limit to the text length to avoid a crash in Compose
-        is InReplyToMetadata.Thumbnail -> metadata.text.toSafeLength()
+        is InReplyToMetadata.Thumbnail -> metadata.text.withoutForwardHeader().toSafeLength()
         null -> ""
     }
     val iconResourceId = when (metadata) {
@@ -215,6 +220,14 @@ private fun ReplyToContentText(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+private val FORWARD_HEADER = Regex("^Forwarded (?:message )?from [^\\n]+\\n+(?=\\S)")
+
+/** What a forwarded message says, without who it's from, which the Telegram bridge writes before it. */
+internal fun String.withoutForwardHeader(): String {
+    val header = FORWARD_HEADER.find(this) ?: return this
+    return substring(header.range.last + 1).lines().joinToString("\n") { it.removePrefix(">").trimStart() }
 }
 
 @Composable

@@ -97,6 +97,8 @@ import io.element.android.features.messages.impl.telemat.CatchUpPill
 import io.element.android.features.messages.impl.telemat.CatchUpSheet
 import io.element.android.features.messages.impl.telemat.LocalTelematChat
 import io.element.android.features.messages.impl.telemat.isWorthCatchingUp
+import io.element.android.features.messages.impl.timeline.components.ReadMarks
+import io.element.android.features.messages.impl.timeline.components.LocalReadMarks
 import io.element.android.features.messages.impl.timeline.components.FloatingDateBadgeOverlay
 import io.element.android.features.messages.impl.timeline.components.TimelineItemRow
 import io.element.android.features.messages.impl.timeline.components.toText
@@ -254,7 +256,9 @@ fun TimelineView(
                 onDispose {}
             }
         }
+        val readMarks = remember(state.timelineItems) { ReadMarks.of(state.timelineItems) }
         ProvideTimelineEventRendererConfig(composeLocalTimelineEventRendererConfig) {
+        CompositionLocalProvider(LocalReadMarks provides readMarks) {
         Box(modifier) {
             LazyColumn(
                 modifier = Modifier
@@ -378,6 +382,7 @@ fun TimelineView(
                 isLive = state.isLive,
                 topOffset = floatingDateTopOffset,
             )
+        }
         }
     }
     }

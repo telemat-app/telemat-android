@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
@@ -175,7 +177,10 @@ val NEGATIVE_MARGIN_FOR_BUBBLE = (-8).dp
 // Width of the transparent border around the sender avatar
 val SENDER_AVATAR_BORDER_WIDTH = 3.dp
 
-private val BUBBLE_INCOMING_OFFSET = 16.dp
+// Telemat: from the edge of the screen to the bubbles, and how much further others' are in a group, beside their avatars.
+private val BUBBLE_EDGE = 10.dp
+private val AVATAR_START = 6.dp
+private val BUBBLE_INCOMING_OFFSET = AVATAR_START + AvatarSize.TimelineSender.dp + 6.dp - BUBBLE_EDGE
 
 /** Shared instance so that rows which never slide keep comparing equal, and keep skipping. */
 internal val NoSelectionOffset: Density.() -> IntOffset = { IntOffset.Zero }
@@ -274,7 +279,7 @@ fun TimelineItemEventRow(
             .semantics { customActions = accessibilityActions }
     ) {
         if (event.groupPosition.isNew()) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         } else {
             Spacer(modifier = Modifier.height(2.dp))
         }
@@ -305,6 +310,7 @@ fun TimelineItemEventRow(
                         onReactionClick = { emoji -> onReactionClick(emoji, event) },
                         onReactionLongClick = { emoji -> onReactionLongClick(emoji, event) },
                         onMoreReactionsClick = { onMoreReactionsClick(event) },
+                        onReadReceiptClick = onReadReceiptClick,
                         modifier = Modifier
                             .absoluteOffset { IntOffset(x = state.offset.floatValue.roundToInt(), y = 0) }
                             .draggable(
@@ -342,6 +348,7 @@ fun TimelineItemEventRow(
                 onReactionClick = { emoji -> onReactionClick(emoji, event) },
                 onReactionLongClick = { emoji -> onReactionLongClick(emoji, event) },
                 onMoreReactionsClick = { onMoreReactionsClick(event) },
+                onReadReceiptClick = onReadReceiptClick,
                 eventSink = eventSink,
                 eventContentView = eventContentView,
             )
@@ -369,23 +376,6 @@ fun TimelineItemEventRow(
                 }
             )
         }
-
-        // Read receipts / Send state
-        val sendState = event.pendingSend()?.second
-        TimelineItemReadReceiptView(
-            state = ReadReceiptViewState(
-                sendState = sendState,
-                // No "sent" beside "Not sent".
-                isLastOutgoingMessage = isLastOutgoingMessage && event.deliveryFailure == null,
-                renderReadReceipts = timelineRoomInfo.renderReadReceipts,
-                knownReceipts = event.readReceiptState.receipts,
-            ),
-            onReadReceiptsClick = { onReadReceiptClick(event) },
-            // Not slid: the read receipts sit outside the slid content, so they stay pinned to the end edge in selection mode.
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .hiddenFromAccessibilityWhile(isSelectionToggle)
-        )
     }
 }
 
@@ -549,6 +539,7 @@ private fun TimelineItemEventRowContent(
     onReactionClick: (emoji: String) -> Unit,
     onReactionLongClick: (emoji: String) -> Unit,
     onMoreReactionsClick: (event: TimelineItem.Event) -> Unit,
+    onReadReceiptClick: (event: TimelineItem.Event) -> Unit,
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
     selectionData: TimelineItemSelectionData = TimelineItemSelectionData(),
@@ -566,7 +557,6 @@ private fun TimelineItemEventRowContent(
             .wrapContentHeight()
             .fillMaxWidth(),
         isMine = event.isMine,
-        cutTopStart = bubbleState.cutTopStart,
         isDm = timelineRoomInfo.isDm,
     ) {
         if (selectionData.canBeSelected) {
@@ -580,17 +570,13 @@ private fun TimelineItemEventRowContent(
             )
         }
 
-        // Sender
-        if (event.showSenderInformation && !timelineRoomInfo.isDm) {
-            MessageSenderInformation(
-                event.senderId,
-                event.senderProfile,
-                event.senderAvatar,
-                onUserDataClick,
-                Modifier
-                    .layoutId(EventRowLayoutId.Sender)
-                    .padding(horizontal = 16.dp)
-                    .zIndex(1f),
+        // Telemat: the avatar is beside the last of someone's messages in a row, and their name in the first, like in Telegram
+        val isLastInRow = event.groupPosition == TimelineItemGroupPosition.Last || event.groupPosition == TimelineItemGroupPosition.None
+        if (!event.isMine && isLastInRow && !timelineRoomInfo.isDm) {
+            SenderAvatar(
+                senderAvatar = event.senderAvatar,
+                onClick = onUserDataClick,
+                modifier = Modifier.layoutId(EventRowLayoutId.Sender),
             )
         }
 
@@ -632,6 +618,8 @@ private fun TimelineItemEventRowContent(
                 timelineProtectionState = timelineProtectionState,
                 onMessageLongClick = onLongClick,
                 inReplyToClick = inReplyToClick,
+                onSenderClick = onUserDataClick.takeIf { event.showSenderInformation && !timelineRoomInfo.isDm },
+                onReadReceiptClick = onReadReceiptClick.takeUnless { timelineRoomInfo.isDm },
                 eventSink = eventSink,
                 eventContentView = eventContentView,
             )
@@ -667,11 +655,11 @@ private fun TimelineItemEventRowContent(
                         // Note: the reactions are aligned to the start for other's message and to the end for mine
                         // In design we want a offset of 6.dp compare to the bubble, so start is 22.dp (16 + 6)
                         start = when {
-                            event.isMine -> 22.dp
-                            timelineRoomInfo.isDm -> 22.dp
-                            else -> 22.dp + BUBBLE_INCOMING_OFFSET
+                            event.isMine -> BUBBLE_EDGE + 6.dp
+                            timelineRoomInfo.isDm -> BUBBLE_EDGE + 6.dp
+                            else -> BUBBLE_EDGE + 6.dp + BUBBLE_INCOMING_OFFSET
                         },
-                        end = 16.dp
+                        end = BUBBLE_EDGE
                     )
             )
         }
@@ -686,7 +674,7 @@ private fun TimelineItemEventRowContent(
                     extras = extras,
                     modifier = Modifier
                         .layoutId(EventRowLayoutId.Extras)
-                        .padding(start = if (event.isMine || timelineRoomInfo.isDm) 16.dp else 16.dp + BUBBLE_INCOMING_OFFSET, end = 16.dp),
+                        .padding(start = if (event.isMine || timelineRoomInfo.isDm) BUBBLE_EDGE else BUBBLE_EDGE + BUBBLE_INCOMING_OFFSET, end = BUBBLE_EDGE),
                 )
             }
         }
@@ -696,7 +684,6 @@ private fun TimelineItemEventRowContent(
 @Composable
 private fun TimelineItemEventRowContentLayout(
     isMine: Boolean,
-    cutTopStart: Boolean,
     isDm: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -716,13 +703,11 @@ private fun TimelineItemEventRowContentLayout(
         val selectionIndicatorPlaceable = measure(EventRowLayoutId.SelectionIndicator)
         val extrasPlaceable = measure(EventRowLayoutId.Extras)
 
-        // The message bubble is placed below the sender, and overlaps it if the top start corner is cut out
-        val messageTopMargin = if (cutTopStart) NEGATIVE_MARGIN_FOR_BUBBLE.roundToPx() else 0
-        val messageY = ((senderPlaceable?.height ?: 0) + messageTopMargin).coerceAtLeast(0)
+        val messageY = 0
         val messageX = if (isMine) {
-            width - 16.dp.roundToPx() - messagePlaceable.width
+            width - BUBBLE_EDGE.roundToPx() - messagePlaceable.width
         } else {
-            val startMargin = if (isDm) 16.dp else 16.dp + BUBBLE_INCOMING_OFFSET
+            val startMargin = if (isDm) BUBBLE_EDGE else BUBBLE_EDGE + BUBBLE_INCOMING_OFFSET
             startMargin.roundToPx()
         }
         val messageBottom = messageY + messagePlaceable.height
@@ -746,7 +731,8 @@ private fun TimelineItemEventRowContentLayout(
 
         layout(width, height) {
             selectionIndicatorPlaceable?.placeRelative(x = 0, y = selectionIndicatorY)
-            senderPlaceable?.placeRelative(x = 0, y = 0)
+            // Beside the end of the message
+            senderPlaceable?.placeRelative(x = AVATAR_START.roundToPx(), y = (messageBottom - senderPlaceable.height).coerceAtLeast(0))
             messagePlaceable.placeRelative(x = messageX, y = messageY)
             pinIconPlaceable?.placeRelative(
                 x = if (isMine) {
@@ -778,53 +764,46 @@ private enum class EventRowLayoutId {
 }
 
 @Composable
-private fun MessageSenderInformation(
-    senderId: UserId,
-    senderProfile: ProfileDetails,
+private fun SenderAvatar(
     senderAvatar: AvatarData,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val avatarColors = AvatarColorsProvider.provide(senderAvatar.id)
-    Row(
+    Avatar(
         modifier = modifier
-            // Add external clickable modifier with no indicator so the touch target is larger than just the display name.
-            // It must not get the keyboard focus, since it would not draw any focus indicator: the avatar and the name will get it.
-            .focusProperties { canFocus = false }
-            .clickable(onClick = onClick, enabled = true, interactionSource = remember { MutableInteractionSource() }, indication = null)
-            .clearAndSetSemantics {
-                hideFromAccessibility()
-            }
-    ) {
-        Avatar(
-            modifier = Modifier
-                .testTag(TestTags.timelineItemSenderAvatar)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = null,
-                    indication = ripple(focusRingShape = CircleShape),
-                    onClick = onClick,
-                ),
-            avatarData = senderAvatar,
-            avatarType = AvatarType.User,
-        )
-        val senderNameShape = RoundedCornerShape(6.dp)
-        SenderName(
-            modifier = Modifier
-                .testTag(TestTags.timelineItemSenderName)
-                .clip(senderNameShape)
-                .background(LocalChatGround.current ?: Color.Transparent)
-                .clickable(
-                    interactionSource = null,
-                    indication = ripple(focusRingShape = senderNameShape),
-                    onClick = onClick,
-                )
-                .padding(horizontal = 4.dp),
-            senderId = senderId,
-            senderProfile = senderProfile,
-            senderNameMode = SenderNameMode.Timeline(avatarColors.foreground),
-        )
-    }
+            .testTag(TestTags.timelineItemSenderAvatar)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = null,
+                indication = ripple(focusRingShape = CircleShape),
+                onClick = onClick,
+            )
+            .clearAndSetSemantics { hideFromAccessibility() },
+        avatarData = senderAvatar,
+        avatarType = AvatarType.User,
+    )
+}
+
+/** At the top of the first of someone's messages in a row. */
+@Composable
+private fun SenderNameInBubble(event: TimelineItem.Event, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(6.dp)
+    SenderName(
+        modifier = Modifier
+            .testTag(TestTags.timelineItemSenderName)
+            .padding(start = 6.dp, end = 6.dp, top = 4.dp)
+            .clip(shape)
+            .clickable(
+                interactionSource = null,
+                indication = ripple(focusRingShape = shape),
+                onClick = onClick,
+            )
+            .padding(horizontal = 4.dp)
+            .clearAndSetSemantics { hideFromAccessibility() },
+        senderId = event.senderId,
+        senderProfile = event.senderProfile,
+        senderNameMode = SenderNameMode.Timeline(AvatarColorsProvider.provide(event.senderAvatar.id).foreground),
+    )
 }
 
 @Suppress("MultipleEmitters") // False positive
@@ -835,6 +814,9 @@ private fun MessageEventBubbleContent(
     timelineProtectionState: TimelineProtectionState,
     onMessageLongClick: () -> Unit,
     inReplyToClick: () -> Unit,
+    /** With it, the message starts with its sender's name. */
+    onSenderClick: (() -> Unit)?,
+    onReadReceiptClick: ((TimelineItem.Event) -> Unit)?,
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     @SuppressLint("ModifierParameter")
     // need to rename this modifier to prevent linter false positives
@@ -885,6 +867,7 @@ private fun MessageEventBubbleContent(
                     movableContent {}
                     TimelineEventTimestampView(
                         event = event,
+                        onReadReceiptClick = onReadReceiptClick,
                         eventSink = timestampEventSink,
                         modifier = Modifier
                             // Outer padding
@@ -923,6 +906,7 @@ private fun MessageEventBubbleContent(
                             CompositionLocalProvider(LocalLayoutDirection provides originalLayoutDirection) {
                                 TimelineEventTimestampView(
                                     event = event,
+                                    onReadReceiptClick = onReadReceiptClick,
                                     eventSink = timestampEventSink,
                                     isLayoutDirectionMismatched = originalLayoutDirection != contentDirection,
                                     modifier = Modifier
@@ -938,6 +922,7 @@ private fun MessageEventBubbleContent(
                     movableContent {}
                     TimelineEventTimestampView(
                         event = event,
+                        onReadReceiptClick = onReadReceiptClick,
                         eventSink = timestampEventSink,
                         modifier = Modifier
                             .align(Alignment.End)
@@ -965,10 +950,10 @@ private fun MessageEventBubbleContent(
                 Modifier
             }
 
-        val topPadding = if (inReplyToDetails != null) 0.dp else 8.dp
+        val topPadding = if (inReplyToDetails != null) 0.dp else if (onSenderClick != null) 2.dp else 6.dp
         val contentModifier = when (paddingBehaviour) {
             ContentPadding.Textual ->
-                Modifier.padding(start = 12.dp, end = 12.dp, top = topPadding, bottom = 8.dp)
+                Modifier.padding(start = 10.dp, end = 10.dp, top = topPadding, bottom = 6.dp)
             ContentPadding.Media -> {
                 if (inReplyToDetails == null) {
                     Modifier
@@ -981,6 +966,9 @@ private fun MessageEventBubbleContent(
             ContentPadding.InvalidContent -> Modifier.padding(top = topPadding, bottom = 8.dp)
         }
 
+        val senderName = @Composable {
+            onSenderClick?.let { SenderNameInBubble(event, it) }
+        }
         val threadDecoration = @Composable {
             if (showThreadDecoration) {
                 ThreadDecoration(modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp))
@@ -1004,7 +992,7 @@ private fun MessageEventBubbleContent(
         val inReplyTo = @Composable { inReplyTo: InReplyToDetails ->
             val currentContentValidationState by rememberEventContentValidationState(eventId = inReplyTo.eventId(), eventContent = inReplyTo.content())
                 .collectOverallState()
-            val topPadding = if (showThreadDecoration) 0.dp else 8.dp
+            val topPadding = if (showThreadDecoration || onSenderClick != null) 2.dp else 8.dp
             val shape = RoundedCornerShape(6.dp)
             val inReplyToModifier = Modifier
                 .padding(top = topPadding, start = 8.dp, end = 8.dp)
@@ -1023,13 +1011,17 @@ private fun MessageEventBubbleContent(
             }
 
             val contentHasError = currentContentValidationState.hasError() || inReplyTo is InReplyToDetails.Error
-            val borderColor = if (contentHasError) ElementTheme.colors.borderCriticalSubtle else ElementTheme.colors.separatorPrimary
-            val backgroundColor = if (contentHasError) ElementTheme.colors.bgCriticalSubtle else ElementTheme.colors.bgCanvasDefault
+            val barColor = when {
+                contentHasError -> ElementTheme.colors.borderCriticalSubtle
+                inReplyTo is InReplyToDetails.Ready -> AvatarColorsProvider.provide(inReplyTo.senderId.value).foreground
+                else -> ElementTheme.colors.iconSecondary
+            }
+            val backgroundColor = if (contentHasError) ElementTheme.colors.bgCriticalSubtle else barColor.copy(alpha = 0.08f)
             Box(
                 modifier = talkbackCompatModifier
-                    .border(1.dp, borderColor, shape)
                     .background(backgroundColor, shape)
-                    .padding(4.dp)
+                    .drawBehind { drawRect(barColor, size = Size(3.dp.toPx(), size.height)) }
+                    .padding(start = 7.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)
             ) {
                 val contentValidationState = rememberEventContentValidationState(eventId = inReplyTo.eventId(), eventContent = inReplyTo.content())
                 val updatedEventSink by rememberUpdatedState(eventSink)
@@ -1041,18 +1033,22 @@ private fun MessageEventBubbleContent(
                     inReplyTo = inReplyTo,
                     contentValidationValue = currentContentValidationState,
                     hideImage = timelineProtectionState.hideMediaContent(inReplyTo.eventId()),
+                    maxLines = 1,
+                    background = Color.Transparent,
                 )
             }
         }
         if (inReplyToDetails != null) {
             // Use SubComposeLayout only if necessary as it can have consequences on the performance.
-            EqualWidthColumn(spacing = 8.dp) {
+            EqualWidthColumn(spacing = 4.dp) {
+                senderName()
                 threadDecoration()
                 inReplyTo(inReplyToDetails)
                 contentWithTimestamp()
             }
         } else {
-            Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = modifier) {
+                senderName()
                 threadDecoration()
                 contentWithTimestamp()
             }

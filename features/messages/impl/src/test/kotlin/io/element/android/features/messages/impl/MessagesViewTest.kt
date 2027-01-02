@@ -270,12 +270,13 @@ class MessagesViewTest : RobolectricTest() {
 
     @Test
     @Config(qualifiers = "h1024dp")
-    fun `clicking on a read receipt list emits the expected Event`() = runAndroidComposeUiTest {
+    fun `clicking on the ticks of a read message emits the expected Event`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<ReadReceiptBottomSheetEvent>()
         val state = aMessagesState(
             timelineState = aTimelineState(
                 timelineItems = persistentListOf(
                     aTimelineItemEvent(
+                        isMine = true,
                         readReceiptState = aTimelineItemReadReceipts(
                             receipts = listOf(
                                 aReadReceiptData(0),

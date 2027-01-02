@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -22,6 +23,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.timeline.LocalTimelineEventRendererConfig
 import io.element.android.features.messages.impl.timeline.model.event.AN_EMOJI_ONLY_TEXT
@@ -68,7 +71,7 @@ fun TimelineItemTextView(
     val textStyle = when {
         emojiOnly -> ElementTheme.typography.fontHeadingXlRegular
         isNotice -> ElementTheme.typography.fontBodyMdRegular
-        else -> ElementTheme.typography.fontBodyLgRegular
+        else -> MessageTextStyle.regular
     }
 
     CompositionLocalProvider(
@@ -97,6 +100,14 @@ fun TimelineItemTextView(
             )
         }
     }
+}
+
+/** Telemat: as dense as in Telegram, whose letters look as large with less around them. */
+internal object MessageTextStyle {
+    val regular: TextStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = ElementTheme.typography.fontBodyLgRegular.copy(fontSize = 15.5.sp, lineHeight = 19.5.sp, letterSpacing = 0.sp)
 }
 
 @Composable

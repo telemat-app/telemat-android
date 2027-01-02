@@ -45,6 +45,7 @@ fun TimelineEventTimestampView(
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
     modifier: Modifier = Modifier,
     isLayoutDirectionMismatched: Boolean = false,
+    onReadReceiptClick: ((TimelineItem.Event) -> Unit)? = null,
 ) {
     val formattedTime = event.sentTime
     val hasError = event.failedToSend
@@ -114,6 +115,14 @@ fun TimelineEventTimestampView(
             style = ElementTheme.typography.fontBodyXsRegular,
             color = tint,
         )
+        if (event.isMine) {
+            val readMarks = LocalReadMarks.current
+            MessageTicks(
+                event = event,
+                onShowReaders = onReadReceiptClick?.let { { it(readMarks.withReaders(event)) } },
+                modifier = Modifier.padding(start = 3.dp),
+            )
+        }
         if (hasError) {
             Spacer(modifier = Modifier.width(2.dp))
             Icon(
@@ -151,5 +160,5 @@ internal fun TimelineEventTimestampViewPreview(@PreviewParameter(
 }
 
 object TimelineEventTimestampViewDefaults {
-    val spacing = 16.dp
+    val spacing = 10.dp
 }
