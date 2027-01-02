@@ -405,6 +405,9 @@ class LoggedInPresenterTest {
 }
 
 private class FakeDraftSync : DraftSync {
+    override val unsent = kotlinx.coroutines.flow.MutableStateFlow<Map<RoomId, DraftSync.UnsentDraft>>(emptyMap())
+    override fun settle(roomId: RoomId, text: String) = Unit
+
     override fun start() = Unit
     override fun noteText(roomId: RoomId, text: String) = Unit
     override fun publish(roomId: RoomId, text: String) = Unit

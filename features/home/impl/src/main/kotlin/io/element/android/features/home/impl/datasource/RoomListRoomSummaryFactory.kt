@@ -56,11 +56,7 @@ class RoomListRoomSummaryFactory(
             numberOfUnreadMentions = roomInfo.numUnreadMentions,
             numberOfUnreadNotifications = roomInfo.numUnreadNotifications,
             isMarkedUnread = roomInfo.isMarkedUnread,
-            timestamp = dateFormatter.format(
-                timestamp = roomSummary.latestEventTimestamp,
-                mode = DateFormatterMode.TimeOrDate,
-                useRelative = true,
-            ),
+            timestamp = formatTime(roomSummary.latestEventTimestamp),
             latestEvent = computeLatestEvent(roomSummary.latestEvent, roomInfo.hasOnlyTwoMembers()),
             avatarData = avatarData,
             userDefinedNotificationMode = roomInfo.userDefinedNotificationMode,
@@ -98,6 +94,12 @@ class RoomListRoomSummaryFactory(
             dmUserStatus = roomInfo.dmUserStatus(),
         )
     }
+
+    fun formatTime(timestamp: Long?): String? = dateFormatter.format(
+        timestamp = timestamp,
+        mode = DateFormatterMode.TimeOrDate,
+        useRelative = true,
+    )
 
     private fun RoomInfo.hasOnlyTwoMembers(): Boolean {
         return isDm || isOneToOne || activeMembersCount <= 2

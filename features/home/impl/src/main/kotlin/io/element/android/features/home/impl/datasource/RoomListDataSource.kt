@@ -18,6 +18,7 @@ import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.draft.DraftSync
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -81,6 +83,7 @@ class RoomListDataSource(
     private val dateTimeObserver: DateTimeObserver,
     private val analyticsService: AnalyticsService,
     private val matrixClient: MatrixClient,
+    private val draftSync: DraftSync,
 ) {
     init {
         observeNotificationSettings()
@@ -102,6 +105,14 @@ class RoomListDataSource(
         source = RoomList.Source.All,
         coroutineScope = sessionCoroutineScope
     )
+    // The chats of this tab with something unsent, wherever they are in the list, which is loaded in parts.
+    private val draftedRoomList = roomListService.createRoomList(
+        pageSize = PINNED_PAGE_SIZE,
+        source = RoomList.Source.All,
+        coroutineScope = sessionCoroutineScope
+    )
+    private val draftedSummariesFlow = MutableStateFlow<List<RoomListRoomSummary>>(emptyList())
+    private val currentFilter = MutableStateFlow<RoomListFilter>(RoomListFilter.None)
     private val _roomSummariesFlow = MutableSharedFlow<ImmutableList<RoomListRoomSummary>>(replay = 1)
     private val pinnedSummariesFlow = MutableStateFlow<List<RoomListRoomSummary>>(emptyList())
     private val isPinningFavorites = MutableStateFlow(false)
@@ -124,12 +135,23 @@ class RoomListDataSource(
         pinnedSummariesFlow,
         isPinningFavorites,
         typingByRoom,
-    ) { rooms, pinnedRooms, isPinningFavorites, typing ->
-        val shown = if (isPinningFavorites && pinnedRooms.isNotEmpty()) {
+        combine(draftSync.unsent, draftedSummariesFlow, ::Pair),
+    ) { rooms, pinnedRooms, isPinningFavorites, typing, (drafts, drafted) ->
+        val withoutDrafts = if (isPinningFavorites && pinnedRooms.isNotEmpty()) {
             // A room can briefly be in both lists while the filters are being updated.
             (pinnedRooms + rooms).distinctBy { it.roomId }.toImmutableList()
         } else {
             rooms
+        }
+        val shown = if (drafts.isEmpty()) {
+            withoutDrafts
+        } else {
+            withoutDrafts.withDrafts(
+                drafts = drafts,
+                drafted = drafted,
+                isPinned = { isPinningFavorites && it.isFavorite },
+                formatTime = roomListRoomSummaryFactory::formatTime,
+            ).toImmutableList()
         }
         if (typing.isEmpty() && shown.none { it.typing != null }) {
             shown
@@ -157,6 +179,19 @@ class RoomListDataSource(
     /** A room as a row of the list. */
     fun toListSummary(room: RoomSummary): RoomListRoomSummary = roomListRoomSummaryFactory.create(room)
 
+    /** The first rows of a list, as it's shown. */
+    fun toListSummaries(rooms: List<RoomSummary>, size: Int, pinFavorites: Boolean): List<RoomListRoomSummary> {
+        val drafts = draftSync.unsent.value
+        val first = rooms.take(size).map(::toListSummary)
+        if (drafts.isEmpty()) return first
+        return first.withDrafts(
+            drafts = drafts,
+            drafted = rooms.filter { it.roomId in drafts }.map(::toListSummary),
+            isPinned = { pinFavorites && it.isFavorite },
+            formatTime = roomListRoomSummaryFactory::formatTime,
+        )
+    }
+
     fun launchIn(coroutineScope: CoroutineScope): Job = coroutineScope.launch {
         roomList
             .summaries
@@ -172,6 +207,19 @@ class RoomListDataSource(
                 }
             }
             .launchIn(this)
+        draftedRoomList
+            .summaries
+            .onEach { roomSummaries ->
+                draftedSummariesFlow.value = withContext(coroutineDispatchers.computation) {
+                    roomSummaries.map(roomListRoomSummaryFactory::create)
+                }
+            }
+            .launchIn(this)
+        combine(currentFilter, draftSync.unsent.map { it.keys }.distinctUntilChanged()) { filter, drafted ->
+            draftedRoomList.updateFilter(
+                if (drafted.isEmpty()) RoomListFilter.None else RoomListFilter.All(listOf(filter, RoomListFilter.Identifiers(drafted.toList())))
+            )
+        }.launchIn(this)
     }
 
     /**
@@ -186,6 +234,7 @@ class RoomListDataSource(
             roomList.updateFilter(filter)
         }
         isPinningFavorites.value = pinFavorites
+        currentFilter.value = filter
     }
 
     suspend fun updateVisibleRange(visibleRange: IntRange) = coroutineScope {

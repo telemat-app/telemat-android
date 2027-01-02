@@ -268,6 +268,7 @@ class RoomListDataSourceTest {
         dateTimeObserver: FakeDateTimeObserver = FakeDateTimeObserver(),
         analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
     ) = RoomListDataSource(
+            draftSync = io.element.android.libraries.matrix.test.draft.FakeDraftSync(),
         roomListService = roomListService,
         roomListRoomSummaryFactory = roomListRoomSummaryFactory,
         coroutineDispatchers = testCoroutineDispatchers(),

@@ -41,6 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -368,7 +371,7 @@ private fun PersonChatButton(
                 inboxes.account(chat.roomId)?.let { OwnAccountBadge(account = it, size = 20.dp) }
             }
         }
-        val preview = chat.typing ?: chat.latestEvent.content().takeUnless { LocalCalm.current.hidePreviews }
+        val preview = chat.typing ?: (chat.draftPreview() ?: chat.latestEvent.content()).takeUnless { LocalCalm.current.hidePreviews }
         val text = preview?.toString()?.ifBlank { null } ?: inbox?.title().orEmpty()
         Text(
             text = preview as? AnnotatedString ?: AnnotatedString(text),
@@ -501,7 +504,7 @@ private fun MessagePreviewAndIndicatorRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                if (room.latestEvent is LatestEvent.Sending) {
+                if (room.latestEvent is LatestEvent.Sending && room.draft == null) {
                     Icon(
                         modifier = Modifier
                             .padding(top = 2.dp)
@@ -512,7 +515,7 @@ private fun MessagePreviewAndIndicatorRow(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                val messagePreview = room.typing ?: room.latestEvent.content().takeUnless { LocalCalm.current.hidePreviews }
+                val messagePreview = room.typing ?: (room.draftPreview() ?: room.latestEvent.content()).takeUnless { LocalCalm.current.hidePreviews }
                 val annotatedMessagePreview = messagePreview as? AnnotatedString ?: AnnotatedString(text = messagePreview?.toString().orEmpty())
                 Text(
                     modifier = Modifier
@@ -670,4 +673,15 @@ internal fun RoomSummaryRowPreview(@PreviewParameter(RoomListRoomSummaryPreviewP
         showUnreadCount = data.numberOfUnreadNotifications > 0,
         showAllActivity = true,
     )
+}
+
+/** What's unsent in the chat, in place of its last message. */
+@Composable
+private fun RoomListRoomSummary.draftPreview(): CharSequence? {
+    val text = draft ?: return null
+    val color = ElementTheme.colors.textCriticalPrimary
+    return buildAnnotatedString {
+        withStyle(SpanStyle(color = color)) { append("Draft: ") }
+        append(text)
+    }
 }

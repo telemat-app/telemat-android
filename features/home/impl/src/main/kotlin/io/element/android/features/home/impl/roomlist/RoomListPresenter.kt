@@ -681,7 +681,7 @@ class RoomListPresenter(
         val archived = rooms.filter { it.info.isLowPriority && (idsWithSubspaces == null || it.roomId in idsWithSubspaces) }
         val ordered = if (pinFavorites) inInbox.sortedByDescending { it.info.isFavorite } else inInbox
         return InboxPage(
-            rooms = ordered.take(INBOX_PAGE_SIZE).map(roomListDataSource::toListSummary).byPerson(chatsOfPeople, ids).toImmutableList(),
+            rooms = roomListDataSource.toListSummaries(ordered, INBOX_PAGE_SIZE, pinFavorites).byPerson(chatsOfPeople, ids).toImmutableList(),
             archivedChats = archivedChatsSummary(archived),
             accounts = accounts,
         )

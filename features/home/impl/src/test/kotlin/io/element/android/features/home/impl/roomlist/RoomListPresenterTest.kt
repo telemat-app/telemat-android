@@ -781,6 +781,7 @@ class RoomListPresenterTest {
         snackbarDispatcher = SnackbarDispatcher(),
         leaveRoomPresenter = { leaveRoomState },
         roomListDataSource = RoomListDataSource(
+            draftSync = io.element.android.libraries.matrix.test.draft.FakeDraftSync(),
             roomListService = client.roomListService,
             roomListRoomSummaryFactory = aRoomListRoomSummaryFactory(
                 dateFormatter = dateFormatter,

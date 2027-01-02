@@ -558,6 +558,9 @@ class MessageComposerPresenter(
                 MessageComposerEvent.SaveDraft -> {
                     val draft = createDraftFromState(markdownTextEditorState, richTextEditorState)
                     sessionCoroutineScope.updateDraft(draft, isVolatile = false)
+                    if (threadRoot == null) {
+                        draftSync.settle(room.roomId, draft?.takeIf { it.draftType !is ComposerDraftType.Edit }?.plainText.orEmpty())
+                    }
                 }
                 MessageComposerEvent.ClearSlashError -> {
                     slashCommandAction.value = AsyncAction.Uninitialized

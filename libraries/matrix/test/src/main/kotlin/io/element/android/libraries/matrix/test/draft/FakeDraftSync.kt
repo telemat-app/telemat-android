@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 class FakeDraftSync : DraftSync {
+    override val unsent = kotlinx.coroutines.flow.MutableStateFlow<Map<RoomId, DraftSync.UnsentDraft>>(emptyMap())
+    override fun settle(roomId: RoomId, text: String) = Unit
+
     val remoteDrafts = MutableSharedFlow<DraftSync.RemoteDraft>()
 
     override fun start() = Unit
