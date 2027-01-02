@@ -7,12 +7,15 @@
 
 package io.element.android.features.messages.impl.timeline.components.event.autoplay
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -35,9 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -68,7 +75,7 @@ private val playingWithSound = mutableStateOf<Any?>(null)
 
 /**
  * A Telegram video message ("circle"): it plays muted in a loop, and a tap plays it from the start with sound,
- * larger and with the progress drawn around the circle.
+ * larger and with the progress drawn around the circle. Then a tap pauses it, and dragging along the ring goes through it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -101,6 +108,10 @@ internal fun TimelineItemRoundVideoView(
         }
     }
     var progress by remember { mutableFloatStateOf(0f) }
+    var isPaused by remember(withSound) { mutableStateOf(false) }
+    // Where the finger on the ring is.
+    var dragged by remember(withSound) { mutableStateOf<Float?>(null) }
+    BackHandler(enabled = withSound) { stop() }
     Box(
         modifier = modifier
             .bringIntoViewRequester(bringIntoViewRequester)
@@ -108,10 +119,32 @@ internal fun TimelineItemRoundVideoView(
             .width(size)
             .aspectRatio(1f)
             .clip(CircleShape)
+            .pointerInput(withSound) {
+                if (!withSound) return@pointerInput
+                awaitEachGesture {
+                    // Before the tap, the swipe to reply and the scrolling get it.
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val circle = this@pointerInput.size.width.toFloat()
+                    if (!isOnRing(down.position.x, down.position.y, circle)) return@awaitEachGesture
+                    down.consume()
+                    dragged = ringProgress(down.position.x, down.position.y, circle, progress)
+                    do {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.first()
+                        change.consume()
+                        progress = ringProgress(change.position.x, change.position.y, circle, progress)
+                        dragged = progress
+                    } while (change.pressed)
+                    dragged = null
+                }
+            }
             .combinedClickable(
                 onClick = {
-                    if (withSound) stop() else playingWithSound.value = self
-                    progress = 0f
+                    if (withSound) {
+                        isPaused = !isPaused
+                    } else {
+                        playingWithSound.value = self
+                        progress = 0f
+                    }
                 },
                 onLongClick = onLongClick,
             ),
@@ -128,25 +161,45 @@ internal fun TimelineItemRoundVideoView(
             AutoplayVideoPlayer(
                 path = path,
                 withSound = withSound,
-                onEnded = { stop() },
-                onProgress = { progress = it },
+                isPaused = isPaused || dragged != null,
+                seekTo = dragged,
+                onEnded = { if (dragged == null) stop() },
+                onProgress = { if (dragged == null) progress = it },
                 modifier = Modifier.fillMaxSize(),
             )
         }
         if (withSound) {
             val ringColor = Color.White
-            Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
+            val isDragging = dragged != null
+            Canvas(modifier = Modifier.fillMaxSize().padding(7.dp)) {
+                drawCircle(color = ringColor.copy(alpha = 0.3f), style = Stroke(width = 3.dp.toPx()))
                 drawArc(
                     color = ringColor,
                     startAngle = -90f,
                     sweepAngle = 360f * progress,
                     useCenter = false,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                    style = Stroke(width = (if (isDragging) 5 else 3).dp.toPx(), cap = StrokeCap.Round),
                 )
+                // To take hold of.
+                rotate(360f * progress) {
+                    drawCircle(color = ringColor, radius = (if (isDragging) 7 else 5).dp.toPx(), center = Offset(this.size.width / 2, 0f))
+                }
             }
         }
+        if (isPaused && dragged == null) {
+            Icon(
+                imageVector = CompoundIcons.PlaySolid(),
+                contentDescription = stringResource(CommonStrings.a11y_play),
+                tint = Color.White,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                    .padding(14.dp)
+                    .size(28.dp),
+            )
+        }
         DurationChip(
-            duration = content.duration,
+            duration = if (withSound) content.duration * (1.0 - progress) else content.duration,
             withSound = withSound,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

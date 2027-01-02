@@ -356,6 +356,15 @@ class RoomListPresenter(
                     if (Inbox.fromKey(selectedInboxKey).let { it != event.inbox && it.tabOf() != event.inbox.tabOf() }) selectedSubspaceId = null
                     selectedInboxKey = event.inbox.key
                 }
+                is RoomListEvent.ShowInList -> {
+                    val isArchived = allRooms.get().find { it.roomId == event.roomId }?.info?.isLowPriority == true
+                    filtersState.eventSink(RoomListFiltersEvent.ClearSelectedFilters)
+                    isShowingArchive = isArchived
+                    selectedSubspaceId = null
+                    val tab = Inbox.fromKey(selectedInboxKey)
+                    if (tab != Inbox.All && inboxes.roomInboxes?.of(event.roomId) != tab) selectedInboxKey = Inbox.All.key
+                    shownPerson.roomId = event.roomId
+                }
                 is RoomListEvent.SelectSubspace -> selectedSubspaceId = event.roomId
                 RoomListEvent.RefreshAccounts -> inboxDataSource.refreshAccounts()
                 RoomListEvent.Refresh -> isRefreshing = true
@@ -504,6 +513,7 @@ class RoomListPresenter(
             isShowingArchive = isShowingArchive,
             syncStatus = syncStatus,
             bridgeAccounts = bridgeAccounts,
+            chatsOfPeople = chatsOfPeople,
             inboxState = inboxes.summaries.takeIf { it.isNotEmpty() }?.let { summaries ->
                 val network = when (selectedInbox) {
                     is Inbox.Network -> selectedInbox.name

@@ -130,6 +130,9 @@ fun GlobalSearchView(
     onSelectSearchResult: (RoomId, EventId?) -> Unit,
     modifier: Modifier = Modifier,
     inboxes: SearchInboxes? = null,
+    /** The chats of each person who has several, by each of them. */
+    chatsOfPeople: Map<RoomId, List<RoomListRoomSummary>> = emptyMap(),
+    onShowInList: (RoomId) -> Unit = {},
 ) {
     BackHandler(enabled = state.isSearchActive) {
         state.eventSink(GlobalSearchEvent.ToggleSearchVisibility)
@@ -144,6 +147,11 @@ fun GlobalSearchView(
             GlobalSearchContent(
                 state = state,
                 inboxes = inboxes,
+                chatsOfPeople = chatsOfPeople,
+                onShowInList = { roomId ->
+                    state.eventSink(GlobalSearchEvent.ToggleSearchVisibility)
+                    onShowInList(roomId)
+                },
                 onBackButtonClick = {
                     state.eventSink(GlobalSearchEvent.ToggleSearchVisibility)
                 },
@@ -162,6 +170,8 @@ fun GlobalSearchView(
 private fun GlobalSearchContent(
     state: GlobalSearchState,
     inboxes: SearchInboxes?,
+    chatsOfPeople: Map<RoomId, List<RoomListRoomSummary>>,
+    onShowInList: (RoomId) -> Unit,
     onBackButtonClick: () -> Unit,
     onClickLearnMore: () -> Unit,
     onSelectSearchResult: (RoomId, EventId?) -> Unit,
@@ -194,7 +204,11 @@ private fun GlobalSearchContent(
             SearchTargetSelector(state = state)
 
             val allResults = state.results.dataOrNull()
-            val results = allResults?.inInbox(selectedInbox, inboxes?.roomInboxes)
+            val results = remember(allResults, selectedInbox, inboxes?.roomInboxes, chatsOfPeople) {
+                allResults?.inInbox(selectedInbox, inboxes?.roomInboxes)?.byPerson(chatsOfPeople) { roomId ->
+                    selectedInbox == Inbox.All || inboxes?.roomInboxes?.of(roomId) == selectedInbox
+                }
+            }
             val lazyListState = rememberLazyListState()
             val currentResultCounts by rememberUpdatedState((results?.size ?: 0) to (allResults?.size ?: 0))
             OnVisibleRangeChangeEffect(lazyListState) { visibleRange ->
@@ -253,6 +267,7 @@ private fun GlobalSearchContent(
                     else -> searchResultItems(
                         results = results,
                         onSearchResultSelected = onSelectSearchResult,
+                        onShowInList = onShowInList,
                     )
                 }
             }
@@ -573,12 +588,14 @@ private fun LazyListScope.searchHistory(
 private fun LazyListScope.searchResultItems(
     results: GlobalSearchResults?,
     onSearchResultSelected: (RoomId, EventId?) -> Unit,
+    onShowInList: (RoomId) -> Unit,
 ) {
     when (results) {
         null -> Unit
         is GlobalSearchResults.RoomListResults -> roomListResults(
             results = results.results,
             onRoomClick = { roomId -> onSearchResultSelected(roomId, null) },
+            onShowInList = onShowInList,
         )
         is GlobalSearchResults.MessageSearchResults -> messageSearchResults(
             results = results.results,
@@ -655,64 +672,13 @@ private fun LazyListScope.emptyMessagesSearchResults(
 private fun LazyListScope.roomListResults(
     results: ImmutableList<RoomListRoomSummary>,
     onRoomClick: (RoomId) -> Unit,
+    onShowInList: (RoomId) -> Unit,
 ) {
     itemsIndexed(
         items = results,
         key = { _, roomSummary -> roomSummary.roomId },
     ) { index, result ->
-        Row(
-            modifier = Modifier
-                .niceClickable(onClick = { onRoomClick(result.roomId) })
-                .fillMaxWidth()
-                .addSeparatorLine(color = ElementTheme.colors.separatorSecondary, isLastItem = index == results.lastIndex)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            InboxBadgedAvatar(roomId = result.roomId, avatarSize = AvatarSize.SearchRoomListItem.dp) {
-                Avatar(
-                    avatarData = result.avatarData.copy(size = AvatarSize.SearchRoomListItem),
-                    avatarType = AvatarType.Room(
-                        heroes = result.heroes.map { it.copy(size = AvatarSize.SearchRoomListItem) }.toImmutableList(),
-                        isTombstoned = result.isTombstoned,
-                    ),
-                )
-            }
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = result.name ?: result.roomId.value,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = ElementTheme.typography.fontBodyLgRegular,
-                )
-
-                if (result.isDm) {
-                    val userId = result.heroes.firstOrNull()?.id
-                    userId?.let {
-                        Text(
-                            text = it,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = ElementTheme.typography.fontBodyMdRegular,
-                            color = ElementTheme.colors.textSecondary,
-                        )
-                    }
-                } else {
-                    result.canonicalAlias?.let {
-                        Text(
-                            text = it.value,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = ElementTheme.typography.fontBodyMdRegular,
-                            color = ElementTheme.colors.textSecondary,
-                        )
-                    }
-                }
-            }
-        }
+        ChatResult(result, isLast = index == results.lastIndex, onRoomClick = onRoomClick, onShowInList = onShowInList)
     }
 }
 
@@ -940,7 +906,7 @@ private fun MediaMessageSearchResultItemView(
     }
 }
 
-private fun Modifier.addSeparatorLine(color: Color, isLastItem: Boolean): Modifier {
+internal fun Modifier.addSeparatorLine(color: Color, isLastItem: Boolean): Modifier {
     if (isLastItem) return this
 
     return this.drawBehind {

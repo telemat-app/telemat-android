@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
+import io.element.android.features.home.impl.people.byPerson
+import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxBadge
 import io.element.android.features.home.impl.inbox.RoomInboxes
@@ -64,6 +66,18 @@ internal fun GlobalSearchResults.inInbox(inbox: Inbox, roomInboxes: RoomInboxes?
         is GlobalSearchResults.RoomListResults -> GlobalSearchResults.RoomListResults(results.filter { it.roomId.isIn() }.toImmutableList())
         is GlobalSearchResults.MessageSearchResults -> GlobalSearchResults.MessageSearchResults(results.filter { it.roomId.isIn() }.toImmutableList())
     }
+}
+
+/** The chats found with each person's in one row, as in the chat list: all of theirs that are [isShown], whatever their names. */
+internal fun GlobalSearchResults.byPerson(
+    chatsOfPeople: Map<RoomId, List<RoomListRoomSummary>>,
+    isShown: (RoomId) -> Boolean,
+): GlobalSearchResults = when (this) {
+    is GlobalSearchResults.RoomListResults -> {
+        val shownChats = chatsOfPeople.mapValues { (_, chats) -> chats.filter { isShown(it.roomId) } }
+        GlobalSearchResults.RoomListResults(results.byPerson(shownChats, inTab = null, withArchived = true).toImmutableList())
+    }
+    is GlobalSearchResults.MessageSearchResults -> this
 }
 
 internal val GlobalSearchResults.size: Int

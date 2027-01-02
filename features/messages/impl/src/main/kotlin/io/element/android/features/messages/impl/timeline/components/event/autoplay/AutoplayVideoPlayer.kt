@@ -37,6 +37,8 @@ import java.io.File
  *
  * @param path the video file.
  * @param withSound false to play muted, in a loop; true to play once with sound, from the start.
+ * @param isPaused whether the playback with sound is paused.
+ * @param seekTo where to go on from, from 0 to 1, when it changes to one.
  * @param onEnded called when a playback with sound reaches the end.
  * @param onProgress the playback position, from 0 to 1, while playing with sound.
  */
@@ -45,6 +47,8 @@ internal fun AutoplayVideoPlayer(
     path: String,
     withSound: Boolean,
     modifier: Modifier = Modifier,
+    isPaused: Boolean = false,
+    seekTo: Float? = null,
     onEnded: () -> Unit = {},
     onProgress: (Float) -> Unit = {},
 ) {
@@ -86,7 +90,6 @@ internal fun AutoplayVideoPlayer(
         player.repeatMode = if (withSound) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
         if (withSound) {
             player.seekTo(0)
-            player.play()
             while (true) {
                 val duration = player.duration.takeIf { it > 0 } ?: 1L
                 currentOnProgress((player.currentPosition.toFloat() / duration).coerceIn(0f, 1f))
@@ -94,8 +97,13 @@ internal fun AutoplayVideoPlayer(
             }
         } else if (player.playbackState == Player.STATE_ENDED) {
             player.seekTo(0)
-            player.play()
         }
+    }
+    LaunchedEffect(withSound, isPaused) {
+        if (withSound && isPaused) player.pause() else player.play()
+    }
+    LaunchedEffect(seekTo) {
+        if (seekTo != null && player.duration > 0) player.seekTo((player.duration * seekTo).toLong())
     }
     AndroidView(
         factory = { viewContext ->

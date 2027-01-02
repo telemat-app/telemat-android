@@ -41,6 +41,15 @@ class PeopleRowsTest {
     }
 
     @Test
+    fun `in the search a person is one row with all their chats, also archived ones and those it didn't find`() {
+        val archived = telegram.copy(isLowPriority = true)
+        val person = listOf(whatsapp, archived).let { person -> person.associate { it.roomId to person } }
+        val rows = listOf(archived, other).byPerson(person, null, withArchived = true)
+        assertThat(rows.map { it.roomId }).containsExactly(whatsapp.roomId, other.roomId).inOrder()
+        assertThat(rows[0].personChats.map { it.roomId }).containsExactly(whatsapp.roomId, telegram.roomId).inOrder()
+    }
+
+    @Test
     fun `the range on screen is of the single chats`() {
         val rows = chats.byPerson(chatsOf, null)
         assertThat(ungroupedRange(0..0, rows, chats)).isEqualTo(0..0)

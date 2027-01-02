@@ -28,6 +28,9 @@ sealed interface RoomListEvent {
     data class ShowArchive(val show: Boolean) : RoomListEvent
     data class SelectInbox(val inbox: Inbox) : RoomListEvent
 
+    /** Goes to where a chat is in the list, whatever the list shows now. */
+    data class ShowInList(val roomId: RoomId) : RoomListEvent
+
     /** Only the chats of a subspace of the tab, like a WhatsApp community, or all of the tab's with null. */
     data class SelectSubspace(val roomId: String?) : RoomListEvent
 

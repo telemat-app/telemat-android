@@ -51,6 +51,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.element.android.libraries.matrix.ui.wallpaper.WallpaperSheet
 import io.element.android.libraries.matrix.ui.wallpaper.OrnamentPatch
 import io.element.android.libraries.matrix.ui.names.ChatNameSheet
@@ -143,6 +146,20 @@ fun HomeView(
     val firstThrottler = remember { FirstThrottler(300, coroutineScope) }
     var namedChat by remember { mutableStateOf<RoomListState.ContextMenu.Shown?>(null) }
     var backgroundOf by remember { mutableStateOf<List<RoomId>?>(null) }
+    // The chat opened from the search is the one to see once back in the list.
+    var openedFromSearch by rememberSaveable { mutableStateOf<String?>(null) }
+    val isSearching = state.globalSearchState.isSearchActive
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(isSearching) {
+        // Not while it's opening, when the search is still there.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val roomId = openedFromSearch
+            if (roomId != null && !isSearching) {
+                openedFromSearch = null
+                state.eventSink(RoomListEvent.ShowInList(RoomId(roomId)))
+            }
+        }
+    }
     Box(modifier) {
         if (state.contextMenu is RoomListState.ContextMenu.Shown) {
             RoomListContextMenu(
@@ -232,7 +249,14 @@ fun HomeView(
                         )
                     }
                 },
-                onSelectSearchResult = { roomId, eventId -> if (firstThrottler.canHandle()) onRoomClick(roomId, eventId) },
+                chatsOfPeople = state.chatsOfPeople,
+                onShowInList = { roomId -> state.eventSink(RoomListEvent.ShowInList(roomId)) },
+                onSelectSearchResult = { roomId, eventId ->
+                    if (firstThrottler.canHandle()) {
+                        openedFromSearch = roomId.value
+                        onRoomClick(roomId, eventId)
+                    }
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .background(ElementTheme.colors.bgCanvasDefault),

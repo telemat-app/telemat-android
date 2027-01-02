@@ -44,10 +44,12 @@ internal class PeopleRows(
  * The list with the chats of each person in one row, where their first one is.
  *
  * @param inTab the chats of the open tab, as one messenger has no business with a person's others; null for all.
+ * @param withArchived whether archived chats are in the row with the others, where there's no list of their own.
  */
 internal fun List<RoomListRoomSummary>.byPerson(
     chatsOf: Map<RoomId, List<RoomListRoomSummary>>,
     inTab: Set<RoomId>?,
+    withArchived: Boolean = false,
 ): List<RoomListRoomSummary> {
     if (chatsOf.isEmpty()) return this
     val own = associateBy { it.roomId }
@@ -57,7 +59,7 @@ internal fun List<RoomListRoomSummary>.byPerson(
         // Archived ones have their own list. The list itself knows best how its chats are, e.g. who's typing.
         val chats = chatsOf[room.roomId].orEmpty()
             .map { own[it.roomId] ?: it }
-            .filter { it.displayType == RoomSummaryDisplayType.ROOM && it.isLowPriority == room.isLowPriority && (inTab == null || it.roomId in inTab) }
+            .filter { it.displayType == RoomSummaryDisplayType.ROOM && (withArchived || it.isLowPriority == room.isLowPriority) && (inTab == null || it.roomId in inTab) }
         if (chats.size < 2 || chats.none { it.roomId == room.roomId }) return@mapNotNull room
         shown += chats.map { it.roomId }
         personRow(chats)

@@ -53,6 +53,8 @@ data class RoomListState(
     val samePerson: SamePersonState? = null,
     /** The person whose chats were just changed, for the list to show their row. */
     val shownPerson: ShownPerson = ShownPerson(),
+    /** The chats of each person who has several, by each of them. */
+    val chatsOfPeople: Map<RoomId, List<RoomListRoomSummary>> = emptyMap(),
     /** Null in previews. */
     val accountSettings: AccountSettings? = null,
     val eventSink: (RoomListEvent) -> Unit,
