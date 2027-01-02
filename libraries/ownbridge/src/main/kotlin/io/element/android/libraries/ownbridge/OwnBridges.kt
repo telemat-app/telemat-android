@@ -14,14 +14,21 @@ import timber.log.Timber
 import java.io.File
 
 private const val PAUSED = "paused"
+private const val MOVED_AWAY = "moved_away"
 
 /** A bridge that runs on this phone: [userId]'s, to the messenger [network]. */
-data class OwnBridge(val userId: String, val network: String, val dir: File) {
+class OwnBridge(val userId: String, val network: String, val dir: File, internal val homeserverUrl: String, internal val token: String) {
     val config get() = File(dir, "config.yaml")
 
     /** Whether it's only kept for when the user connects the messenger again, to go on with the same chats. */
     val isPaused get() = pause.exists()
     internal val pause get() = File(dir, PAUSED)
+
+    /** Whether it runs on another device by now, which the server lets in instead. */
+    val isMovedAway get() = movedAway.exists()
+    internal val movedAway get() = File(dir, MOVED_AWAY)
+    internal val backupKey get() = File(dir, "backup.key")
+    internal val database get() = File(dir, "bridge.db")
 }
 
 /**
@@ -41,23 +48,48 @@ class OwnBridges(context: Context) {
 
     fun all(): List<OwnBridge> = root.listFiles().orEmpty().sortedBy { it.name }.mapNotNull { dir ->
         val about = runCatching { JSONObject(File(dir, ABOUT).readText()) }.getOrNull() ?: return@mapNotNull null
-        OwnBridge(userId = about.optString("user_id"), network = about.optString("network"), dir = dir)
+        OwnBridge(
+            userId = about.optString("user_id"),
+            network = about.optString("network"),
+            dir = dir,
+            homeserverUrl = about.optString("homeserver_url"),
+            token = about.optString("as_token"),
+        )
     }
 
-    fun find(userId: String, network: String): OwnBridge? = all().firstOrNull { it.userId == userId && it.network == network }
+    fun find(userId: String, network: String): OwnBridge? =
+        all().firstOrNull { it.userId == userId && it.network == network && !it.isMovedAway }
 
     /**
      * Sets a bridge up, or the one there is that was paused, and starts it.
      *
      * @param registration what the server answers to own_bridges.
+     * @param backupKey encrypts its copies on the server; null when the user has no secrets to make one from.
+     * @param database what the bridge had on another device, from [openBackup].
      */
-    fun add(network: String, name: String, homeserverUrl: String, registration: JSONObject) {
+    fun add(
+        network: String,
+        name: String,
+        homeserverUrl: String,
+        registration: JSONObject,
+        backupKey: ByteArray? = null,
+        database: ByteArray? = null,
+    ) {
         val dir = File(root, registration.getString("id").also { require(SAFE_ID.matches(it)) { "Unexpected bridge ID" } })
+        // What it had here before it moved away is older than what it has since.
+        if (File(dir, MOVED_AWAY).exists()) dir.deleteRecursively()
         dir.mkdirs()
+        database?.let { File(dir, "bridge.db").writeBytes(it) }
+        backupKey?.let { File(dir, "backup.key").writeBytes(it) }
         val template = context.assets.open("own_bridge.yaml").bufferedReader().use { it.readText() }
         File(dir, "config.yaml").writeText(ownBridgeConfig(template, name, homeserverUrl, registration, dir))
         // Last, as a bridge is there once this is.
-        File(dir, ABOUT).writeText(JSONObject().put("user_id", registration.getString("user_id")).put("network", network).toString())
+        val about = JSONObject()
+            .put("user_id", registration.getString("user_id"))
+            .put("network", network)
+            .put("homeserver_url", registration.homeserverUrl(homeserverUrl))
+            .put("as_token", registration.getString("as_token"))
+        File(dir, ABOUT).writeText(about.toString())
         File(dir, PAUSED).delete()
         OwnBridgeService.start(context)
     }
@@ -68,6 +100,10 @@ class OwnBridges(context: Context) {
         OwnBridgeService.start(context)
     }
 
+    /** What a bridge had on another device; null when the copy isn't of this user's key. */
+    fun openBackup(sealed: ByteArray, backupKey: ByteArray): ByteArray? =
+        runCatching { OwnBridgeBackup.unseal(sealed, backupKey) }.onFailure { Timber.w(it, "Couldn't open the bridge's backup") }.getOrNull()
+
     /** Forgets a bridge, with its sign-in to the messenger. The chats it made stay. */
     fun remove(bridge: OwnBridge) {
         File(bridge.dir, ABOUT).delete()
@@ -75,19 +111,25 @@ class OwnBridges(context: Context) {
         if (!bridge.dir.deleteRecursively()) Timber.w("Couldn't delete all files of ${bridge.dir.name}")
     }
 
-    private companion object {
+    companion object {
+        /** What the backup's key is derived for, see EncryptionService.deriveKey(). */
+        const val BACKUP_PURPOSE = OwnBridgeBackup.PURPOSE
+
         // What the programs are built for.
-        const val MIN_SDK = Build.VERSION_CODES.P
-        const val ABOUT = "about.json"
-        val SAFE_ID = Regex("[a-z0-9_]+")
+        private const val MIN_SDK = Build.VERSION_CODES.P
+        private const val ABOUT = "about.json"
+        private val SAFE_ID = Regex("[a-z0-9_]+")
     }
 }
+
+/** The server can have another address for bridges than the apps' [default]. */
+private fun JSONObject.homeserverUrl(default: String): String =
+    optString("homeserver_url").takeIf { it.startsWith("https://") }.orEmpty().ifEmpty { default }.trimEnd('/')
 
 /** The bridge's configuration: the [template]'s `${NAMES}` filled in. */
 internal fun ownBridgeConfig(template: String, name: String, homeserverUrl: String, registration: JSONObject, dir: File): String {
     val values = mapOf(
-        // The server can have another address for bridges.
-        "HOMESERVER" to registration.optString("homeserver_url").takeIf { it.startsWith("https://") }.orEmpty().ifEmpty { homeserverUrl }.trimEnd('/'),
+        "HOMESERVER" to registration.homeserverUrl(homeserverUrl),
         "SERVER_NAME" to registration.getString("server_name"),
         "ID" to registration.getString("id"),
         "BOT" to registration.getString("bot"),

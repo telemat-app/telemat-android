@@ -157,6 +157,7 @@ class InboxDataSource(
     private val knownInboxesStore: KnownInboxesStore,
 ) {
     private val sessionId = client.sessionId
+    private val encryption = client.encryptionService
 
     init {
         // The SDK works out the spaces again only on a room update from the sync: on a cold start the ones from before
@@ -244,7 +245,7 @@ class InboxDataSource(
 
     private suspend fun fetchAccounts(): BridgeAccounts = coroutineScope {
         val session = sessionStore.getSession(sessionId.value) ?: return@coroutineScope BridgeAccounts.NONE
-        val access = BridgeAccess(session.homeserverUrl, sessionId, homeserverTokens)
+        val access = BridgeAccess(session.homeserverUrl, sessionId, homeserverTokens, encryption)
         val api = BridgeApi(access)
         val logins = api.bridges().map { (bridge, name) -> async { name to runCatching { api.logins(bridge) }.getOrDefault(emptyList()) } }
             .awaitAll()

@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.matrix.rustcomponents.sdk.BackupSteadyStateListener
 import org.matrix.rustcomponents.sdk.Client
 import org.matrix.rustcomponents.sdk.EnableRecoveryProgressListener
@@ -46,6 +47,8 @@ import org.matrix.rustcomponents.sdk.Encryption
 import org.matrix.rustcomponents.sdk.SecretStorageKey
 import org.matrix.rustcomponents.sdk.UserIdentity
 import timber.log.Timber
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import org.matrix.rustcomponents.sdk.BackupUploadState as RustBackupUploadState
 import org.matrix.rustcomponents.sdk.EnableRecoveryProgress as RustEnableRecoveryProgress
 import org.matrix.rustcomponents.sdk.RecoveryException as RustRecoveryException
@@ -282,6 +285,13 @@ class RustEncryptionService(
         runCatchingExceptions { service.ed25519Key() }.getOrNull()
     }
 
+    override suspend fun deriveKey(purpose: String): ByteArray? = withContext(dispatchers.io) {
+        runCatchingExceptions {
+            val seed = JSONObject(service.exportSecrets()).getJSONObject("cross_signing").getString("self_signing_key")
+            deriveKey(seed, purpose)
+        }.getOrNull()
+    }
+
     override suspend fun startIdentityReset(): Result<IdentityResetHandle?> = withContext(dispatchers.io) {
         runCatchingExceptions {
             service.resetIdentity()
@@ -326,3 +336,10 @@ class RustEncryptionService(
         service.close()
     }
 }
+
+/** The seed is random already, so hashing it with the purpose is enough; the purpose keeps the keys apart. */
+internal fun deriveKey(seed: String, purpose: String): ByteArray =
+    Mac.getInstance("HmacSHA256").run {
+        init(SecretKeySpec(seed.toByteArray(), algorithm))
+        doFinal("app.telemat.$purpose".toByteArray())
+    }

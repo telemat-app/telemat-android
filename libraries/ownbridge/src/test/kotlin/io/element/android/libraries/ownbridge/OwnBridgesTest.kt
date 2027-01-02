@@ -40,7 +40,7 @@ class OwnBridgesTest : RobolectricTest() {
         sut.add("telegram", "Telegram", "https://example.org", registration)
         val bridge = sut.all().single()
         assertThat(bridge.network).isEqualTo("telegram")
-        assertThat(sut.find("@vera:example.org", "telegram")).isEqualTo(bridge)
+        assertThat(sut.find("@vera:example.org", "telegram")?.dir).isEqualTo(bridge.dir)
         assertThat(sut.find("@other:example.org", "telegram")).isNull()
         sut.pause(bridge)
         assertThat(sut.all().single().isPaused).isTrue()
@@ -49,6 +49,27 @@ class OwnBridgesTest : RobolectricTest() {
         sut.remove(bridge)
         assertThat(sut.all()).isEmpty()
         assertThat(bridge.dir.exists()).isFalse()
+    }
+
+    @Test
+    fun `a bridge that moved away comes back with what it had since`() {
+        val sut = OwnBridges(RuntimeEnvironment.getApplication())
+        sut.add("telegram", "Telegram", "https://example.org", registration, database = "old".toByteArray())
+        sut.all().single().movedAway.createNewFile()
+        assertThat(sut.find("@vera:example.org", "telegram")).isNull()
+        sut.add("telegram", "Telegram", "https://example.org", registration, database = "new".toByteArray())
+        assertThat(sut.find("@vera:example.org", "telegram")?.database?.readText()).isEqualTo("new")
+        sut.remove(sut.all().single())
+    }
+
+    @Test
+    fun `a backup opens with its key only`() {
+        val sut = OwnBridges(RuntimeEnvironment.getApplication())
+        val key = ByteArray(32) { it.toByte() }
+        val sealed = OwnBridgeBackup.seal("which chat is which".toByteArray(), key)
+        assertThat(String(sealed, Charsets.ISO_8859_1)).doesNotContain("chat")
+        assertThat(sut.openBackup(sealed, key)?.decodeToString()).isEqualTo("which chat is which")
+        assertThat(sut.openBackup(sealed, ByteArray(32))).isNull()
     }
 
     @Test

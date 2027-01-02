@@ -123,6 +123,8 @@ class FakeEncryptionService(
 
     override suspend fun deviceEd25519(): String? = ed25519
 
+    override suspend fun deriveKey(purpose: String): ByteArray? = null
+
     suspend fun emitBackupState(state: BackupState) {
         backupStateStateFlow.emit(state)
     }

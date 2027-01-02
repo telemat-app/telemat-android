@@ -108,7 +108,7 @@ fun connectFacts(bridge: String, name: String, owner: String?): List<ConnectFact
 }
 
 /** The same as [connectFacts], for a bridge on this phone. */
-fun connectFactsOnPhone(name: String, owner: String?, isOnOtherDevice: Boolean): List<ConnectFact> = listOf(
+fun connectFactsOnPhone(name: String, owner: String?, isOnOtherDevice: Boolean, isBackedUp: Boolean): List<ConnectFact> = listOf(
     ConnectFact(
         title = "$name is connected on this phone",
         detail = "You sign in from here, and the server never gets access to your $name account. $name's own app keeps working.",
@@ -120,12 +120,13 @@ fun connectFactsOnPhone(name: String, owner: String?, isOnOtherDevice: Boolean):
     ),
     ConnectFact(
         title = "This phone has to be on and online",
-        detail = "Else new messages wait until it is. On a new phone, connect $name again. $name doesn't officially support this, " +
+        detail = "Else new messages wait until it is. On a new phone, connect $name again and go on with the same chats. $name doesn't officially support this, " +
             "and may sign you out or limit your account.",
     ),
 ) + listOfNotNull(
     ConnectFact(
-        title = "$name is connected on another device of yours",
-        detail = "Connecting it here ends it there. The chats from there stay, and come in once more from here.",
+        title = "You had $name on another phone",
+        detail = "Connecting it here ends it there. " +
+            if (isBackedUp) "The same chats go on here." else "The chats from there stay, and come in once more from here.",
     ).takeIf { isOnOtherDevice }
 )

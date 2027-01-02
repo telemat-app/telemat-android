@@ -7,8 +7,10 @@
 
 package io.element.android.features.preferences.impl.accounts
 
+import android.util.Base64
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.encryption.EncryptionService
 import io.element.android.libraries.matrix.api.telemat.NETWORKS
 import io.element.android.libraries.matrix.api.telemat.ownBridge
 import io.element.android.libraries.matrix.api.withAccessToken
@@ -23,10 +25,24 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-/** What the Accounts screen needs to reach the bridges: the homeserver and the user's token. */
-data class BridgeAccess(val homeserverUrl: String, val sessionId: SessionId, val tokens: HomeserverTokens)
+/**
+ * What the Accounts screen needs to reach the bridges: the homeserver and the user's token.
+ *
+ * @param encryption for the key of the backup of a bridge on this phone; only needed to set one up.
+ */
+data class BridgeAccess(
+    val homeserverUrl: String,
+    val sessionId: SessionId,
+    val tokens: HomeserverTokens,
+    val encryption: EncryptionService? = null,
+)
 
-data class OwnBridgeNetworks(val registered: List<String> = emptyList(), val possible: List<String> = emptyList())
+/** @param backedUp those of [registered] whose chats the next device can go on with. */
+data class OwnBridgeNetworks(
+    val registered: List<String> = emptyList(),
+    val possible: List<String> = emptyList(),
+    val backedUp: List<String> = emptyList(),
+)
 
 enum class Backfill { More, Done, Unsupported }
 
@@ -117,8 +133,10 @@ class BridgeApi(private val access: BridgeAccess) {
     suspend fun ownBridges(): OwnBridgeNetworks {
         val (code, json) = requestUrl("/_synapse/client/telemat/own_bridges", null)
         if (code !in 200..299) return OwnBridgeNetworks()
+        val bridges = json.optJSONArray("bridges").objects()
         return OwnBridgeNetworks(
-            registered = json.optJSONArray("bridges").objects().map { it.optString("network") },
+            registered = bridges.map { it.optString("network") },
+            backedUp = bridges.filter { it.optLong("backup") > 0 }.map { it.optString("network") },
             possible = json.optJSONArray("networks")?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty(),
         )
     }
@@ -127,11 +145,21 @@ class BridgeApi(private val access: BridgeAccess) {
      * Gives the user a bridge for a device of theirs, or the one they have: what its configuration needs.
      *
      * @param isNew a new one in any case; the one there was, on another device, is no more.
+     * @param isMoving the same one, for this device instead of the one that had it.
      */
-    suspend fun registerOwnBridge(network: String, isNew: Boolean): JSONObject {
-        val (code, json) = requestUrl("/_synapse/client/telemat/own_bridges", JSONObject().put("network", network).put("reset", isNew))
+    suspend fun registerOwnBridge(network: String, isNew: Boolean, isMoving: Boolean): JSONObject {
+        val body = JSONObject().put("network", network).put("reset", isNew).put("move", isMoving)
+        val (code, json) = requestUrl("/_synapse/client/telemat/own_bridges", body)
         if (code !in 200..299) error(json.optString("error").ifEmpty { "The server answered $code" })
         return json
+    }
+
+    /** What the user's bridge had on another device, encrypted; null when there's no such backup. */
+    suspend fun ownBridgeBackup(network: String): ByteArray? {
+        val (code, json) = requestUrl("/_synapse/client/telemat/own_bridges_backup?network=${network.encoded()}", null)
+        if (code == 404) return null
+        check(code in 200..299) { json.optString("error").ifEmpty { "The server answered $code" } }
+        return Base64.decode(json.getString("backup"), Base64.DEFAULT)
     }
 
     /** The server's bridges, by name; null from a server that doesn't say. */

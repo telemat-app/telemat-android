@@ -103,6 +103,12 @@ interface EncryptionService {
     suspend fun deviceEd25519(): String?
 
     /**
+     * A key of 32 bytes for [purpose] that every verified device of the user gets the same, and nobody else: it's made
+     * from the user's own secrets. Null on a device that doesn't have them. It's another one after an identity reset.
+     */
+    suspend fun deriveKey(purpose: String): ByteArray?
+
+    /**
      * Starts the identity reset process. This will return a handle that can be used to reset the identity.
      */
     suspend fun startIdentityReset(): Result<IdentityResetHandle?>

@@ -14,7 +14,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -41,9 +43,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -90,9 +94,16 @@ class OwnBridgeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val there = bridges.all().filter { !it.isPaused }.associateBy { it.dir.name }
+        val there = bridges.all().filter { it.isToRun }.associateBy { it.dir.name }
         running.keys.filter { it !in there }.forEach { running.remove(it)?.cancel() }
-        there.forEach { (name, bridge) -> running.getOrPut(name) { scope.launch { keepRunning(bridge) } } }
+        there.forEach { (name, bridge) ->
+            running.getOrPut(name) {
+                scope.launch {
+                    launch { keepBackedUp(bridge) }
+                    keepRunning(bridge)
+                }
+            }
+        }
         if (there.isEmpty()) {
             stopSelf()
             return START_NOT_STICKY
@@ -112,8 +123,36 @@ class OwnBridgeService : Service() {
             val start = TimeSource.Monotonic.markNow()
             val result = runCatchingExceptions { run(bridge) }
             Timber.w("The bridge to ${bridge.network} ended: ${result.getOrNull() ?: result.exceptionOrNull()}")
+            if (result.getOrNull() == EXIT_NOT_LET_IN) {
+                // Its tokens were replaced: another device of the user's has taken it over.
+                bridge.movedAway.createNewFile()
+                OwnBridgeService.start(this)
+                return
+            }
             wait = nextWait(wait, ranFor = start.elapsedNow())
             delay(wait)
+        }
+    }
+
+    private suspend fun keepBackedUp(bridge: OwnBridge) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        // First once the newest chats are in.
+        delay(FIRST_BACKUP)
+        while (true) {
+            runCatchingExceptions { backUp(bridge) }.onFailure { Timber.w(it, "Couldn't back up the bridge to ${bridge.network}") }
+            delay(BACKUP_INTERVAL)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private suspend fun backUp(bridge: OwnBridge) = withContext(Dispatchers.IO) {
+        val key = bridge.backupKey.takeIf { it.exists() }?.readBytes() ?: return@withContext
+        val copy = File(cacheDir, "${bridge.dir.name}.db")
+        try {
+            OwnBridgeBackup.copyDatabase(from = bridge.database, to = copy)
+            OwnBridgeBackup.upload(bridge.homeserverUrl, bridge.token, OwnBridgeBackup.seal(copy.readBytes(), key))
+        } finally {
+            copy.delete()
         }
     }
 
@@ -157,6 +196,10 @@ class OwnBridgeService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "OWN_BRIDGES"
+        // How a bridge ends when the server doesn't know its token.
+        private const val EXIT_NOT_LET_IN = 16
+        private val FIRST_BACKUP = 10.minutes
+        private val BACKUP_INTERVAL = 6.hours
         private const val MAX_LOG_BYTES = 1_000_000L
 
         fun start(context: Context) {
@@ -165,6 +208,8 @@ class OwnBridgeService : Service() {
         }
     }
 }
+
+private val OwnBridge.isToRun get() = !isPaused && !isMovedAway
 
 private val FIRST_WAIT = 2.seconds
 private val LONGEST_WAIT = 10.minutes
@@ -176,7 +221,7 @@ internal fun nextWait(last: Duration, ranFor: Duration): Duration =
 /** Starts the bridges when the phone starts, and after an update of the app. */
 class OwnBridgeStarter : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (OwnBridges(context).all().any { !it.isPaused }) OwnBridgeService.start(context)
+        if (OwnBridges(context).all().any { it.isToRun }) OwnBridgeService.start(context)
     }
 }
 

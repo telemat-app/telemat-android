@@ -97,7 +97,7 @@ class PreferencesRootPresenter(
         var transcriptionLanguages by remember { mutableStateOf(TelematSettings.Languages()) }
         LaunchedEffect(Unit) { transcriptionLanguages = TelematSettings.languages(matrixClient) }
         val bridgeAccess by produceState<BridgeAccess?>(null) {
-            value = sessionStore.getSession(matrixClient.sessionId.value)?.let { BridgeAccess(it.homeserverUrl, matrixClient.sessionId, homeserverTokens) }
+            value = sessionStore.getSession(matrixClient.sessionId.value)?.let { BridgeAccess(it.homeserverUrl, matrixClient.sessionId, homeserverTokens, matrixClient.encryptionService) }
         }
         val canInviteToServer by produceState(false, bridgeAccess) {
             value = bridgeAccess?.let { canInviteToServer(it) } ?: false

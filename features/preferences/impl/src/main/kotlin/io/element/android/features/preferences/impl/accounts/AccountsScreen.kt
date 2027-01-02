@@ -233,10 +233,16 @@ private suspend fun OwnBridges.pauseIfUnused(api: BridgeApi, access: BridgeAcces
     if (runCatching { api.logins(ownBridge(network)) }.getOrNull()?.isEmpty() == true) pause(bridge)
 }
 
-/** Has this phone's bridge to [network] running, and waits until the server reaches it. */
+/**
+ * Has this phone's bridge to [network] running, and waits until the server reaches it. One the user had on another device
+ * goes on here with the same chats, if there's a backup this device can open; else it's a new one.
+ */
 private suspend fun OwnBridges.start(api: BridgeApi, access: BridgeAccess, network: String, name: String) {
     val isHere = find(access.sessionId.value, network) != null
-    add(network, name, access.homeserverUrl, api.registerOwnBridge(network, isNew = !isHere))
+    val key = access.encryption?.deriveKey(OwnBridges.BACKUP_PURPOSE)
+    val database = if (isHere || key == null) null else api.ownBridgeBackup(network)?.let { openBackup(it, key) }
+    val registration = api.registerOwnBridge(network, isNew = !isHere && database == null, isMoving = database != null)
+    add(network, name, access.homeserverUrl, registration, key, database)
     val deadline = TimeSource.Monotonic.markNow() + 45.seconds
     while (runCatching { api.flows(ownBridge(network)) }.isFailure) {
         check(deadline.hasNotPassedNow()) { "$name couldn't be started on this phone. Check that it's online, and try again." }
@@ -276,6 +282,7 @@ private fun LoginView(api: BridgeApi, access: BridgeAccess, network: String, nam
             canChoose = canBeHere && runCatching { api.serverBridges() }.getOrNull()?.contains(network) != false,
             onPhone = canBeHere && runCatching { api.logins(network) }.getOrNull().isNullOrEmpty(),
             isOnOtherDevice = network in own.registered && ownBridges.find(access.sessionId.value, network) == null,
+            isBackedUp = network in own.backedUp && access.encryption?.deriveKey(OwnBridges.BACKUP_PURPOSE) != null,
         )
     }
     LaunchedEffect(place) {
@@ -368,9 +375,10 @@ private fun LoginView(api: BridgeApi, access: BridgeAccess, network: String, nam
  * Where a messenger gets connected.
  *
  * @param canChoose whether this phone can do it, else it's the server.
- * @param isOnOtherDevice whether another device of the user's does it already.
+ * @param isOnOtherDevice whether another device of the user's does it already, or did.
+ * @param isBackedUp whether this phone can go on with the chats from there.
  */
-private data class ConnectPlace(val canChoose: Boolean, val onPhone: Boolean, val isOnOtherDevice: Boolean)
+private data class ConnectPlace(val canChoose: Boolean, val onPhone: Boolean, val isOnOtherDevice: Boolean, val isBackedUp: Boolean)
 
 /** Asks for the phone to let Telemat go on in the background, when it doesn't yet: else messages come late. */
 @SuppressLint("BatteryLife")
@@ -406,7 +414,7 @@ private fun ConnectFacts(api: BridgeApi, network: String, name: String, place: C
     } else {
         listOf(CompoundIcons.Chat(), CompoundIcons.VisibilityOn(), CompoundIcons.Link())
     }
-    val facts = if (onPhone) connectFactsOnPhone(name, server.owner, place.isOnOtherDevice) else connectFacts(network, name, server.owner)
+    val facts = if (onPhone) connectFactsOnPhone(name, server.owner, place.isOnOtherDevice, place.isBackedUp) else connectFacts(network, name, server.owner)
     facts.forEachIndexed { index, fact ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(icons[index], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(20.dp))
