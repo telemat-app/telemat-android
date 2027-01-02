@@ -21,9 +21,11 @@ import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import io.element.android.libraries.mediaviewer.impl.local.audio.MediaAudioView
 import io.element.android.libraries.mediaviewer.impl.local.file.MediaFileView
 import io.element.android.libraries.mediaviewer.impl.local.image.MediaImageView
+import io.element.android.libraries.mediaviewer.impl.local.model3d.Model3dFileView
 import io.element.android.libraries.mediaviewer.impl.local.pdf.MediaPdfView
 import io.element.android.libraries.mediaviewer.impl.local.txt.TextFileView
 import io.element.android.libraries.mediaviewer.impl.local.video.MediaVideoView
+import io.element.android.libraries.model3d.Model3dParser
 
 @Composable
 fun LocalMediaView(
@@ -41,7 +43,15 @@ fun LocalMediaView(
     mediaInfo: MediaInfo? = localMedia?.info,
 ) {
     val mimeType = mediaInfo?.mimeType
+    val model3d = Model3dParser.kindOf(mediaInfo?.filename)
     when {
+        // By its name, as its type is mostly that of any file.
+        model3d != null -> Model3dFileView(
+            uri = localMedia?.uri,
+            kind = model3d,
+            isDisplayed = isDisplayed,
+            modifier = modifier,
+        )
         mimeType.isMimeTypeImage() -> MediaImageView(
             localMediaViewState = localMediaViewState,
             localMedia = localMedia,

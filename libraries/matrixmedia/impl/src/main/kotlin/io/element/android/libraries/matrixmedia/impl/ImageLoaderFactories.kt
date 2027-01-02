@@ -19,6 +19,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
+import io.element.android.libraries.model3d.Model3dDecoder
 import okhttp3.OkHttpClient
 
 interface ImageLoaderFactory {
@@ -50,6 +51,7 @@ class DefaultImageLoaderFactory(
         return ImageLoader.Builder(context)
             .components {
                 add(okHttpNetworkFetcherFactory)
+                add(Model3dDecoder.Factory())
                 // Add svg support
                 add(SvgDecoder.Factory())
                 // Add gif support

@@ -29,6 +29,7 @@ dependencies {
     api(projects.features.messages.api)
     implementation(projects.appconfig)
     implementation(projects.features.call.api)
+    implementation(projects.libraries.model3d)
     implementation(projects.libraries.network)
     implementation(projects.libraries.sessionStorage.api)
     implementation(platform(libs.network.okhttp.bom))

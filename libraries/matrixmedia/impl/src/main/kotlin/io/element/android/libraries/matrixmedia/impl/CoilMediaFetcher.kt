@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.media.toFile
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
+import io.element.android.libraries.model3d.Model3dDecoder
 import okio.Buffer
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
@@ -67,7 +68,7 @@ internal class CoilMediaFetcher(
                         fileSystem = FileSystem.SYSTEM,
                         closeable = mediaFile,
                     ),
-                    mimeType = null,
+                    mimeType = Model3dDecoder.mimeTypeOf(kind.fileName),
                     dataSource = DataSource.DISK
                 )
             }
