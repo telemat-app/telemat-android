@@ -25,11 +25,12 @@ class OwnBridgesTest : RobolectricTest() {
     @Test
     fun `the configuration has no placeholder left, and requires encryption`() {
         val template = RuntimeEnvironment.getApplication().assets.open("own_bridge.yaml").bufferedReader().readText()
-        val config = ownBridgeConfig(template, "Telegram", "https://example.org/", registration, File("/data/x"))
+        val config = ownBridgeConfig(template, "Telegram", "https://example.org/", registration, File("/data/x"), "abc123")
         assertThat(config).doesNotContain("\${")
         assertThat(config).contains("address: https://example.org\n")
         assertThat(config).contains("username_template: own0123456789_telegram_{{.}}")
         assertThat(config).contains("require: true")
+        assertThat(config).contains("pickle_key: abc123")
         assertThat(config).contains("""network: {"api_id":1}""")
         assertThat(config).contains("file:/data/x/bridge.db")
     }
@@ -42,13 +43,30 @@ class OwnBridgesTest : RobolectricTest() {
         assertThat(bridge.network).isEqualTo("telegram")
         assertThat(sut.find("@vera:example.org", "telegram")?.dir).isEqualTo(bridge.dir)
         assertThat(sut.find("@other:example.org", "telegram")).isNull()
+        val pickleKey = Regex("pickle_key: (\\w+)").find(bridge.config.readText())!!.groupValues[1]
+        assertThat(pickleKey).hasLength(64)
         sut.pause(bridge)
         assertThat(sut.all().single().isPaused).isTrue()
         sut.add("telegram", "Telegram", "https://example.org", registration)
         assertThat(sut.all().single().isPaused).isFalse()
+        // Else it can't read its own keys any more.
+        assertThat(bridge.config.readText()).contains("pickle_key: $pickleKey")
         sut.remove(bridge)
         assertThat(sut.all()).isEmpty()
         assertThat(bridge.dir.exists()).isFalse()
+    }
+
+    @Test
+    fun `the key a bridge of the first version made stays`() {
+        val sut = OwnBridges(RuntimeEnvironment.getApplication())
+        sut.add("telegram", "Telegram", "https://example.org", registration)
+        val bridge = sut.all().single()
+        bridge.dir.resolve("pickle.key").delete()
+        val made = "aB3".repeat(20)
+        bridge.config.writeText("encryption:\n    # Pickle key\n    pickle_key: $made\n")
+        sut.add("telegram", "Telegram", "https://example.org", registration)
+        assertThat(bridge.config.readText()).contains("pickle_key: $made\n")
+        sut.remove(bridge)
     }
 
     @Test

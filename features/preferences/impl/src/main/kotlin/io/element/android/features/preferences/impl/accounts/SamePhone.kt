@@ -14,6 +14,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 
 /**
  * What makes signing in easy when the messenger's own app is on the same phone, as it mostly is: opening it, and
@@ -27,9 +28,16 @@ internal object SamePhone {
 
     private val TELEGRAM_CODE = Regex("(?<!\\d)\\d{5,6}(?!\\d)")
 
-    /** Opens the messenger; null when it isn't on this phone. */
-    fun appOf(context: Context, network: String): Intent? =
-        PACKAGES[network].orEmpty().firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
+    // The chat Telegram sends its codes in.
+    private const val TELEGRAM_CODES = "tg://openmessage?user_id=777000"
+
+    /** Opens the messenger, Telegram at the chat with its codes; null when it isn't on this phone. */
+    fun appOf(context: Context, network: String): Intent? = PACKAGES[network].orEmpty().firstNotNullOfOrNull { app ->
+        context.packageManager.getLaunchIntentForPackage(app)?.let { start ->
+            val toCodes = Intent(Intent.ACTION_VIEW, TELEGRAM_CODES.toUri()).setPackage(app)
+            if (network == "telegram" && toCodes.resolveActivity(context.packageManager) != null) toCodes else start
+        }
+    }
 
     fun copyCode(context: Context, code: String) {
         val clip = ClipData.newPlainText("Code", code)

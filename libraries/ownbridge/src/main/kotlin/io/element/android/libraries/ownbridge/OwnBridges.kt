@@ -13,6 +13,7 @@ import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 import java.security.MessageDigest
+import java.security.SecureRandom
 
 private const val PAUSED = "paused"
 private const val MOVED_AWAY = "moved_away"
@@ -87,7 +88,7 @@ class OwnBridges(context: Context) {
         database?.let { File(dir, "bridge.db").writeBytes(it) }
         backupKey?.let { File(dir, "backup.key").writeBytes(it) }
         val template = context.assets.open("own_bridge.yaml").bufferedReader().use { it.readText() }
-        File(dir, "config.yaml").writeText(ownBridgeConfig(template, name, homeserverUrl, registration, dir))
+        File(dir, "config.yaml").writeText(ownBridgeConfig(template, name, homeserverUrl, registration, dir, pickleKey(dir)))
         // Last, as a bridge is there once this is.
         val about = JSONObject()
             .put("user_id", registration.getString("user_id"))
@@ -97,6 +98,18 @@ class OwnBridges(context: Context) {
         File(dir, ABOUT).writeText(about.toString())
         File(dir, PAUSED).delete()
         OwnBridgeService.start(context, restart = dir.name)
+    }
+
+    /** The key of the bridge's own keys in its database, made the first time it's set up. */
+    private fun pickleKey(dir: File): String {
+        val file = File(dir, "pickle.key")
+        if (!file.exists()) {
+            // The first version let the bridge make one, which is in its configuration.
+            val made = File(dir, "config.yaml").takeIf { it.exists() }?.readText()?.let { PICKLE_KEY.find(it)?.groupValues?.get(1) }
+            val random = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+            file.writeText(made ?: random)
+        }
+        return file.readText()
     }
 
     /** Stops a bridge nobody is signed in on. It keeps what it knows of its chats. */
@@ -123,6 +136,7 @@ class OwnBridges(context: Context) {
         // What the programs are built for.
         private const val MIN_SDK = Build.VERSION_CODES.P
         private const val ABOUT = "about.json"
+        private val PICKLE_KEY = Regex("""^\s+pickle_key: "?(\w{32,})"?\s*$""", RegexOption.MULTILINE)
         private val SAFE_ID = Regex("[a-z0-9_]+")
     }
 }
@@ -132,7 +146,7 @@ private fun JSONObject.homeserverUrl(default: String): String =
     optString("homeserver_url").takeIf { it.startsWith("https://") }.orEmpty().ifEmpty { default }.trimEnd('/')
 
 /** The bridge's configuration: the [template]'s `${NAMES}` filled in. */
-internal fun ownBridgeConfig(template: String, name: String, homeserverUrl: String, registration: JSONObject, dir: File): String {
+internal fun ownBridgeConfig(template: String, name: String, homeserverUrl: String, registration: JSONObject, dir: File, pickleKey: String): String {
     val values = mapOf(
         "HOMESERVER" to registration.homeserverUrl(homeserverUrl),
         "SERVER_NAME" to registration.getString("server_name"),
@@ -145,6 +159,7 @@ internal fun ownBridgeConfig(template: String, name: String, homeserverUrl: Stri
         "PREFIX" to registration.getString("prefix"),
         "USER_ID" to registration.getString("user_id"),
         "DATA" to dir.path,
+        "PICKLE_KEY" to pickleKey,
         "NETWORK_CONFIG" to (registration.optJSONObject("network_config") ?: JSONObject()).toString(),
     )
     return Regex("\\$\\{([A-Z_]+)\\}").replace(template) { match ->
