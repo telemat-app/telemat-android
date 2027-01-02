@@ -24,6 +24,7 @@ import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.room.location.AssetType
+import io.element.android.libraries.matrix.api.telemat.OutgoingAlbum
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.MsgType
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
@@ -419,6 +420,7 @@ class RustTimeline internal constructor(
         caption: String?,
         formattedCaption: String?,
         inReplyToEventId: EventId?,
+        album: OutgoingAlbum?,
     ): Result<MediaUploadHandler> {
         Timber.tag(loggerTag).d("Sending image ${file.path.hash()}")
         return sendAttachment {
@@ -431,6 +433,7 @@ class RustTimeline internal constructor(
                     },
                     mentions = null,
                     inReplyTo = inReplyToEventId?.value,
+                    extraContentJson = album?.toJson(),
                 ),
                 thumbnailSource = thumbnailFile?.path?.let(UploadSource::File),
                 imageInfo = imageInfo.map(),
@@ -445,6 +448,7 @@ class RustTimeline internal constructor(
         caption: String?,
         formattedCaption: String?,
         inReplyToEventId: EventId?,
+        album: OutgoingAlbum?,
     ): Result<MediaUploadHandler> {
         Timber.tag(loggerTag).d("Sending video ${file.path.hash()}")
         return sendAttachment {
@@ -457,6 +461,7 @@ class RustTimeline internal constructor(
                     },
                     mentions = null,
                     inReplyTo = inReplyToEventId?.value,
+                    extraContentJson = album?.toJson(),
                 ),
                 thumbnailSource = thumbnailFile?.path?.let(UploadSource::File),
                 videoInfo = videoInfo.map(),

@@ -19,6 +19,7 @@ import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
 import io.element.android.libraries.matrix.api.scheduled.ScheduledRelation
+import io.element.android.libraries.matrix.api.telemat.OutgoingAlbum
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_USER_ID
@@ -230,6 +231,7 @@ class AttachmentsSenderTest {
             caption: String?,
             formattedCaption: String?,
             inReplyToEventId: EventId?,
+            album: OutgoingAlbum?,
         ): Result<Unit> {
             val name = mediaUploadInfo.file.name
             if (name in unsendable) return Result.failure(Exception("Not sent"))

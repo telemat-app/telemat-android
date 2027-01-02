@@ -10,6 +10,7 @@ package io.element.android.libraries.mediaupload.test
 import android.net.Uri
 import io.element.android.libraries.androidutils.file.TempDirectory
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.telemat.OutgoingAlbum
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaSender
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
@@ -36,6 +37,7 @@ class FakeMediaSender(
         caption: String?,
         formattedCaption: String?,
         inReplyToEventId: EventId?,
+        album: OutgoingAlbum?,
     ): Result<Unit> {
         return sendPreProcessedMediaResult()
     }

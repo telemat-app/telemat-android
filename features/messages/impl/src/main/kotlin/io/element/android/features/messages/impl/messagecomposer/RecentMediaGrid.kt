@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.element.android.compound.theme.ElementTheme
@@ -64,12 +65,12 @@ import timber.log.Timber
 // How many of the most recent photos and videos the grid shows: older ones are in the gallery.
 private const val RECENT_MEDIA_COUNT = 120
 
-private data class RecentMedia(val uri: Uri, val isVideo: Boolean)
+internal data class RecentMedia(val uri: Uri, val isVideo: Boolean)
 
 /**
  * The most recent photos and videos of the device, like the top of Telegram's attachment menu: a camera tile first,
- * then a tap selects items, numbered in the order they'll be sent, and [onSend] puts them in the message box. Without the permission
- * to read the photos, a button asks for it.
+ * then a tap on an item shows it large, and one on its circle selects it, numbered in the order they'll be sent; [onSend] puts
+ * them in the message box. Without the permission to read the photos, a button asks for it.
  */
 @Composable
 internal fun RecentMediaGrid(
@@ -99,6 +100,20 @@ internal fun RecentMediaGrid(
         if (hasPermission) value = queryRecentMedia(context)
     }
     var selected by remember { mutableStateOf(emptyList<Uri>()) }
+    var previewed by remember { mutableStateOf<Int?>(null) }
+    fun toggle(item: RecentMedia) {
+        selected = if (item.uri in selected) selected - item.uri else selected + item.uri
+    }
+    previewed?.let { index ->
+        RecentMediaPreview(
+            media = media,
+            initialIndex = index,
+            selected = selected,
+            onToggle = ::toggle,
+            onSend = { onSend(selected) },
+            onDismiss = { previewed = null },
+        )
+    }
 
     Column(modifier = modifier) {
         LazyVerticalGrid(
@@ -133,7 +148,8 @@ internal fun RecentMediaGrid(
                 MediaTile(
                     item = item,
                     selectionNumber = index.takeIf { it >= 0 }?.plus(1),
-                    onClick = { selected = if (index >= 0) selected - item.uri else selected + item.uri },
+                    onClick = { previewed = media.indexOf(item) },
+                    onToggle = { toggle(item) },
                 )
             }
         }
@@ -154,6 +170,7 @@ private fun MediaTile(
     item: RecentMedia,
     selectionNumber: Int?,
     onClick: () -> Unit,
+    onToggle: () -> Unit,
 ) {
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(null, item.uri) {
@@ -179,24 +196,27 @@ private fun MediaTile(
                     .size(18.dp),
             )
         }
-        // Telegram's selection circle: empty, or the item's number once selected.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(6.dp)
-                .size(24.dp)
-                .then(
-                    if (selectionNumber != null) {
-                        Modifier.background(ElementTheme.colors.iconAccentPrimary, CircleShape)
-                    } else {
-                        Modifier.border(2.dp, Color.White, CircleShape).background(Color.Black.copy(alpha = 0.2f), CircleShape)
-                    }
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selectionNumber != null) {
-                Text(text = selectionNumber.toString(), color = Color.White, style = ElementTheme.typography.fontBodySmMedium)
-            }
+        SelectionCircle(selectionNumber, circleSize = 24.dp, onClick = onToggle, modifier = Modifier.align(Alignment.TopEnd))
+    }
+}
+
+/** Telegram's selection circle: empty, or the item's number once selected. */
+@Composable
+internal fun SelectionNumber(number: Int?, circleSize: Dp) {
+    Box(
+        modifier = Modifier
+            .size(circleSize)
+            .then(
+                if (number != null) {
+                    Modifier.background(ElementTheme.colors.iconAccentPrimary, CircleShape)
+                } else {
+                    Modifier.border(2.dp, Color.White, CircleShape).background(Color.Black.copy(alpha = 0.2f), CircleShape)
+                }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (number != null) {
+            Text(text = number.toString(), color = Color.White, style = ElementTheme.typography.fontBodySmMedium)
         }
     }
 }

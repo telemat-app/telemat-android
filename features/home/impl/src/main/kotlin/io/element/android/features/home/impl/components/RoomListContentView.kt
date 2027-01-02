@@ -96,6 +96,8 @@ fun RoomListContentView(
     modifier: Modifier = Modifier,
     isShowingArchive: Boolean = false,
     selectedCommunity: String? = null,
+    /** Connects the messengers, where the server has bridges. */
+    onConnectClick: (() -> Unit)? = null,
 ) {
     when (contentState) {
         is RoomListContentState.Skeleton -> {
@@ -113,6 +115,7 @@ fun RoomListContentView(
                 onSetUpRecoveryClick = onSetUpRecoveryClick,
                 onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
                 onCreateRoomClick = onCreateRoomClick,
+                onConnectClick = onConnectClick,
             )
         }
         is RoomListContentState.Rooms -> {
@@ -166,6 +169,7 @@ private fun EmptyView(
     onSetUpRecoveryClick: () -> Unit,
     onConfirmRecoveryKeyClick: () -> Unit,
     onCreateRoomClick: () -> Unit,
+    onConnectClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize()) {
@@ -174,6 +178,20 @@ private fun EmptyView(
                 FocusBar()
                 EmptyScaffold(title = null, subtitle = "No favourites here", bottomPart = {}, modifier = Modifier.weight(1f))
             }
+            return@Box
+        }
+        if (onConnectClick != null) {
+            EmptyScaffold(
+                title = "Bring your chats here",
+                subtitle = "Connect the messengers you use, and answer everyone from one app.",
+                bottomPart = {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(text = "Connect your messengers", leadingIcon = IconSource.Vector(CompoundIcons.Link()), onClick = onConnectClick)
+                    TextButton(text = "Or write to someone on Telemat", onClick = onCreateRoomClick)
+                },
+                modifier = Modifier.align(Alignment.Center),
+            )
+            // Nothing else is asked of someone new before there's a chat.
             return@Box
         }
         val text = buildString {

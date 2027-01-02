@@ -31,6 +31,7 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.scheduled.ScheduledRelation
 import io.element.android.libraries.matrix.api.scheduled.UploadedFile
+import io.element.android.libraries.matrix.api.telemat.OutgoingAlbum
 import io.element.android.libraries.mediaupload.api.MaxUploadSizeProvider
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
@@ -39,6 +40,7 @@ import io.element.android.libraries.mediaupload.api.MediaSenderRoomFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import io.element.android.libraries.mediaupload.api.allFiles
 import io.element.android.libraries.mediaupload.api.compressorHelper
+import io.element.android.libraries.mediaupload.api.mimeTypeInAlbum
 import io.element.android.libraries.mediaupload.api.toGalleryItemInfo
 import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 import kotlinx.collections.immutable.ImmutableList
@@ -193,6 +195,7 @@ class AttachmentsSender(
         failed: MutableMap<AttachedMedia, Throwable>,
     ): Boolean {
         var isLastSent = false
+        val album = OutgoingAlbum.of(ready.map { (_, info) -> info.mimeTypeInAlbum() })
         ready.forEachIndexed { index, (item, info) ->
             val isLast = index == ready.lastIndex
             sender.sendPreProcessedMedia(
@@ -200,6 +203,7 @@ class AttachmentsSender(
                 caption = message.caption.takeIf { isLast },
                 formattedCaption = message.formattedCaption.takeIf { isLast },
                 inReplyToEventId = message.inReplyToEventId.takeIf { isLast },
+                album = album.takeIf { info.mimeTypeInAlbum() != null },
             )
                 .onSuccess { isLastSent = isLast }
                 .onFailure { cause ->

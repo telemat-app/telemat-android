@@ -92,6 +92,15 @@ class BridgeApi(private val access: BridgeAccess) {
     // A step shown while waiting for the phone holds the request until something happens there.
     private val client = OkHttpClient.Builder().readTimeout(5, TimeUnit.MINUTES).build()
 
+    suspend fun serverInfo(): ServerInfo {
+        val (_, json) = requestUrl("/_synapse/client/telemat/bridges", null)
+        val server = json.optJSONObject("server")
+        return ServerInfo(
+            owner = server?.optString("owner")?.takeIf { it.isNotEmpty() },
+            privacyUrl = server?.optString("privacy")?.takeIf { it.startsWith("https://") },
+        )
+    }
+
     suspend fun logins(bridge: String): List<BridgeLogin> =
         call(bridge, "/v3/whoami").optJSONArray("logins").objects().map { login ->
             val profile = login.optJSONObject("profile")
@@ -197,9 +206,12 @@ class BridgeApi(private val access: BridgeAccess) {
     }
 
     private suspend fun request(bridge: String, path: String, body: JSONObject?): Pair<Int, JSONObject> =
+        requestUrl("/_synapse/client/telemat/bridge?bridge=${bridge.encoded()}&path=${path.encoded()}", body)
+
+    private suspend fun requestUrl(pathAndQuery: String, body: JSONObject?): Pair<Int, JSONObject> =
         access.tokens.withAccessToken(access.sessionId) { token ->
             withContext(Dispatchers.IO) {
-                val url = access.homeserverUrl.trimEnd('/') + "/_synapse/client/telemat/bridge?bridge=${bridge.encoded()}&path=${path.encoded()}"
+                val url = access.homeserverUrl.trimEnd('/') + pathAndQuery
                 val request = Request.Builder()
                     .url(url)
                     .header("Authorization", "Bearer $token")

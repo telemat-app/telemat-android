@@ -509,6 +509,7 @@ private fun HomeScaffold(
                                 selectedCommunity = roomListState.inboxState
                                     ?.let { inboxState -> inboxState.subspaces.find { it.roomId == inboxState.selectedSubspaceId } }
                                     ?.name,
+                                onConnectClick = { showAccounts = true }.takeIf { roomListAccess != null },
                             )
                         }
                         SpaceFiltersView(roomListState.spaceFiltersState)

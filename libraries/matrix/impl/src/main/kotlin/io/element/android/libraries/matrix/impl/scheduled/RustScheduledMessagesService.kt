@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.scheduled.ScheduledMessage
 import io.element.android.libraries.matrix.api.scheduled.ScheduledMessagesService
 import io.element.android.libraries.matrix.api.scheduled.ScheduledRelation
 import io.element.android.libraries.matrix.api.scheduled.UploadedFile
+import io.element.android.libraries.matrix.api.telemat.OutgoingAlbum
 import io.element.android.libraries.matrix.impl.media.map
 import io.element.android.libraries.matrix.impl.util.request
 import io.element.android.libraries.matrix.impl.util.source
@@ -109,6 +110,7 @@ class RustScheduledMessagesService(
             return withContext(sessionDispatcher) {
                 runCatchingExceptions {
                     val room = client.getRoom(roomId.value) ?: error("Not a joined room: $roomId")
+                    val album = OutgoingAlbum.of(files.map { it.mimeType() })
                     room.use {
                         files.forEachIndexed { index, file ->
                             val isLast = index == files.lastIndex
@@ -118,6 +120,7 @@ class RustScheduledMessagesService(
                                 formattedCaption = formattedCaption?.takeIf { isLast }?.let { FormattedBody(body = it, format = MessageFormat.Html) },
                                 mentions = null,
                                 inReplyTo = null,
+                                extraContentJson = album?.takeIf { file.mimeType()?.let(OutgoingAlbum::isInAlbum) == true }?.toJson(),
                             )
                             uploaded += UploadedFile(room.uploadAttachment(params, file.toAttachmentKind()))
                         }
@@ -409,4 +412,11 @@ class RustScheduledMessagesService(
             return (0 until items.length()).map { items.getJSONObject(it) }
         }
     }
+}
+
+private fun GalleryItemInfo.mimeType(): String? = when (this) {
+    is GalleryItemInfo.Image -> imageInfo.mimetype
+    is GalleryItemInfo.Video -> videoInfo.mimetype
+    is GalleryItemInfo.Audio,
+    is GalleryItemInfo.MediaFile -> null
 }

@@ -22,6 +22,7 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.MediaUploadHandler
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.telemat.OutgoingAlbum
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfig
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
@@ -32,6 +33,7 @@ import io.element.android.libraries.mediaupload.api.MediaSender
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
 import io.element.android.libraries.mediaupload.api.MediaSenderRoomFactory
 import io.element.android.libraries.mediaupload.api.MediaUploadInfo
+import io.element.android.libraries.mediaupload.api.mimeTypeInAlbum
 import io.element.android.libraries.mediaupload.api.toGalleryItemInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -110,6 +112,7 @@ class DefaultMediaSender(
         caption: String?,
         formattedCaption: String?,
         inReplyToEventId: EventId?,
+        album: OutgoingAlbum?,
     ): Result<Unit> {
         val mediaLogId = mediaId(mediaUploadInfo.file)
         return withTimeline { timeline ->
@@ -119,6 +122,7 @@ class DefaultMediaSender(
                 caption = caption,
                 formattedCaption = formattedCaption,
                 inReplyToEventId = inReplyToEventId,
+                album = album,
             )
         }
             .handleSendResult(mediaLogId)
@@ -194,6 +198,7 @@ class DefaultMediaSender(
     ): Result<Unit> {
         // Telemat: the bridges don't take albums, so their photos go one after the other, the caption with the first.
         if (room.info().isBridged) {
+            val album = OutgoingAlbum.of(mediaUploadInfos.map { it.mimeTypeInAlbum() })
             return mediaUploadInfos.foldIndexed(Result.success(Unit)) { index, result, info ->
                 result.flatMapCatching {
                     sendPreProcessedMedia(
@@ -201,6 +206,7 @@ class DefaultMediaSender(
                         caption = caption.takeIf { index == 0 },
                         formattedCaption = formattedCaption.takeIf { index == 0 },
                         inReplyToEventId = inReplyToEventId.takeIf { index == 0 },
+                        album = album.takeIf { info.mimeTypeInAlbum() != null },
                     )
                 }
             }
@@ -254,6 +260,7 @@ class DefaultMediaSender(
         caption: String?,
         formattedCaption: String?,
         inReplyToEventId: EventId?,
+        album: OutgoingAlbum? = null,
     ): Result<Unit> {
         val handler = when (uploadInfo) {
             is MediaUploadInfo.Image -> {
@@ -264,6 +271,7 @@ class DefaultMediaSender(
                     caption = caption,
                     formattedCaption = formattedCaption,
                     inReplyToEventId = inReplyToEventId,
+                    album = album,
                 )
             }
             is MediaUploadInfo.Video -> {
@@ -274,6 +282,7 @@ class DefaultMediaSender(
                     caption = caption,
                     formattedCaption = formattedCaption,
                     inReplyToEventId = inReplyToEventId,
+                    album = album,
                 )
             }
             is MediaUploadInfo.Audio -> {

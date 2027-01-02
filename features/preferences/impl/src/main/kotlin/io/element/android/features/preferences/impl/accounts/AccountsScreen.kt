@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -109,7 +110,7 @@ private fun AccountsScreen(access: BridgeAccess, onClose: () -> Unit) {
             } else {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
                     Text(
-                        "Your chats on other messengers, brought into your Matrix account by Telemat's bridges.",
+                        "Your chats on other messengers, here with the others. Each messenger's own app keeps working.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     NETWORKS.forEach { (bridge, name) ->
@@ -200,10 +201,7 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
 
     LaunchedEffect(bridge) {
         runCatching { api.flows(bridge) }
-            .onSuccess { list ->
-                flows = list
-                if (list.size == 1) run { api.start(bridge, list.single().id) }
-            }
+            .onSuccess { flows = it }
             .onFailure { error = it.message }
     }
     // A step shown on screen (a QR code, a code to type on the phone) waits on the bridge until the phone acts.
@@ -224,7 +222,7 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         when {
             current?.type == "complete" -> {
-                Text("$name is connected. Your chats are coming in.")
+                Text("$name is connected. Your chats are coming in, the newest first. You can close this meanwhile.")
                 Button(onClick = onDone) { Text("Done") }
             }
             current?.type == "cookies" && current.cookies != null -> {
@@ -236,23 +234,55 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
             current != null -> InputStep(current, busy, onSubmit = { fields -> run { api.submit(bridge, current, fields) } })
             flows == null -> CircularProgressIndicator()
             else -> {
-                Text("How do you want to sign in to $name?")
-                flows.orEmpty().forEach { flow ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        tonalElevation = 2.dp,
-                        modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { run { api.start(bridge, flow.id) } },
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(flow.name, fontWeight = FontWeight.SemiBold)
-                            if (flow.description.isNotEmpty()) {
-                                Text(flow.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val ways = remember(flows) { connectWays(bridge, flows.orEmpty()) }
+                var showOther by remember { mutableStateOf(false) }
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ConnectFacts(api, bridge, name)
+                    (ways.main + if (showOther) ways.other else emptyList()).forEach { way ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            tonalElevation = 2.dp,
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { run { api.start(bridge, way.id) } },
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(way.title, fontWeight = FontWeight.SemiBold)
+                                if (way.detail.isNotEmpty()) {
+                                    Text(way.detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
+                    }
+                    if (ways.other.isNotEmpty() && !showOther) {
+                        TextButton(onClick = { showOther = true }) { Text("Other ways") }
                     }
                 }
             }
         }
+    }
+}
+
+/** What connecting means for the user's chats, before they do it. */
+@Composable
+private fun ConnectFacts(api: BridgeApi, bridge: String, name: String) {
+    val server by produceState(ServerInfo()) {
+        runCatching { api.serverInfo() }.onSuccess { value = it }
+    }
+    val uriHandler = LocalUriHandler.current
+    val icons = listOf(CompoundIcons.Chat(), CompoundIcons.VisibilityOn(), CompoundIcons.Link())
+    connectFacts(bridge, name, server.owner).forEachIndexed { index, fact ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icons[index], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+            Column {
+                Text(fact.title, fontWeight = FontWeight.SemiBold)
+                Text(fact.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+        }
+    }
+    server.privacyUrl?.let { url ->
+        TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) { Text("More about your data") }
     }
 }
 

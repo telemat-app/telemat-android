@@ -13,6 +13,7 @@ import io.element.android.libraries.androidutils.file.TempDirectory
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.telemat.OutgoingAlbum
 import io.element.android.libraries.matrix.api.timeline.Timeline
 
 /**
@@ -75,12 +76,14 @@ interface MediaSender {
      * @param caption the text shown along with the media, or `null` for none.
      * @param formattedCaption the caption as HTML, or `null` to send it unformatted.
      * @param inReplyToEventId the event this message replies to, or `null` if it is not a reply.
+     * @param album the photos and videos it's sent together with, or `null` if it's on its own.
      */
     suspend fun sendPreProcessedMedia(
         mediaUploadInfo: MediaUploadInfo,
         caption: String?,
         formattedCaption: String?,
         inReplyToEventId: EventId?,
+        album: OutgoingAlbum? = null,
     ): Result<Unit>
 
     /**

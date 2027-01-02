@@ -13,6 +13,7 @@ import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.media.GalleryItemInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.VideoInfo
+import io.element.android.libraries.matrix.api.telemat.OutgoingAlbum
 import java.io.File
 
 sealed interface MediaUploadInfo {
@@ -59,3 +60,12 @@ fun MediaUploadInfo.toGalleryItemInfo(): GalleryItemInfo {
         )
     }
 }
+
+/** The type of a photo or video that can be in an album with others; null for anything else, like a GIF or a round video. */
+fun MediaUploadInfo.mimeTypeInAlbum(): String? = when (this) {
+    is MediaUploadInfo.Image -> imageInfo.mimetype ?: "image/jpeg"
+    is MediaUploadInfo.Video -> (videoInfo.mimetype ?: "video/mp4").takeUnless { videoInfo.circle }
+    is MediaUploadInfo.Audio,
+    is MediaUploadInfo.VoiceMessage,
+    is MediaUploadInfo.AnyFile -> null
+}?.takeIf(OutgoingAlbum::isInAlbum)

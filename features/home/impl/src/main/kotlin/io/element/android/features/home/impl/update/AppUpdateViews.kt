@@ -18,6 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.element.android.compound.theme.ElementTheme
@@ -85,7 +90,7 @@ internal fun WhatsNewBottomSheet(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
         Text(
-            text = release.notes.lines().joinToString("\n") { it.replaceFirst(Regex("^- "), "• ") }.trim(),
+            text = formatNotes(release.notes),
             style = ElementTheme.typography.fontBodyMdRegular,
             color = ElementTheme.colors.textPrimary,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
@@ -96,6 +101,22 @@ internal fun WhatsNewBottomSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
         )
     }
+}
+
+private val BOLD = Regex("\\*\\*(.+?)\\*\\*")
+
+/** The release notes' Markdown as far as they use it: lists, headings and bold. */
+internal fun formatNotes(notes: String): AnnotatedString = buildAnnotatedString {
+    val text = notes.trim().lines().joinToString("\n") { line ->
+        line.replaceFirst(Regex("^[-*] "), "• ").replaceFirst(Regex("^#+ (.+)$"), "**$1**")
+    }
+    var end = 0
+    BOLD.findAll(text).forEach { match ->
+        append(text.substring(end, match.range.first))
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(match.groupValues[1]) }
+        end = match.range.last + 1
+    }
+    append(text.substring(end))
 }
 
 // Obtainium installs the update and keeps tracking it; without it, the release page has the APK.
