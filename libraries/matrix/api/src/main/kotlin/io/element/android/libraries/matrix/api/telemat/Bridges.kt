@@ -19,13 +19,18 @@ val NETWORKS = listOf(
     "signal" to "Signal",
 )
 
-// The bridges' bots, which create the rooms of the chats they bridge, e.g. @whatsappbot:server.
-private val BRIDGE_BOT = Regex("^@(telegram|whatsapp|signal|instagram|messenger)bot:")
+// The bridges' bots, which create the rooms of the chats they bridge, e.g. @whatsappbot:server; @own0123456789_whatsappbot:server for
+// someone's own bridge, on a device of theirs.
+private val BRIDGE_BOT = Regex("^@(?:own[0-9a-f]{10}_)?(telegram|whatsapp|signal|instagram|messenger)bot:")
+
+/** How the homeserver knows the user's own bridge to a messenger, on a device of theirs. */
+fun ownBridge(network: String) = "own-$network"
 
 /** A bridge and its messenger's name, e.g. "whatsapp" to "WhatsApp", when it's its bot. */
 fun UserId.asBridgeBot(): Pair<String, String>? {
-    val bridge = BRIDGE_BOT.find(value)?.groupValues?.get(1) ?: return null
-    return NETWORKS.firstOrNull { it.first == bridge }
+    val network = BRIDGE_BOT.find(value)?.groupValues?.get(1) ?: return null
+    val (_, name) = NETWORKS.firstOrNull { it.first == network } ?: return null
+    return (if (value.startsWith("@own")) ownBridge(network) else network) to name
 }
 
 /** The bridge of a chat and its messenger's name, from the bot that created it; null for a Matrix chat. */
@@ -38,7 +43,7 @@ val RoomInfo.isBridged: Boolean get() = bridgeOf(creators) != null
 val UserId.isBridgeBot: Boolean get() = BRIDGE_BOT.containsMatchIn(value)
 
 // Who bridges make for people, e.g. @telegram_123:example.org.
-private val BRIDGED_ID = Regex("^@(telegram|whatsapp|signal|instagram|messenger)_([^:]+):")
+private val BRIDGED_ID = Regex("^@(?:own[0-9a-f]{10}_)?(telegram|whatsapp|signal|instagram|messenger)_([^:]+):")
 private val PHONE = Regex("\\d{7,15}")
 
 /**

@@ -70,6 +70,12 @@ data class ServerInfo(val owner: String? = null, val privacyUrl: String? = null)
 
 data class ConnectFact(val title: String, val detail: String)
 
+/**
+ * The ways to sign in to a messenger whose bridge will run on this phone, before it does and can say so itself.
+ */
+fun connectWaysOnPhone(network: String): ConnectWays =
+    connectWays(network, KNOWN[network].orEmpty().keys.map { BridgeLoginFlow(it, "", "") })
+
 /** Messengers whose chats are end-to-end encrypted, which their copies on the server aren't. */
 private val ENCRYPTED = setOf("whatsapp", "signal")
 
@@ -100,3 +106,26 @@ fun connectFacts(bridge: String, name: String, owner: String?): List<ConnectFact
         ),
     )
 }
+
+/** The same as [connectFacts], for a bridge on this phone. */
+fun connectFactsOnPhone(name: String, owner: String?, isOnOtherDevice: Boolean): List<ConnectFact> = listOf(
+    ConnectFact(
+        title = "$name is connected on this phone",
+        detail = "You sign in from here, and the server never gets access to your $name account. $name's own app keeps working.",
+    ),
+    ConnectFact(
+        title = "Nobody else can read your messages",
+        detail = "They go to your other devices end-to-end encrypted. ${owner ?: "Whoever runs the server"} could see the names of people " +
+            "and groups and when there's a message, but not what's in it.",
+    ),
+    ConnectFact(
+        title = "This phone has to be on and online",
+        detail = "Else new messages wait until it is. On a new phone, connect $name again. $name doesn't officially support this, " +
+            "and may sign you out or limit your account.",
+    ),
+) + listOfNotNull(
+    ConnectFact(
+        title = "$name is connected on another device of yours",
+        detail = "Connecting it here ends it there. The chats from there stay, and come in once more from here.",
+    ).takeIf { isOnOtherDevice }
+)

@@ -58,7 +58,7 @@ import kotlin.time.Duration.Companion.seconds
 internal const val CALL_RECORDING_TYPE = "app.telemat.call.recording"
 
 private const val DEFAULT_MAX_UPLOAD = 50L * 1024 * 1024
-private val BRIDGE_BOT = Regex("^@(telegram|whatsapp|signal|instagram|messenger)bot:")
+private val BRIDGE_BOT = Regex("^@(?:own[0-9a-f]{10}_)?(telegram|whatsapp|signal|instagram|messenger)bot:")
 
 /** What only the call's screen can do for its page. */
 sealed interface CallRequest {

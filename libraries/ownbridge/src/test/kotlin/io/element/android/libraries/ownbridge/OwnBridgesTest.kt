@@ -1,0 +1,60 @@
+/*
+ * Copyright (c) 2027 Vsevolod Hulchuk.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.libraries.ownbridge
+
+import com.google.common.truth.Truth.assertThat
+import io.element.android.tests.testutils.robolectric.RobolectricTest
+import org.json.JSONObject
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+class OwnBridgesTest : RobolectricTest() {
+    private val registration = JSONObject(
+        """{"id": "own0123456789_telegram", "as_token": "aaa", "hs_token": "hhh", "puppet_token": "ppp", "prefix": "own0123456789_telegram_",
+        "bot": "own0123456789_telegrambot", "user_id": "@vera:example.org", "server_name": "example.org", "network_config": {"api_id": 1}}"""
+    )
+
+    @Test
+    fun `the configuration has no placeholder left, and requires encryption`() {
+        val template = RuntimeEnvironment.getApplication().assets.open("own_bridge.yaml").bufferedReader().readText()
+        val config = ownBridgeConfig(template, "Telegram", "https://example.org/", registration, File("/data/x"))
+        assertThat(config).doesNotContain("\${")
+        assertThat(config).contains("address: https://example.org\n")
+        assertThat(config).contains("username_template: own0123456789_telegram_{{.}}")
+        assertThat(config).contains("require: true")
+        assertThat(config).contains("""network: {"api_id":1}""")
+        assertThat(config).contains("file:/data/x/bridge.db")
+    }
+
+    @Test
+    fun `a bridge is there until it's removed`() {
+        val sut = OwnBridges(RuntimeEnvironment.getApplication())
+        sut.add("telegram", "Telegram", "https://example.org", registration)
+        val bridge = sut.all().single()
+        assertThat(bridge.network).isEqualTo("telegram")
+        assertThat(sut.find("@vera:example.org", "telegram")).isEqualTo(bridge)
+        assertThat(sut.find("@other:example.org", "telegram")).isNull()
+        sut.pause(bridge)
+        assertThat(sut.all().single().isPaused).isTrue()
+        sut.add("telegram", "Telegram", "https://example.org", registration)
+        assertThat(sut.all().single().isPaused).isFalse()
+        sut.remove(bridge)
+        assertThat(sut.all()).isEmpty()
+        assertThat(bridge.dir.exists()).isFalse()
+    }
+
+    @Test
+    fun `a bridge that keeps ending is started ever more seldom`() {
+        assertThat(nextWait(2.seconds, ranFor = 1.seconds)).isEqualTo(4.seconds)
+        assertThat(nextWait(8.minutes, ranFor = 1.seconds)).isEqualTo(10.minutes)
+        assertThat(nextWait(8.minutes, ranFor = 60.minutes)).isEqualTo(2.seconds)
+    }
+}

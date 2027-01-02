@@ -24,7 +24,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** A bridge's own user, not a person. */
-private val BRIDGE_BOT = Regex("^@(?:telegram|whatsapp|signal|instagram|messenger)bot:")
+private val BRIDGE_BOT = Regex("^@(?:own[0-9a-f]{10}_)?(?:telegram|whatsapp|signal|instagram|messenger)bot:")
 
 // What the bridges write in the topic of private chats, e.g. "WhatsApp private chat · +4312345678".
 private val BRIDGED_DM_TOPIC = Regex("^\\w+ private chat(?: · | with |$)")

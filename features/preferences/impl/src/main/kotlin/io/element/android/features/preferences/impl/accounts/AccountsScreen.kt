@@ -7,6 +7,10 @@
 
 package io.element.android.features.preferences.impl.accounts
 
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,11 +62,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.getSystemService
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.matrix.api.telemat.NETWORKS
+import io.element.android.libraries.matrix.api.telemat.ownBridge
+import io.element.android.libraries.ownbridge.OwnBridges
 import io.element.android.libraries.qrcode.QrCodeImage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Telemat's Accounts: the messengers connected to the user's Matrix account through the bridges, connected and
@@ -100,7 +115,8 @@ private fun AccountsScreen(access: BridgeAccess, onClose: () -> Unit) {
             if (current != null) {
                 LoginView(
                     api = api,
-                    bridge = current.first,
+                    access = access,
+                    network = current.first,
                     name = current.second,
                     onDone = {
                         connecting = null
@@ -114,7 +130,7 @@ private fun AccountsScreen(access: BridgeAccess, onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     NETWORKS.forEach { (bridge, name) ->
-                        NetworkRow(api, bridge, name, refresh, onConnect = { connecting = bridge to name })
+                        NetworkRow(api, access, bridge, name, refresh, onConnect = { connecting = bridge to name })
                         HorizontalDivider()
                     }
                 }
@@ -124,13 +140,14 @@ private fun AccountsScreen(access: BridgeAccess, onClose: () -> Unit) {
 }
 
 @Composable
-private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: Int, onConnect: () -> Unit) {
+private fun NetworkRow(api: BridgeApi, access: BridgeAccess, network: String, name: String, refresh: Int, onConnect: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val ownBridges = OwnBridges(LocalContext.current)
     var reload by remember { mutableIntStateOf(0) }
     var disconnecting by remember { mutableStateOf<BridgeLogin?>(null) }
     var disconnectError by remember { mutableStateOf<String?>(null) }
     val logins by produceState<Result<List<BridgeLogin>>?>(null, refresh, reload) {
-        value = runCatching { api.logins(bridge) }
+        value = runCatching { api.logins(network) + api.ownLogins(network) }
     }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -146,7 +163,11 @@ private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: In
                     list.forEach { login ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "${login.name}${login.handle?.let { " ($it)" }.orEmpty()} · ${accountStateText(login.state)}",
+                                listOfNotNull(
+                                    login.name + login.handle?.let { " ($it)" }.orEmpty(),
+                                    login.place(isHere = ownBridges.find(access.sessionId.value, network) != null),
+                                    accountStateText(login.state),
+                                ).joinToString(" · "),
                                 color = if (login.needsAttention) MaterialTheme.colorScheme.error else Color.Unspecified,
                                 modifier = Modifier.weight(1f),
                             )
@@ -168,7 +189,10 @@ private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: In
             onSubmitClick = {
                 disconnecting = null
                 scope.launch {
-                    disconnectError = runCatching { api.logout(bridge, login.id) }.exceptionOrNull()
+                    disconnectError = runCatching {
+                        api.logout(login.bridge, login.id)
+                        if (login.bridge == ownBridge(network)) ownBridges.pauseIfUnused(api, access, network)
+                    }.exceptionOrNull()
                         ?.let { "Couldn't disconnect: ${it.message}" }
                     reload++
                 }
@@ -178,11 +202,43 @@ private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: In
     }
 }
 
+/** Where the account is connected, when it isn't on the server like the others. */
+private fun BridgeLogin.place(isHere: Boolean): String? = when {
+    !bridge.startsWith("own-") -> null
+    isHere -> "on this phone"
+    else -> "on another device"
+}
+
+/** The accounts on the user's own bridge: none when they have no such bridge, or when its device is offline. */
+private suspend fun BridgeApi.ownLogins(network: String): List<BridgeLogin> =
+    if (network in ownBridges().registered) runCatching { logins(ownBridge(network)) }.getOrDefault(emptyList()) else emptyList()
+
+/** Stops this phone's bridge once there's no account on it. */
+private suspend fun OwnBridges.pauseIfUnused(api: BridgeApi, access: BridgeAccess, network: String) {
+    val bridge = find(access.sessionId.value, network)?.takeIf { !it.isPaused } ?: return
+    if (runCatching { api.logins(ownBridge(network)) }.getOrNull()?.isEmpty() == true) pause(bridge)
+}
+
+/** Has this phone's bridge to [network] running, and waits until the server reaches it. */
+private suspend fun OwnBridges.start(api: BridgeApi, access: BridgeAccess, network: String, name: String) {
+    val isHere = find(access.sessionId.value, network) != null
+    add(network, name, access.homeserverUrl, api.registerOwnBridge(network, isNew = !isHere))
+    val deadline = TimeSource.Monotonic.markNow() + 45.seconds
+    while (runCatching { api.flows(ownBridge(network)) }.isFailure) {
+        check(deadline.hasNotPassedNow()) { "$name couldn't be started on this phone. Check that it's online, and try again." }
+        delay(1.seconds)
+    }
+}
 
 /** Walks through a bridge's login: the way to sign in, then each step the bridge asks for, until it's connected. */
 @Composable
-private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -> Unit) {
+private fun LoginView(api: BridgeApi, access: BridgeAccess, network: String, name: String, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val ownBridges = remember { OwnBridges(context) }
+    // On this phone unless it can't, or the user has an account of the messenger on the server already.
+    var place by remember { mutableStateOf<ConnectPlace?>(null) }
+    val bridge = if (place?.onPhone == true) ownBridge(network) else network
     var flows by remember { mutableStateOf<List<BridgeLoginFlow>?>(null) }
     var step by remember { mutableStateOf<BridgeLoginStep?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -199,8 +255,20 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
         }
     }
 
-    LaunchedEffect(bridge) {
-        runCatching { api.flows(bridge) }
+    LaunchedEffect(network) {
+        val own = if (ownBridges.canRun(network)) runCatching { api.ownBridges() }.getOrDefault(OwnBridgeNetworks()) else OwnBridgeNetworks()
+        val canBeHere = network in own.possible
+        place = ConnectPlace(
+            canChoose = canBeHere,
+            onPhone = canBeHere && runCatching { api.logins(network) }.getOrNull().isNullOrEmpty(),
+            isOnOtherDevice = network in own.registered && ownBridges.find(access.sessionId.value, network) == null,
+        )
+    }
+    LaunchedEffect(place) {
+        val current = place ?: return@LaunchedEffect
+        error = null
+        if (current.onPhone) return@LaunchedEffect
+        runCatching { api.flows(network) }
             .onSuccess { flows = it }
             .onFailure { error = it.message }
     }
@@ -210,7 +278,12 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
         if (current?.type == "display_and_wait") run { api.submit(bridge, current) }
     }
     BackHandler {
-        step?.takeIf { it.type != "complete" }?.let { scope.launch { api.cancel(bridge, it) } }
+        val unfinished = step?.takeIf { it.type != "complete" }
+        // Not in this screen's scope, which ends with it.
+        CoroutineScope(Dispatchers.Main).launch {
+            unfinished?.let { api.cancel(bridge, it) }
+            if (place?.onPhone == true) ownBridges.pauseIfUnused(api, access, network)
+        }
         onDone()
     }
 
@@ -223,6 +296,7 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
         when {
             current?.type == "complete" -> {
                 Text("$name is connected. Your chats are coming in, the newest first. You can close this meanwhile.")
+                if (place?.onPhone == true) KeepRunning(name)
                 Button(onClick = onDone) { Text("Done") }
             }
             current?.type == "cookies" && current.cookies != null -> {
@@ -232,20 +306,26 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
             }
             current?.type == "display_and_wait" -> DisplayStep(current)
             current != null -> InputStep(current, busy, onSubmit = { fields -> run { api.submit(bridge, current, fields) } })
-            flows == null -> CircularProgressIndicator()
+            place == null || place?.onPhone == false && flows == null -> CircularProgressIndicator()
             else -> {
-                val ways = remember(flows) { connectWays(bridge, flows.orEmpty()) }
+                val onPhone = place?.onPhone == true
+                val ways = remember(flows, onPhone) { if (onPhone) connectWaysOnPhone(network) else connectWays(network, flows.orEmpty()) }
                 var showOther by remember { mutableStateOf(false) }
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ConnectFacts(api, bridge, name)
+                    ConnectFacts(api, network, name, place)
                     (ways.main + if (showOther) ways.other else emptyList()).forEach { way ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             tonalElevation = 2.dp,
-                            modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { run { api.start(bridge, way.id) } },
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                                run {
+                                    if (onPhone) ownBridges.start(api, access, network, name)
+                                    api.start(bridge, way.id)
+                                }
+                            },
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(way.title, fontWeight = FontWeight.SemiBold)
@@ -255,8 +335,14 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
                             }
                         }
                     }
+                    if (busy) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (ways.other.isNotEmpty() && !showOther) {
                         TextButton(onClick = { showOther = true }) { Text("Other ways") }
+                    }
+                    place?.takeIf { it.canChoose }?.let { current ->
+                        TextButton(onClick = { place = current.copy(onPhone = !current.onPhone) }, enabled = !busy) {
+                            Text(if (current.onPhone) "Connect it on the server instead, without this phone" else "Connect it on this phone instead")
+                        }
                     }
                 }
             }
@@ -264,15 +350,50 @@ private fun LoginView(api: BridgeApi, bridge: String, name: String, onDone: () -
     }
 }
 
+/**
+ * Where a messenger gets connected.
+ *
+ * @param canChoose whether this phone can do it, else it's the server.
+ * @param isOnOtherDevice whether another device of the user's does it already.
+ */
+private data class ConnectPlace(val canChoose: Boolean, val onPhone: Boolean, val isOnOtherDevice: Boolean)
+
+/** Asks for the phone to let Telemat go on in the background, when it doesn't yet: else messages come late. */
+@SuppressLint("BatteryLife")
+@Composable
+private fun KeepRunning(name: String) {
+    val context = LocalContext.current
+    fun isAllowed() = context.getSystemService<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName) != false
+    var allowed by remember { mutableStateOf(isAllowed()) }
+    LifecycleResumeEffect(Unit) {
+        allowed = isAllowed()
+        onPauseOrDispose { }
+    }
+    if (allowed) return
+    Text("So that $name's messages reach your other devices at once, let Telemat go on in the background.")
+    OutlinedButton(
+        onClick = {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())
+            runCatching { context.startActivity(intent) }
+        },
+    ) { Text("Let it go on in the background") }
+}
+
 /** What connecting means for the user's chats, before they do it. */
 @Composable
-private fun ConnectFacts(api: BridgeApi, bridge: String, name: String) {
+private fun ConnectFacts(api: BridgeApi, network: String, name: String, place: ConnectPlace?) {
     val server by produceState(ServerInfo()) {
         runCatching { api.serverInfo() }.onSuccess { value = it }
     }
     val uriHandler = LocalUriHandler.current
-    val icons = listOf(CompoundIcons.Chat(), CompoundIcons.VisibilityOn(), CompoundIcons.Link())
-    connectFacts(bridge, name, server.owner).forEachIndexed { index, fact ->
+    val onPhone = place?.onPhone == true
+    val icons = if (onPhone) {
+        listOf(CompoundIcons.Mobile(), CompoundIcons.Lock(), CompoundIcons.Link(), CompoundIcons.Devices())
+    } else {
+        listOf(CompoundIcons.Chat(), CompoundIcons.VisibilityOn(), CompoundIcons.Link())
+    }
+    val facts = if (onPhone) connectFactsOnPhone(name, server.owner, place.isOnOtherDevice) else connectFacts(network, name, server.owner)
+    facts.forEachIndexed { index, fact ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(icons[index], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(20.dp))
             Column {

@@ -26,7 +26,6 @@ import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
-import io.element.android.libraries.matrix.api.telemat.NETWORKS
 import io.element.android.libraries.matrix.api.telemat.OwnAccount
 import io.element.android.libraries.matrix.api.timeline.item.event.RoomMembershipContent
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -71,9 +70,9 @@ private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+?) bridged chats(?: - (.+))?")
 
 // The users each mautrix bridge puppets, e.g. @telegram_123:server, and its bot, e.g. @telegrambot:server, by the
 // network name the bridge gives its space.
-private val BRIDGE_USER = Regex("^@(telegram|whatsapp|signal|instagram|messenger)(?:_.+|bot):")
+private val BRIDGE_USER = Regex("^@(?:own[0-9a-f]{10}_)?(telegram|whatsapp|signal|instagram|messenger)(?:_.+|bot):")
 // The bridges' bots, e.g. @whatsappbot:server.
-private val BRIDGE_BOT = Regex("^@(telegram|whatsapp|signal|instagram|messenger)bot:")
+private val BRIDGE_BOT = Regex("^@(?:own[0-9a-f]{10}_)?(telegram|whatsapp|signal|instagram|messenger)bot:")
 
 private val NETWORK_BY_BRIDGE = mapOf(
     "telegram" to "Telegram",
@@ -247,17 +246,18 @@ class InboxDataSource(
         val session = sessionStore.getSession(sessionId.value) ?: return@coroutineScope BridgeAccounts.NONE
         val access = BridgeAccess(session.homeserverUrl, sessionId, homeserverTokens)
         val api = BridgeApi(access)
-        val logins = NETWORKS.map { (bridge, name) -> async { name to runCatching { api.logins(bridge) }.getOrDefault(emptyList()) } }
+        val logins = api.bridges().map { (bridge, name) -> async { name to runCatching { api.logins(bridge) }.getOrDefault(emptyList()) } }
             .awaitAll()
-            .filter { it.second.isNotEmpty() }
-            .toMap()
+            .groupBy({ it.first }, { it.second })
+            .mapValues { it.value.flatten() }
+            .filterValues { it.isNotEmpty() }
         BridgeAccounts(access, logins)
     }
 
     private suspend fun fetchProfiles(): Map<RoomId, BridgeLogin> {
         val session = sessionStore.getSession(sessionId.value) ?: return emptyMap()
         val api = BridgeApi(BridgeAccess(session.homeserverUrl, sessionId, homeserverTokens))
-        return NETWORKS.flatMap { (bridge, _) -> runCatching { api.logins(bridge) }.getOrDefault(emptyList()) }
+        return api.bridges().flatMap { (bridge, _) -> runCatching { api.logins(bridge) }.getOrDefault(emptyList()) }
             .mapNotNull { login -> login.spaceRoom?.let { space -> RoomId(space) to login } }
             .toMap()
     }

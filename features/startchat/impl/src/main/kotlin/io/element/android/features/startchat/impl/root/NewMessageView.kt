@@ -73,7 +73,7 @@ internal fun NewMessageBody(
             placeholder = when {
                 selected == null -> "Name, @username or phone number"
                 selected.isMatrix -> "Name or @user:server"
-                selected.bridge == "whatsapp" || selected.bridge == "signal" -> "Name or phone number, with the country code"
+                selected.bridge.endsWith("whatsapp") || selected.bridge == "signal" -> "Name or phone number, with the country code"
                 else -> "Name or @username"
             },
             leadingIcon = { Icon(imageVector = CompoundIcons.Search(), contentDescription = null) },

@@ -123,6 +123,7 @@ fun DependencyHandlerScope.allLibrariesImpl() {
     implementation(project(":libraries:oauth:impl"))
     implementation(project(":libraries:workmanager:impl"))
     implementation(project(":libraries:emoji:impl"))
+    implementation(project(":libraries:ownbridge"))
 }
 
 fun DependencyHandlerScope.allServicesImpl(project: Project) {

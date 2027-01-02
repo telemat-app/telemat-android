@@ -17,13 +17,13 @@ import io.element.android.libraries.matrix.api.room.RoomInfo
 import timber.log.Timber
 
 // The users the mautrix bridges create for the people of each network, e.g. @telegram_123456:example.org.
-private val TELEGRAM_USER = Regex("^@telegram_(\\d+):")
+private val TELEGRAM_USER = Regex("^@(?:own[0-9a-f]{10}_)?telegram_(\\d+):")
 private val WHATSAPP_PHONE_USER = Regex("^@whatsapp_(\\d+):")
 private val WHATSAPP_USER = Regex("^@whatsapp_")
 // Signal, Instagram and FB Messenger users are known by IDs their apps can't open a chat by: those open the app.
 private val SIGNAL_USER = Regex("^@signal_")
 private val INSTAGRAM_USER = Regex("^@instagram_")
-private val MESSENGER_USER = Regex("^@(messenger|facebook)_")
+private val MESSENGER_USER = Regex("^@(?:own[0-9a-f]{10}_)?(messenger|facebook)_")
 private val BRIDGED_USER = listOf(TELEGRAM_USER, WHATSAPP_USER, SIGNAL_USER, INSTAGRAM_USER, MESSENGER_USER)
 
 // The bridges put the number in the topic of private chats: "WhatsApp private chat · +4312345678", and the

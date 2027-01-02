@@ -15,7 +15,7 @@ import io.element.android.features.preferences.impl.accounts.BridgeGroupType
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
-import io.element.android.libraries.matrix.api.telemat.NETWORKS
+import io.element.android.libraries.matrix.api.telemat.bridgeOf
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -24,11 +24,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.text.Normalizer
 
-// The bridges' bots, which create the rooms of the chats they bridge, e.g. @whatsappbot:server.
-private val BRIDGE_BOT = Regex("^@(telegram|whatsapp|signal|instagram|messenger)bot:")
-
 // Any bridge's bot, which is in the rooms of its chats too.
-private val ANY_BRIDGE_BOT = Regex("^@[a-z]+bot:")
+private val ANY_BRIDGE_BOT = Regex("^@(?:own[0-9a-f]{10}_)?[a-z]+bot:")
 
 /** The messenger to write on: one the user has an account on, by its bridge, or Matrix itself. */
 @Immutable
@@ -75,7 +72,7 @@ class MessengerPeople(
     /** The messengers the user has an account on, then Matrix. */
     suspend fun messengers(): List<Messenger> = coroutineScope {
         val api = api() ?: return@coroutineScope listOf(Messenger.Matrix)
-        NETWORKS.map { (bridge, name) ->
+        api.bridges().map { (bridge, name) ->
             async { Messenger(bridge, name).takeIf { runCatching { api.logins(bridge) }.getOrNull().orEmpty().isNotEmpty() } }
         }.awaitAll().filterNotNull() + Messenger.Matrix
     }
@@ -111,8 +108,8 @@ class MessengerPeople(
     }
 
     private fun RoomSummary.toPerson(): Person {
-        val bridge = info.creators.firstNotNullOfOrNull { BRIDGE_BOT.find(it.value)?.groupValues?.get(1) }
-        val messenger = bridge?.let { b -> NETWORKS.firstOrNull { it.first == b }?.let { Messenger(it.first, it.second) } } ?: Messenger.Matrix
+        val bridge = bridgeOf(info.creators)
+        val messenger = bridge?.let { Messenger(it.first, it.second) } ?: Messenger.Matrix
         return Person(
             key = roomId.value,
             name = info.name ?: roomId.value,
