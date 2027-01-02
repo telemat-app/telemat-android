@@ -8,6 +8,8 @@
 
 package io.element.android.libraries.designsystem.theme.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.LocalContentColor
@@ -17,6 +19,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -25,6 +28,7 @@ import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementThemedPreview
 import io.element.android.libraries.designsystem.preview.PreviewGroup
+import io.element.android.libraries.designsystem.theme.LocalBarOrnament
 import io.element.android.libraries.designsystem.theme.aliasScreenTitle
 
 /**
@@ -34,7 +38,7 @@ import io.element.android.libraries.designsystem.theme.aliasScreenTitle
  * @param navigationIcon The content to display as the navigation icon.
  * @param actions The content to display in the action area of the top app bar.
  * @param windowInsets The window insets to apply to this top app bar.
- * @param colors The colors used for this top app bar.
+ * @param colors The colors used for this top app bar. A bar without its own has the app's ornament behind it, if there is one.
  * @param scrollBehavior Optional scroll behavior for this top app bar.
  */
 @Composable
@@ -44,7 +48,7 @@ fun TopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
-    colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
+    colors: TopAppBarColors? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     TopAppBar(
@@ -73,7 +77,7 @@ fun TopAppBar(
  * @param navigationIcon The content to display as the navigation icon.
  * @param actions The content to display in the action area of the top app bar.
  * @param windowInsets The window insets to apply to this top app bar.
- * @param colors The colors used for this top app bar.
+ * @param colors The colors used for this top app bar. A bar without its own has the app's ornament behind it, if there is one.
  * @param scrollBehavior Optional scroll behavior for this top app bar.
  */
 @Composable
@@ -83,22 +87,34 @@ fun TopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
-    colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
+    colors: TopAppBarColors? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    androidx.compose.material3.TopAppBar(
-        title = title,
-        modifier = modifier,
-        navigationIcon = navigationIcon,
-        actions = {
-            CompositionLocalProvider(LocalContentColor provides ElementTheme.colors.textActionPrimary) {
-                actions()
-            }
-        },
-        windowInsets = windowInsets,
-        colors = colors,
-        scrollBehavior = scrollBehavior,
-    )
+    val ornament = LocalBarOrnament.current.takeIf { colors == null }
+    val bar = @Composable { barModifier: Modifier, barColors: TopAppBarColors ->
+        androidx.compose.material3.TopAppBar(
+            title = title,
+            modifier = barModifier,
+            navigationIcon = navigationIcon,
+            actions = {
+                CompositionLocalProvider(LocalContentColor provides ElementTheme.colors.textActionPrimary) {
+                    actions()
+                }
+            },
+            windowInsets = windowInsets,
+            colors = barColors,
+            scrollBehavior = scrollBehavior,
+        )
+    }
+    if (ornament == null) {
+        bar(modifier, colors ?: TopAppBarDefaults.topAppBarColors())
+    } else {
+        // The ground is opaque, as the content scrolls behind the bar.
+        Box(modifier = modifier.background(ElementTheme.colors.bgCanvasDefault)) {
+            ornament(Modifier.matchParentSize())
+            bar(Modifier, TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent))
+        }
+    }
 }
 
 @Preview(group = PreviewGroup.AppBars)

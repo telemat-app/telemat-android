@@ -134,6 +134,13 @@ class BridgeApi(private val access: BridgeAccess) {
         return json
     }
 
+    /** The server's bridges, by name; null from a server that doesn't say. */
+    suspend fun serverBridges(): List<String>? {
+        val (code, json) = requestUrl("/_synapse/client/telemat/bridges", null)
+        val bridges = json.optJSONArray("bridges")?.takeIf { code in 200..299 } ?: return null
+        return (0 until bridges.length()).map { bridges.optString(it) }
+    }
+
     suspend fun logins(bridge: String): List<BridgeLogin> =
         call(bridge, "/v3/whoami").optJSONArray("logins").objects().map { login ->
             val profile = login.optJSONObject("profile")

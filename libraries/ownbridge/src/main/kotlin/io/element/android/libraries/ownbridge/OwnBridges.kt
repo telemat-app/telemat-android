@@ -86,7 +86,8 @@ class OwnBridges(context: Context) {
 /** The bridge's configuration: the [template]'s `${NAMES}` filled in. */
 internal fun ownBridgeConfig(template: String, name: String, homeserverUrl: String, registration: JSONObject, dir: File): String {
     val values = mapOf(
-        "HOMESERVER" to homeserverUrl.trimEnd('/'),
+        // The server can have another address for bridges.
+        "HOMESERVER" to registration.optString("homeserver_url").takeIf { it.startsWith("https://") }.orEmpty().ifEmpty { homeserverUrl }.trimEnd('/'),
         "SERVER_NAME" to registration.getString("server_name"),
         "ID" to registration.getString("id"),
         "BOT" to registration.getString("bot"),

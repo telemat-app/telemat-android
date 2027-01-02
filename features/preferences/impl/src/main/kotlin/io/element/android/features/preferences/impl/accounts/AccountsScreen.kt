@@ -38,7 +38,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +66,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
+import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.api.telemat.NETWORKS
 import io.element.android.libraries.matrix.api.telemat.ownBridge
 import io.element.android.libraries.ownbridge.OwnBridges
@@ -129,7 +129,9 @@ private fun AccountsScreen(access: BridgeAccess, onClose: () -> Unit) {
                         "Your chats on other messengers, here with the others. Each messenger's own app keeps working.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    NETWORKS.forEach { (bridge, name) ->
+                    val offered by produceState<List<Pair<String, String>>?>(null) { value = api.offeredNetworks() }
+                    if (offered == null) CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp))
+                    offered?.forEach { (bridge, name) ->
                         NetworkRow(api, access, bridge, name, refresh, onConnect = { connecting = bridge to name })
                         HorizontalDivider()
                     }
@@ -147,7 +149,10 @@ private fun NetworkRow(api: BridgeApi, access: BridgeAccess, network: String, na
     var disconnecting by remember { mutableStateOf<BridgeLogin?>(null) }
     var disconnectError by remember { mutableStateOf<String?>(null) }
     val logins by produceState<Result<List<BridgeLogin>>?>(null, refresh, reload) {
-        value = runCatching { api.logins(network) + api.ownLogins(network) }
+        value = runCatching {
+            val onServer = if (api.serverBridges()?.contains(network) != false) api.logins(network) else emptyList()
+            onServer + api.ownLogins(network)
+        }
     }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,6 +214,13 @@ private fun BridgeLogin.place(isHere: Boolean): String? = when {
     else -> "on another device"
 }
 
+/** The messengers that can be connected: those the server has a bridge for, or lets the user have their own for. */
+private suspend fun BridgeApi.offeredNetworks(): List<Pair<String, String>> {
+    val onServer = runCatching { serverBridges() }.getOrNull() ?: return NETWORKS
+    val own = runCatching { ownBridges() }.getOrDefault(OwnBridgeNetworks())
+    return NETWORKS.filter { (network, _) -> network in onServer || network in own.possible || network in own.registered }
+}
+
 /** The accounts on the user's own bridge: none when they have no such bridge, or when its device is offline. */
 private suspend fun BridgeApi.ownLogins(network: String): List<BridgeLogin> =
     if (network in ownBridges().registered) runCatching { logins(ownBridge(network)) }.getOrDefault(emptyList()) else emptyList()
@@ -259,7 +271,7 @@ private fun LoginView(api: BridgeApi, access: BridgeAccess, network: String, nam
         val own = if (ownBridges.canRun(network)) runCatching { api.ownBridges() }.getOrDefault(OwnBridgeNetworks()) else OwnBridgeNetworks()
         val canBeHere = network in own.possible
         place = ConnectPlace(
-            canChoose = canBeHere,
+            canChoose = canBeHere && runCatching { api.serverBridges() }.getOrNull()?.contains(network) != false,
             onPhone = canBeHere && runCatching { api.logins(network) }.getOrNull().isNullOrEmpty(),
             isOnOtherDevice = network in own.registered && ownBridges.find(access.sessionId.value, network) == null,
         )

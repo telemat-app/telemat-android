@@ -79,6 +79,7 @@ import io.element.android.libraries.architecture.waitForChildAttached
 import io.element.android.libraries.architecture.waitForNavTargetAttached
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
+import io.element.android.libraries.designsystem.theme.LocalBarOrnament
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
@@ -96,6 +97,7 @@ import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.api.telemat.CalmState
 import io.element.android.libraries.matrix.api.verification.VerificationRequest
 import io.element.android.libraries.matrix.ui.calm.LocalCalm
+import io.element.android.libraries.matrix.ui.wallpaper.OrnamentPatch
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.push.api.notifications.conversations.NotificationConversationService
 import io.element.android.libraries.ui.common.nodes.EmptyState
@@ -105,6 +107,10 @@ import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsRoomListStateWatcher
 import io.element.android.services.appnavstate.api.AppNavigationStateService
+import java.util.Optional
+import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -114,10 +120,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.parcelize.Parcelize
 import timber.log.Timber
-import java.util.Optional
-import java.util.UUID
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import im.vector.app.features.analytics.plan.JoinedRoom as JoinedRoomAnalyticsEvent
 
 // The maximum number of room nodes that should be kept in the backstack at the same time.
@@ -699,7 +701,12 @@ class LoggedInFlowNode(
             buildMeta = buildMeta,
             isEvening = calm.isEvening,
         ) {
-            CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig, LocalCalm provides calm) {
+            val barOrnament = remember<@Composable (Modifier) -> Unit> { { OrnamentPatch(matrixClient.telemat.settings, it) } }
+            CompositionLocalProvider(
+                LocalMapTilerConfig provides mapTilerConfig,
+                LocalCalm provides calm,
+                LocalBarOrnament provides barOrnament,
+            ) {
                 val isOnline by syncService.isOnline.collectAsState()
                 val backstackElements by backstack.elements.collectAsState()
                 // The list of chats says it in its title already, and a short dropout is not worth moving the screen for.
