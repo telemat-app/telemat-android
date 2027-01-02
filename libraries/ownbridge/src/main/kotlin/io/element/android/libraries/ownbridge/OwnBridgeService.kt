@@ -39,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -94,15 +95,12 @@ class OwnBridgeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // One that was set up anew doesn't wait for the time the one before would be tried again.
+        intent?.getStringExtra(EXTRA_RESTART)?.let { running.remove(it)?.cancel() }
         val there = bridges.all().filter { it.isToRun }.associateBy { it.dir.name }
         running.keys.filter { it !in there }.forEach { running.remove(it)?.cancel() }
         there.forEach { (name, bridge) ->
-            running.getOrPut(name) {
-                scope.launch {
-                    launch { keepBackedUp(bridge) }
-                    keepRunning(bridge)
-                }
-            }
+            running.getOrPut(name) { scope.launch { keepRunning(bridge) } }
         }
         if (there.isEmpty()) {
             stopSelf()
@@ -170,7 +168,11 @@ class OwnBridgeService : Service() {
             }
             .start()
         return try {
-            runInterruptible(Dispatchers.IO) { process.waitFor() }
+            coroutineScope {
+                // Only of one that runs well: a fault isn't to take the place of what was there before.
+                val backups = launch { keepBackedUp(bridge) }
+                runInterruptible(Dispatchers.IO) { process.waitFor() }.also { backups.cancel() }
+            }
         } finally {
             // Asks it to end, like SIGTERM does on a server: it saves what it has.
             process.destroy()
@@ -202,8 +204,12 @@ class OwnBridgeService : Service() {
         private val BACKUP_INTERVAL = 6.hours
         private const val MAX_LOG_BYTES = 1_000_000L
 
-        fun start(context: Context) {
-            runCatchingExceptions { ContextCompat.startForegroundService(context, Intent(context, OwnBridgeService::class.java)) }
+        private const val EXTRA_RESTART = "restart"
+
+        /** @param restart the directory's name of a bridge to start from the beginning. */
+        fun start(context: Context, restart: String? = null) {
+            val intent = Intent(context, OwnBridgeService::class.java).putExtra(EXTRA_RESTART, restart)
+            runCatchingExceptions { ContextCompat.startForegroundService(context, intent) }
                 .onFailure { Timber.w(it, "Couldn't start the bridges") }
         }
     }

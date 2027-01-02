@@ -341,7 +341,8 @@ private fun LoginView(api: BridgeApi, access: BridgeAccess, network: String, nam
                 Button(onClick = onDone) { Text("Done") }
             }
             current?.type == "cookies" && current.cookies != null -> {
-                Text(current.instructions.ifEmpty { "Sign in to $name. Telemat continues by itself once you're in." })
+                // Not the bridge's instructions, which are for copying cookies by hand.
+                Text("Sign in to $name. Telemat goes on by itself once you're in.")
                 if (busy) CircularProgressIndicator()
                 CookieWebView(params = current.cookies, onCookies = { cookies -> run { api.submit(bridge, current, cookies) } })
             }

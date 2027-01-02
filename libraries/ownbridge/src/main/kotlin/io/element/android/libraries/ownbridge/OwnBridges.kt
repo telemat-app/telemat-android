@@ -96,7 +96,7 @@ class OwnBridges(context: Context) {
             .put("as_token", registration.getString("as_token"))
         File(dir, ABOUT).writeText(about.toString())
         File(dir, PAUSED).delete()
-        OwnBridgeService.start(context)
+        OwnBridgeService.start(context, restart = dir.name)
     }
 
     /** Stops a bridge nobody is signed in on. It keeps what it knows of its chats. */

@@ -9,6 +9,7 @@ package io.element.android.features.preferences.impl.accounts
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -56,6 +57,10 @@ fun CookieWebView(params: JSONObject, onCookies: (Map<String, String>) -> Unit) 
         factory = { context ->
             CookieManager.getInstance().removeAllCookies(null)
             WebView(context).apply {
+                // Else the page takes itself to have no height, and what it centres, like the question about cookies, is off.
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 params.optString("user_agent").takeIf { it.isNotEmpty() }?.let { settings.userAgentString = it }
