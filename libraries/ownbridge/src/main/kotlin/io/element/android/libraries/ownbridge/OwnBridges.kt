@@ -12,6 +12,7 @@ import android.os.Build
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
+import java.security.MessageDigest
 
 private const val PAUSED = "paused"
 private const val MOVED_AWAY = "moved_away"
@@ -27,6 +28,10 @@ class OwnBridge(val userId: String, val network: String, val dir: File, internal
     /** Whether it runs on another device by now, which the server lets in instead. */
     val isMovedAway get() = movedAway.exists()
     internal val movedAway get() = File(dir, MOVED_AWAY)
+    /** The start of the SHA-256 of its token, by which the server says which device has it. */
+    val tokenId: String
+        get() = MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+
     internal val backupKey get() = File(dir, "backup.key")
     internal val database get() = File(dir, "bridge.db")
 }

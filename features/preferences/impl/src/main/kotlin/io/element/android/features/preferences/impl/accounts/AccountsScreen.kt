@@ -151,9 +151,11 @@ private fun NetworkRow(api: BridgeApi, access: BridgeAccess, network: String, na
     val ownBridges = OwnBridges(LocalContext.current)
     var reload by remember { mutableIntStateOf(0) }
     var disconnecting by remember { mutableStateOf<BridgeLogin?>(null) }
+    var isHere by remember { mutableStateOf(false) }
     var disconnectError by remember { mutableStateOf<String?>(null) }
     val logins by produceState<Result<List<BridgeLogin>>?>(null, refresh, reload) {
         value = runCatching {
+            isHere = ownBridges.hasCurrent(api.ownBridges(), access, network)
             val onServer = if (api.serverBridges()?.contains(network) != false) api.logins(network) else emptyList()
             onServer + api.ownLogins(network)
         }
@@ -176,7 +178,7 @@ private fun NetworkRow(api: BridgeApi, access: BridgeAccess, network: String, na
                             Text(
                                 listOfNotNull(
                                     login.name + login.handle?.let { " ($it)" }.orEmpty(),
-                                    login.place(isHere = ownBridges.find(access.sessionId.value, network) != null),
+                                    login.place(isHere),
                                     accountStateText(login.state),
                                 ).joinToString(" · "),
                                 color = if (login.needsAttention) MaterialTheme.colorScheme.error else Color.Unspecified,
@@ -231,6 +233,10 @@ private suspend fun BridgeApi.offeredNetworks(): List<Pair<String, String>> {
 private suspend fun BridgeApi.ownLogins(network: String): List<BridgeLogin> =
     if (network in ownBridges().registered) runCatching { logins(ownBridge(network)) }.getOrDefault(emptyList()) else emptyList()
 
+/** Whether the user's bridge to [network], as the server knows it now, is the one on this phone. */
+private fun OwnBridges.hasCurrent(own: OwnBridgeNetworks, access: BridgeAccess, network: String): Boolean =
+    find(access.sessionId.value, network)?.let { it.tokenId == own.tokenIds[network] } == true
+
 /** Stops this phone's bridge once there's no account on it. */
 private suspend fun OwnBridges.pauseIfUnused(api: BridgeApi, access: BridgeAccess, network: String) {
     val bridge = find(access.sessionId.value, network)?.takeIf { !it.isPaused } ?: return
@@ -242,10 +248,14 @@ private suspend fun OwnBridges.pauseIfUnused(api: BridgeApi, access: BridgeAcces
  * goes on here with the same chats, if there's a backup this device can open; else it's a new one.
  */
 private suspend fun OwnBridges.start(api: BridgeApi, access: BridgeAccess, network: String, name: String) {
-    val isHere = find(access.sessionId.value, network) != null
+    val own = api.ownBridges()
+    val isHere = hasCurrent(own, access, network)
+    val isElsewhere = network in own.registered && !isHere
     val key = access.encryption?.deriveKey(OwnBridges.BACKUP_PURPOSE)
-    val database = if (isHere || key == null) null else api.ownBridgeBackup(network)?.let { openBackup(it, key) }
-    val registration = api.registerOwnBridge(network, isNew = !isHere && database == null, isMoving = database != null)
+    val database = if (isElsewhere && key != null) api.ownBridgeBackup(network)?.let { openBackup(it, key) } else null
+    val registration = api.registerOwnBridge(network, isNew = isElsewhere && database == null, isMoving = database != null)
+    // What this phone had before the other device took over is older than what comes now.
+    if (!isHere) all().filter { it.userId == access.sessionId.value && it.network == network }.forEach(::remove)
     add(network, name, access.homeserverUrl, registration, key, database)
     val deadline = TimeSource.Monotonic.markNow() + 45.seconds
     while (runCatching { api.flows(ownBridge(network)) }.isFailure) {
@@ -291,7 +301,7 @@ private fun LoginView(api: BridgeApi, access: BridgeAccess, network: String, nam
         place = ConnectPlace(
             canChoose = canBeHere && runCatching { api.serverBridges() }.getOrNull()?.contains(network) != false,
             onPhone = canBeHere && runCatching { api.logins(network) }.getOrNull().isNullOrEmpty(),
-            isOnOtherDevice = network in own.registered && ownBridges.find(access.sessionId.value, network) == null,
+            isOnOtherDevice = network in own.registered && !ownBridges.hasCurrent(own, access, network),
             isBackedUp = network in own.backedUp && access.encryption?.deriveKey(OwnBridges.BACKUP_PURPOSE) != null,
         )
     }

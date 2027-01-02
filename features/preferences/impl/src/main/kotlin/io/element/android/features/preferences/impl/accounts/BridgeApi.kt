@@ -37,11 +37,15 @@ data class BridgeAccess(
     val encryption: EncryptionService? = null,
 )
 
-/** @param backedUp those of [registered] whose chats the next device can go on with. */
+/**
+ * @param tokenIds for each of [registered], what tells whether this device has it, see OwnBridge.tokenId.
+ * @param backedUp those of [registered] whose chats the next device can go on with.
+ */
 data class OwnBridgeNetworks(
     val registered: List<String> = emptyList(),
     val possible: List<String> = emptyList(),
     val backedUp: List<String> = emptyList(),
+    val tokenIds: Map<String, String> = emptyMap(),
 )
 
 enum class Backfill { More, Done, Unsupported }
@@ -138,6 +142,7 @@ class BridgeApi(private val access: BridgeAccess) {
         val bridges = json.optJSONArray("bridges").objects()
         return OwnBridgeNetworks(
             registered = bridges.map { it.optString("network") },
+            tokenIds = bridges.associate { it.optString("network") to it.optString("token_id") },
             backedUp = bridges.filter { it.optLong("backup") > 0 }.map { it.optString("network") },
             possible = json.optJSONArray("networks")?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty(),
         )
