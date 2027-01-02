@@ -47,6 +47,7 @@ import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.LocalChatGround
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
 import io.element.android.libraries.matrix.ui.messages.ProvideRoomMemberProfiles
 import io.element.android.libraries.matrix.ui.messages.rememberRoomMember
@@ -189,7 +190,7 @@ private fun ReadReceiptsAvatars(
                     ) {
                         Avatar(
                             avatarData = AvatarData(
-                                id = readReceiptData.userId.value,
+                                id = readReceiptData.userId.shown,
                                 name = member?.displayName,
                                 url = member?.avatarUrl,
                                 size = AvatarSize.TimelineReadReceipt,

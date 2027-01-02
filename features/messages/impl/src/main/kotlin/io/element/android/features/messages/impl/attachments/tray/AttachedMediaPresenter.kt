@@ -30,6 +30,7 @@ import io.element.android.features.messages.impl.attachments.preview.imageeditor
 import io.element.android.features.messages.impl.attachments.video.MediaOptimizationSelectorEvent
 import io.element.android.features.messages.impl.attachments.video.MediaOptimizationSelectorPresenter
 import io.element.android.features.messages.impl.attachments.video.MediaOptimizationSelectorState
+import io.element.android.libraries.androidutils.file.OutgoingFiles
 import io.element.android.libraries.androidutils.file.safeDelete
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.textcomposer.model.TextEditorState
@@ -47,6 +48,7 @@ class AttachedMediaPresenter(
     @Assisted private val onDoneListener: OnDoneListener,
     private val attachments: ComposerAttachments,
     private val attachmentImageEditor: AttachmentImageEditor,
+    private val outgoingFiles: OutgoingFiles,
     private val mediaOptimizationSelectorPresenterFactory: MediaOptimizationSelectorPresenter.Factory,
 ) : Presenter<AttachmentsPreviewState?> {
     @AssistedFactory
@@ -91,7 +93,7 @@ class AttachedMediaPresenter(
             }
             isApplyingImageEdits = true
             coroutineScope.launch {
-                attachmentImageEditor.exportEdits(item.original, edits)
+                attachmentImageEditor.exportEdits(item.original, edits, into = outgoingFiles.newDirectory())
                     .onSuccess { edited ->
                         val isKept = attachments.update(place, id) {
                             it.copy(media = it.media.copy(localMedia = edited.localMedia), edits = edits, editedFile = edited.file)

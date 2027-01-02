@@ -55,6 +55,8 @@ import io.element.android.features.messages.impl.roundvideo.RoundVideoProcessor
 import io.element.android.features.messages.impl.telemat.TelematChat
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
+import io.element.android.libraries.androidutils.file.OutgoingFiles
+import io.element.android.libraries.androidutils.file.TempDirectory
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
@@ -77,6 +79,7 @@ import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
+import io.element.android.libraries.matrix.api.room.getBestName
 import io.element.android.libraries.matrix.api.room.getDirectRoomMember
 import io.element.android.libraries.matrix.api.room.powerlevels.use
 import io.element.android.libraries.matrix.api.scheduled.ScheduledRelation
@@ -157,6 +160,7 @@ class MessageComposerPresenter(
     private val localMediaFactory: LocalMediaFactory,
     mediaSenderFactory: MediaSenderFactory,
     private val roundVideoProcessor: RoundVideoProcessor,
+    private val outgoingFiles: OutgoingFiles,
     private val snackbarDispatcher: SnackbarDispatcher,
     private val analyticsService: AnalyticsService,
     private val locationService: LocationService,
@@ -528,7 +532,7 @@ class MessageComposerPresenter(
                                     richTextEditorState.insertAtRoomMentionAtSuggestion()
                                 }
                                 is ResolvedSuggestion.Member -> {
-                                    val text = suggestion.roomMember.userId.value
+                                    val text = suggestion.roomMember.getBestName()
                                     val link = mentionLinkBuilder.forUser(suggestion.roomMember.userId).getOrNull() ?: return@launch
                                     richTextEditorState.insertMentionAtSuggestion(text = text, link = link)
                                 }
@@ -923,6 +927,7 @@ class MessageComposerPresenter(
     private suspend fun prepareAndSendVideoMessage(
         file: File,
         inReplyToEventId: EventId?,
+        directory: TempDirectory = outgoingFiles.newDirectory(),
         onQueued: () -> Unit,
     ) = runCatchingExceptions {
         val square = roundVideoProcessor.cropToSquare(file)
@@ -931,6 +936,7 @@ class MessageComposerPresenter(
         val uploadInfo = mediaSender.preProcessMedia(
             uri = Uri.fromFile(square),
             mimeType = MimeTypes.Mp4,
+            into = directory,
             mediaOptimizationConfig = mediaOptimizationConfigProvider.get().copy(isVideoAlreadyCompressed = true),
         ).getOrThrow()
         val circle = (uploadInfo as? MediaUploadInfo.Video)?.let { it.copy(videoInfo = it.videoInfo.copy(circle = true)) } ?: uploadInfo
@@ -946,6 +952,7 @@ class MessageComposerPresenter(
             .getOrThrow()
         if (copy != null) sessionCoroutineScope.launch { voiceTranscriber.offerToSendText(copy, MimeTypes.Mp4, threadRoot) }
     }
+        .also { directory.delete() }
         .onFailure { cause ->
             Timber.e(cause, "Failed to send video message")
             if (cause is CancellationException) throw cause

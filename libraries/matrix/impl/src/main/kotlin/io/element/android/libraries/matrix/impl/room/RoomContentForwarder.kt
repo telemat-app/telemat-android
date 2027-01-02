@@ -12,6 +12,8 @@ import io.element.android.libraries.core.coroutine.parallelMap
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.telemat.bridgeOf
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.ForwardEventException
 import io.element.android.libraries.matrix.impl.roomlist.roomOrNull
 import io.element.android.libraries.matrix.api.transcript.KnownTranscripts
@@ -54,6 +56,8 @@ class RoomContentForwarder(
             val message = content.content.kind as? MsgLikeKind.Message ?: throw ForwardEventException(toRoomIds)
             withTranscript(eventId, message.content.msgType, timelineEvent.lazyProvider.debugInfo().originalJson)
                 ?.let { Forwarded.Raw(it) }
+                ?: galleryItems(message.content.msgType, timelineEvent.lazyProvider.debugInfo().originalJson)
+                    ?.let { Forwarded.Gallery(contentWithoutRelationFromMessage(message.content), it) }
                 ?: Forwarded.Content(contentWithoutRelationFromMessage(message.content))
         }
         val targetRooms = toRoomIds.toSet().mapNotNull { roomId -> roomListService.roomOrNull(roomId) }
@@ -61,6 +65,7 @@ class RoomContentForwarder(
         targetRooms.parallelMap { room ->
             room.use { targetRoom ->
                 runCatchingExceptions {
+                    val isBridged = bridgeOf(targetRoom.roomInfo().creators.orEmpty().map(::UserId)) != null
                     targetRoom.timeline().use { timeline ->
                         // Send the contents sequentially, so that they are received in the same order
                         contents.forEach { content ->
@@ -68,6 +73,11 @@ class RoomContentForwarder(
                                 when (content) {
                                     is Forwarded.Content -> timeline.send(content.content)
                                     is Forwarded.Raw -> targetRoom.sendRaw("m.room.message", content.json, null)
+                                    is Forwarded.Gallery -> if (isBridged) {
+                                        content.items.forEach { targetRoom.sendRaw("m.room.message", it, null) }
+                                    } else {
+                                        timeline.send(content.content)
+                                    }
                                 }
                             }
                         }
@@ -99,7 +109,22 @@ class RoomContentForwarder(
         return content.toString()
     }
 
+    /** What's in an album, each a message of its own, for the bridges, which don't take albums; null for other messages. */
+    private fun galleryItems(msgType: MessageType, originalJson: String?): List<String>? {
+        if (msgType !is MessageType.Gallery) return null
+        return runCatching {
+            val items = JSONObject(originalJson ?: return null).getJSONObject("content").getJSONArray("itemtypes")
+            (0 until items.length()).map { index ->
+                val item = items.getJSONObject(index)
+                item.put("msgtype", item.remove("itemtype"))
+                if (!item.has("body")) item.put("body", item.optString("filename"))
+                item.toString()
+            }
+        }.getOrNull()
+    }
+
     private sealed interface Forwarded {
+        data class Gallery(val content: RoomMessageEventContentWithoutRelation, val items: List<String>) : Forwarded
         data class Content(val content: RoomMessageEventContentWithoutRelation) : Forwarded
         data class Raw(val json: String) : Forwarded
     }

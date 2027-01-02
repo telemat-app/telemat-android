@@ -111,6 +111,7 @@ import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnail
 import io.element.android.libraries.matrix.ui.components.AttachmentThumbnailInfo
 import io.element.android.libraries.matrix.ui.model.getAvatarData
@@ -535,7 +536,7 @@ private fun LazyListScope.searchHistory(
                             val dmUserId = result.roomInfo.heroes.firstOrNull()?.userId
                             dmUserId?.let { userId ->
                                 Text(
-                                    text = userId.value,
+                                    text = userId.shown,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     style = ElementTheme.typography.fontBodyMdRegular,

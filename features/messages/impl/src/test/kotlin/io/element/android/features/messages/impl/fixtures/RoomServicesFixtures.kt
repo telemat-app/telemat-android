@@ -26,6 +26,7 @@ import io.element.android.features.messages.impl.telemat.QuickReplies
 import io.element.android.features.messages.impl.telemat.SendUndo
 import io.element.android.features.messages.impl.telemat.TelematChat
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
+import io.element.android.libraries.androidutils.file.OutgoingFiles
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.eventformatter.test.FakeRoomLatestEventFormatter
@@ -97,6 +98,7 @@ internal fun TestScope.anAttachmentsSender(
         }
     },
     videoCompressionPresetSelector = VideoCompressionPresetSelector(),
+    outgoingFiles = OutgoingFiles(File(System.getProperty("java.io.tmpdir"))),
     snackbarDispatcher = snackbarDispatcher,
     dispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
     sessionCoroutineScope = this,

@@ -56,6 +56,8 @@ import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.filters.selection.FilterSelectionState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
+import io.element.android.features.home.impl.people.ScrollToShownPerson
+import io.element.android.features.home.impl.people.lightUpShownPerson
 import io.element.android.features.home.impl.roomlist.RoomListBanner
 import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContentStatePreviewParam
@@ -295,6 +297,7 @@ private fun RoomsViewList(
     val communities = remember(state.summaries, inlineSubspaces?.groups, state.showPinnedFavorites) {
         inlineSubspaces?.let { subspacePositions(state.summaries, it.groups, afterPinned = state.showPinnedFavorites) }.orEmpty()
     }
+    ScrollToShownPerson(rooms = state.summaries, listState = lazyListState, firstIndex = 1)
     // Pull down to refresh, like in Telegram: restarts the sync.
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
@@ -380,6 +383,7 @@ private fun RoomsViewList(
                     showPinned = state.showPinnedFavorites && room.isFavorite,
                     onClick = onRoomClick,
                     eventSink = eventSink,
+                    modifier = Modifier.lightUpShownPerson(room),
                 )
                 if (index != state.summaries.lastIndex) {
                     HorizontalDivider(modifier = Modifier.padding(start = roomDividerStartPadding))

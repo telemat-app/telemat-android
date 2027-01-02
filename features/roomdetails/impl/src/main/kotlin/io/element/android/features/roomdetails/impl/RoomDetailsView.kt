@@ -87,6 +87,7 @@ import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.getBestName
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.toText
@@ -588,7 +589,7 @@ private fun DmHeaderSection(
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             modifier = Modifier.niceClickable { onSubtitleClick(otherMember.userId.value) },
-            text = otherMember.userId.value,
+            text = otherMember.userId.shown,
             style = ElementTheme.typography.fontBodyLgRegular,
             color = ElementTheme.colors.textSecondary,
             textAlign = TextAlign.Center,

@@ -30,6 +30,7 @@ import io.element.android.features.messages.impl.roundvideo.RoundVideoProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.utils.FakeMentionSpanFormatter
 import io.element.android.features.messages.test.timeline.FakeTextPillificator
+import io.element.android.libraries.androidutils.file.OutgoingFiles
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.emoji.api.recentemojis.EmptyGetRecentEmojis
 import io.element.android.libraries.emoji.test.fakeEmojiPickerPresenterFactory
@@ -83,8 +84,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class MessageComposerPresenterSlashCommandTest {
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
     @get:Rule
     val warmUpRule = WarmUpRule()
 
@@ -290,6 +295,7 @@ class MessageComposerPresenterSlashCommandTest {
         composerAttachments: ComposerAttachments = someComposerAttachments(),
     ) = MessageComposerPresenter(
         navigator = navigator,
+        outgoingFiles = OutgoingFiles(temporaryFolder.root),
         sessionCoroutineScope = this,
         threadRoot = threadRoot,
         room = room,
@@ -301,6 +307,7 @@ class MessageComposerPresenterSlashCommandTest {
                 preProcessor = mediaPreProcessor,
                 room = room,
                 timelineMode = timelineMode,
+                outgoingFiles = OutgoingFiles(temporaryFolder.root),
                 mediaOptimizationConfigProvider = {
                     MediaOptimizationConfig(
                         compressImages = true,

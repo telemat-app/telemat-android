@@ -7,27 +7,23 @@
 
 package io.element.android.features.home.impl.inbox
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.element.android.compound.theme.ElementTheme
-import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.telemat.OwnAccount
 import io.element.android.libraries.matrix.ui.people.LetterBadge
 import io.element.android.libraries.matrix.ui.people.MessengerBadge
+import io.element.android.libraries.matrix.ui.people.OwnAccountBadge
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 
@@ -40,12 +36,12 @@ import kotlinx.collections.immutable.persistentMapOf
 @Immutable
 data class RoomInboxes(
     private val bridged: ImmutableMap<RoomId, Inbox.Network>,
-    private val accountNumbers: ImmutableMap<RoomId, Int> = persistentMapOf(),
+    private val accounts: ImmutableMap<RoomId, OwnAccount> = persistentMapOf(),
 ) {
     fun of(roomId: RoomId): Inbox = bridged[roomId] ?: Inbox.Matrix
 
-    /** Which of its messenger's accounts a room is of, from 1, when the messenger has several. */
-    fun accountNumber(roomId: RoomId): Int? = accountNumbers[roomId]
+    /** Which of the user's accounts a room is of, when its messenger has several. */
+    fun account(roomId: RoomId): OwnAccount? = accounts[roomId]
 }
 
 /** Null when there are no badges to show: no bridge is set up, or the list only has the rooms of one inbox. */
@@ -64,7 +60,7 @@ internal fun InboxBadgedAvatar(
 ) {
     val roomInboxes = LocalRoomInboxes.current
     val inbox = roomInboxes?.of(roomId)
-    val accountNumber = roomInboxes?.accountNumber(roomId)
+    val account = roomInboxes?.account(roomId)
     Box(modifier = modifier) {
         avatar()
         if (inbox != null) {
@@ -77,16 +73,13 @@ internal fun InboxBadgedAvatar(
                     .offset(x = 3.dp, y = 3.dp),
             )
             // Which account of the messenger, when it has several: the same person can be there twice.
-            if (accountNumber != null) {
-                Text(
-                    text = accountNumber.toString(),
-                    color = ElementTheme.colors.textOnSolidPrimary,
-                    style = TextStyle(fontSize = (size.value * 0.5f).sp, fontWeight = FontWeight.Bold),
+            if (account != null) {
+                OwnAccountBadge(
+                    account = account,
+                    size = size,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .offset(x = 3.dp - size + 2.dp, y = 3.dp)
-                        .background(ElementTheme.colors.bgActionPrimaryRest, CircleShape)
-                        .padding(horizontal = 4.dp),
+                        .offset(x = 3.dp - size + 4.dp, y = 3.dp),
                 )
             }
         }

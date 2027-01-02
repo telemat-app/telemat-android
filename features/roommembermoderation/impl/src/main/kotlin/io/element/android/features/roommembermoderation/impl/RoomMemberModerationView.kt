@@ -53,6 +53,7 @@ import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.ListItemStyle
 import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.getBestName
@@ -282,9 +283,9 @@ private fun RoomMemberActionsBottomSheet(
                 )
             }
             // Show user ID only if it's different from the display name
-            if (bestName != user.userId.value) {
+            if (bestName != user.userId.shown) {
                 Text(
-                    text = user.userId.value,
+                    text = user.userId.shown,
                     style = ElementTheme.typography.fontBodyMdRegular,
                     color = ElementTheme.colors.textSecondary,
                     maxLines = 1,

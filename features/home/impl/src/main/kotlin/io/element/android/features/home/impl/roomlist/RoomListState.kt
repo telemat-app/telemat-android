@@ -14,6 +14,7 @@ import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.inbox.InboxState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.people.SamePersonState
+import io.element.android.features.home.impl.people.ShownPerson
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
@@ -50,6 +51,8 @@ data class RoomListState(
     val archivedNotificationCount: Long = 0,
     /** The other chats that may be with the same person as one, to pick from. */
     val samePerson: SamePersonState? = null,
+    /** The person whose chats were just changed, for the list to show their row. */
+    val shownPerson: ShownPerson = ShownPerson(),
     /** Null in previews. */
     val accountSettings: AccountSettings? = null,
     val eventSink: (RoomListEvent) -> Unit,

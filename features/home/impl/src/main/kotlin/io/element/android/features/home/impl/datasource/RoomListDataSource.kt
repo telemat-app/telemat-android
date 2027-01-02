@@ -26,6 +26,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.roomlist.updateVisibleRange
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.libraries.matrix.api.MatrixClient
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -136,6 +137,8 @@ class RoomListDataSource(
             shown.map { room -> if (room.typing == typing[room.roomId]) room else room.copy(typing = typing[room.roomId]) }.toImmutableList()
         }
     }
+        // What changed may not be for the list, such as the favourites while they aren't pinned.
+        .distinctUntilChanged { old, new -> old === new }
 
     val loadingState = roomList.loadingState
 

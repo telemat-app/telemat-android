@@ -18,12 +18,14 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
+import io.element.android.libraries.matrix.api.telemat.OwnAccount
 import io.element.android.libraries.matrix.api.telemat.bridgeOf
 import io.element.android.libraries.matrix.ui.people.PersonChat
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** The chats with the chat's person on all their messengers, to change between them. */
 @SingleIn(RoomScope::class)
@@ -36,6 +38,9 @@ class PersonChats(
 ) {
     val roomId = room.roomId
     val network: String? get() = bridgeOf(room.info().creators)?.second
+
+    /** Which of the user's accounts on the messenger the chat is from, when there are several. */
+    val account: Flow<OwnAccount?> = client.telemat.ownAccounts.map { it[room.roomId] }.distinctUntilChanged()
 
     val isChoosing = MutableStateFlow(false)
 

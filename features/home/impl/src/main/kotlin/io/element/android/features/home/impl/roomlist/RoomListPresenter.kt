@@ -44,6 +44,7 @@ import io.element.android.features.home.impl.inbox.SubspaceGroup
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.people.PeopleRows
 import io.element.android.features.home.impl.people.SamePersonState
+import io.element.android.features.home.impl.people.ShownPerson
 import io.element.android.features.home.impl.people.byPerson
 import io.element.android.features.home.impl.people.samePersonState
 import io.element.android.features.home.impl.people.ungroupedRange
@@ -274,6 +275,7 @@ class RoomListPresenter(
         LaunchedEffect(Unit) {
             inboxDataSource.allRoomsFlow.collect { allRooms.set(it) }
         }
+        val shownPerson = remember { ShownPerson() }
         var samePerson by remember { mutableStateOf<SamePersonState?>(null) }
 
         fun handleEvent(event: RoomListEvent) {
@@ -300,12 +302,13 @@ class RoomListPresenter(
                         .showUndoable(if (event.name == null) "It has its name again" else "It's “${event.name}” now")
                 }
                 RoomListEvent.HideSamePerson -> samePerson = null
-                is RoomListEvent.JoinChats -> {
+                is RoomListEvent.SetPersonChats -> {
                     samePerson = null
-                    undoScope.launch { client.telemat.people.join(event.roomId, event.other).showUndoable("Together in one row now") }
-                }
-                is RoomListEvent.SeparateChats -> undoScope.launch {
-                    client.telemat.people.separate(event.roomId).showUndoable("Each chat has its own row now")
+                    undoScope.launch {
+                        client.telemat.people.setChats(event.roomId, event.chats)
+                            .onSuccess { shownPerson.roomId = event.roomId }
+                            .showUndoable(if (event.chats.size > 1) "${event.chats.size} chats in one row now" else "Each chat has its own row now")
+                    }
                 }
                 RoomListEvent.DismissRequestVerificationPrompt -> securityBannerDismissed = true
                 RoomListEvent.DismissBanner -> securityBannerDismissed = true
@@ -522,6 +525,7 @@ class RoomListPresenter(
                 room.info.numUnreadNotifications.coerceAtLeast(if (room.info.isMarkedUnread) 1 else 0)
             },
             samePerson = samePerson,
+            shownPerson = shownPerson,
             accountSettings = client.telemat.settings,
             eventSink = ::handleEvent,
         )
@@ -726,7 +730,7 @@ class RoomListPresenter(
             roomName = event.roomSummary.name,
             isDm = event.roomSummary.isDm,
             isFavorite = event.roomSummary.isFavorite,
-            hasNewContent = event.roomSummary.hasNewContent,
+            hasNewContent = event.roomSummary.hasNewContent || event.roomSummary.personChats.any { it.hasNewContent },
             isArchived = event.roomSummary.isLowPriority,
             chatIds = chatIds.toImmutableList(),
             isOneToOne = chats.any { it.info.isOneToOne },

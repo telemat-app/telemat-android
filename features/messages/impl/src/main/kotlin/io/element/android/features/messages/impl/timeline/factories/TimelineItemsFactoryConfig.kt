@@ -8,6 +8,8 @@
 
 package io.element.android.features.messages.impl.timeline.factories
 
+import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
+
 /**
  * Some data used to configure the creation of timeline items.
  * @param computeReadReceipts when false, read receipts will be empty.
@@ -18,4 +20,6 @@ data class TimelineItemsFactoryConfig(
     val computeReactions: Boolean,
     // WhatsApp groups photos sent one after another, not only albums: so does the timeline.
     val isWhatsApp: Boolean = false,
+    // What isn't shown of the timeline, e.g. what the chat's bridge did.
+    val shownItems: (List<MatrixTimelineItem>) -> List<MatrixTimelineItem> = { it },
 )

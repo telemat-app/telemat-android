@@ -76,6 +76,7 @@ import io.element.android.features.home.impl.inbox.LocalRoomInboxes
 import io.element.android.features.home.impl.inbox.SubspaceFilters
 import io.element.android.features.home.impl.inbox.title
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.people.LocalShownPerson
 import io.element.android.features.home.impl.people.SamePersonDialog
 import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContextMenu
@@ -197,7 +198,10 @@ fun HomeView(
 
         leaveRoomView()
 
-        CompositionLocalProvider(LocalAllRoomInboxes provides state.inboxState?.roomInboxes) {
+        CompositionLocalProvider(
+            LocalAllRoomInboxes provides state.inboxState?.roomInboxes,
+            LocalShownPerson provides state.shownPerson,
+        ) {
             HomeScaffold(
                 state = homeState,
                 onSetUpRecoveryClick = onSetUpRecoveryClick,
@@ -269,7 +273,7 @@ private fun HomeScaffold(
     state.roomListState.samePerson?.let { samePerson ->
         SamePersonDialog(
             state = samePerson,
-            onPick = { other -> state.roomListState.eventSink(RoomListEvent.JoinChats(samePerson.roomId, other)) },
+            onDone = { chats -> state.roomListState.eventSink(RoomListEvent.SetPersonChats(samePerson.roomId, chats)) },
             onDismiss = { state.roomListState.eventSink(RoomListEvent.HideSamePerson) },
         )
     }

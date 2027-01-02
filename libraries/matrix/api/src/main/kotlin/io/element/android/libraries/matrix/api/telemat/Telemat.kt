@@ -11,6 +11,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -28,5 +29,8 @@ class Telemat(
         val names = values.chatNames
         names + names.flatMap { (roomId, name) -> groups[roomId].orEmpty().filter { it !in names }.map { it to name } }
     }.distinctUntilChanged()
+
+    /** Which of the user's accounts each chat is from, on the messengers where there are several. */
+    val ownAccounts = MutableStateFlow<Map<RoomId, OwnAccount>>(emptyMap())
     val reminders = Reminders(AccountDataDocument("app.telemat.reminders", store, scope), rooms, scope)
 }

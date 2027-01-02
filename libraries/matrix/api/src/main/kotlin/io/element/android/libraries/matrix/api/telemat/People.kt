@@ -73,27 +73,10 @@ class People internal constructor(
     /** The chats with the chat's person, itself among them. */
     fun chatsOf(roomId: RoomId): List<RoomId> = groups.value[roomId] ?: listOf(roomId)
 
-    /** The two chats, and the others with their people, are with the same person. Gives a way back. */
-    suspend fun join(a: RoomId, b: RoomId): Result<suspend () -> Result<Unit>> {
-        val together = (chatsOf(a) + chatsOf(b)).map { it.value }.distinct()
-        return change { before ->
-            StoredPeople(
-                people = before.people.filterNot { person -> person.any { it in together } } + listOf(together),
-                separate = before.separate.filterNot { (x, y) -> x in together && y in together },
-            )
-        }
-    }
-
-    /** The chats with the chat's person are with different people. Gives a way back. */
-    suspend fun separate(roomId: RoomId): Result<suspend () -> Result<Unit>> {
-        val ids = chatsOf(roomId).map { it.value }
-        val pairs = ids.flatMapIndexed { i, a -> ids.drop(i + 1).map { b -> a to b } }
-        return change { before ->
-            StoredPeople(
-                people = before.people.filterNot { person -> person.any { it in ids } },
-                separate = before.separate + pairs,
-            )
-        }
+    /** The chat's person has these chats and no others; those it had before are each on their own. Gives a way back. */
+    suspend fun setChats(roomId: RoomId, chats: Collection<RoomId>): Result<suspend () -> Result<Unit>> {
+        val had = chatsOf(roomId).map { it.value }
+        return change { it.withChats(had, now = listOf(roomId.value) + chats.map { chat -> chat.value }) }
     }
 
     private suspend fun change(edit: (StoredPeople) -> StoredPeople): Result<suspend () -> Result<Unit>> {
@@ -103,6 +86,19 @@ class People internal constructor(
             content.with(edit(before))
         }.map { { document.change { it.with(before) } } }
     }
+}
+
+/** What's stored once the chats in [now] are with one person, and those of [had] that aren't are with others. */
+internal fun StoredPeople.withChats(had: List<String>, now: List<String>): StoredPeople {
+    val together = now.distinct()
+    val apart = had.filterNot { it in together }
+    val changed = (together + apart).toSet()
+    return StoredPeople(
+        // Chats left since stay out; the rest are told by hand, so a changed phone number doesn't take them apart.
+        people = people.filterNot { person -> person.any { it in changed } } + listOf(together).filter { it.size > 1 },
+        separate = separate.filterNot { (a, b) -> a in changed && b in changed } +
+            apart.flatMapIndexed { i, a -> (together + apart.drop(i + 1)).map { b -> a to b } },
+    )
 }
 
 private fun RoomInfo.phone(): String? = topic
@@ -142,6 +138,3 @@ private fun JsonObject.with(stored: StoredPeople) = JsonObject(
         "separate" to JsonArray(stored.separate.map { (a, b) -> listOf(a, b).toJson() }),
     )
 )
-
-/** A name to compare people by: its words in any order, without what isn't a letter or number. */
-fun personNameKey(name: String): String = Regex("[\\p{L}\\p{N}]+").findAll(name.lowercase()).map { it.value }.sorted().joinToString(" ")

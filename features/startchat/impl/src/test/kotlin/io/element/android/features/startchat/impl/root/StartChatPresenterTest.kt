@@ -22,7 +22,10 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_ROOM_ID
+import io.element.android.libraries.matrix.test.FakeHomeserverTokens
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.core.aBuildMeta
+import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
 import io.element.android.libraries.usersearch.test.FakeUserRepository
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.lambda.any
@@ -164,5 +167,8 @@ internal fun createStartChatPresenter(
         userListDataStore = UserListDataStore(),
         startDMAction = startDMAction,
         buildMeta = aBuildMeta(),
+        client = FakeMatrixClient(),
+        sessionStore = InMemorySessionStore(),
+        homeserverTokens = FakeHomeserverTokens(),
     )
 }

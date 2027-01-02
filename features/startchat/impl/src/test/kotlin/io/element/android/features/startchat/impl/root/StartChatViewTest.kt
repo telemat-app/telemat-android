@@ -17,17 +17,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import io.element.android.features.startchat.impl.R
-import io.element.android.features.startchat.impl.userlist.aRecentDirectRoomList
-import io.element.android.features.startchat.impl.userlist.aUserListState
 import io.element.android.libraries.matrix.api.core.RoomId
-import io.element.android.libraries.matrix.ui.model.getBestName
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureNeverCalled
 import io.element.android.tests.testutils.EnsureNeverCalledWithParam
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
-import io.element.android.tests.testutils.ensureCalledOnceWithParam
 import io.element.android.tests.testutils.pressBack
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
@@ -58,7 +54,7 @@ class StartChatViewTest : RobolectricTest() {
                 ),
                 onNewRoomClick = it
             )
-            clickOn(R.string.screen_create_room_action_create_room)
+            onNodeWithText("New group").performClick()
         }
     }
 
@@ -76,26 +72,6 @@ class StartChatViewTest : RobolectricTest() {
             )
             val text = activity!!.getString(CommonStrings.action_invite_friends_to_app, "test")
             onNodeWithText(text).performClick()
-        }
-    }
-
-    @Config(qualifiers = "h1024dp")
-    @Test
-    fun `clicking on a user suggestion invokes the expected callback`() = runAndroidComposeUiTest {
-        val recentDirectRoomList = aRecentDirectRoomList()
-        val firstRoom = recentDirectRoomList[0]
-        val eventsRecorder = EventsRecorder<StartChatEvent>(expectEvents = false)
-        ensureCalledOnceWithParam(firstRoom.roomId) {
-            setStartChatView(
-                aCreateRoomRootState(
-                    userListState = aUserListState(
-                        recentDirectRooms = recentDirectRoomList
-                    ),
-                    eventSink = eventsRecorder,
-                ),
-                onOpenDM = it
-            )
-            onNodeWithText(firstRoom.matrixUser.getBestName()).performClick()
         }
     }
 

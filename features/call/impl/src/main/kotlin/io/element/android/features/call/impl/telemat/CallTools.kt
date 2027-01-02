@@ -23,6 +23,7 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.telemat.AccountSettingsValues
 import io.element.android.libraries.matrix.api.telemat.CallRecordingSetting
 import io.element.android.libraries.matrix.api.telemat.TRANSCRIPTION_LANGUAGES
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.mediaupload.api.MediaSenderRoomFactory
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import kotlinx.coroutines.CoroutineScope
@@ -208,7 +209,7 @@ class CallTools(
             }
             "call-invite" -> scope.launch {
                 val other = room?.takeIf { it.isDm() }?.getDirectRoomMember()
-                requestChannel.trySend(CallRequest.Invite(other?.let { it.displayName ?: it.userId.value }))
+                requestChannel.trySend(CallRequest.Invite(other?.let { it.displayName ?: it.userId.shown }))
             }
             "call-screen" -> requestChannel.trySend(if (message.optString("event") == "start") CallRequest.StartScreenShare else CallRequest.StopScreenShare)
         }

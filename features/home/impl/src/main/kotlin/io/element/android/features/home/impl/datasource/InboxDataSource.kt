@@ -27,6 +27,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.telemat.NETWORKS
+import io.element.android.libraries.matrix.api.telemat.OwnAccount
 import io.element.android.libraries.matrix.api.timeline.item.event.RoomMembershipContent
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.collections.immutable.toImmutableMap
@@ -214,12 +215,12 @@ class InboxDataSource(
         }
         .distinctUntilChanged()
 
-    /** How each account is told apart, its @username, by its space: from the bridges, when there are several. */
+    /** How each account is told apart, by its @username and photo, by its space: from the bridges, when there are several. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val handlesFlow: Flow<Map<RoomId, String>> = spaceRoomsFlow
+    private val profilesFlow: Flow<Map<RoomId, BridgeLogin>> = spaceRoomsFlow
         .map { rooms -> rooms.accounts.isNotEmpty() }
         .distinctUntilChanged()
-        .mapLatest { hasAccounts -> if (hasAccounts) fetchHandles() else emptyMap() }
+        .mapLatest { hasAccounts -> if (hasAccounts) fetchProfiles() else emptyMap() }
         .onStart { emit(emptyMap()) }
 
     private val accountsRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -253,21 +254,21 @@ class InboxDataSource(
         BridgeAccounts(access, logins)
     }
 
-    private suspend fun fetchHandles(): Map<RoomId, String> {
+    private suspend fun fetchProfiles(): Map<RoomId, BridgeLogin> {
         val session = sessionStore.getSession(sessionId.value) ?: return emptyMap()
         val api = BridgeApi(BridgeAccess(session.homeserverUrl, sessionId, homeserverTokens))
         return NETWORKS.flatMap { (bridge, _) -> runCatching { api.logins(bridge) }.getOrDefault(emptyList()) }
-            .mapNotNull { login -> login.spaceRoom?.let { space -> login.handle?.let { RoomId(space) to it } } }
+            .mapNotNull { login -> login.spaceRoom?.let { space -> RoomId(space) to login } }
             .toMap()
     }
 
     private val loadedInboxesFlow: Flow<Inboxes> = combine(
         spaceRoomsFlow,
         allRoomList.summaries,
-        handlesFlow,
+        profilesFlow,
         client.telemat.people.groups,
         client.telemat.settings.calm.map { it.isFocused }.distinctUntilChanged(),
-    ) { spaceRooms, rooms, handles, people, isFocused ->
+    ) { spaceRooms, rooms, profiles, people, isFocused ->
         fun List<RoomSummary>.countUnread(isInInbox: (RoomId) -> Boolean) = countUnread(people, isInInbox)
         if (rooms.isEmpty()) return@combine Inboxes.NONE.copy(isLoading = true)
         // The chats with the bridges' bots have a tab of their own, like the Bots space on the web, and leave the others.
@@ -302,6 +303,15 @@ class InboxDataSource(
             val inSubspaces = tabSubspaces[inbox]?.flatMap { it.roomIds }?.toSet() ?: return this
             return RoomListFilter.Identifiers(values.filterNot { it in inSubspaces })
         }
+        fun ownAccount(index: Int, account: AccountSpace) =
+            OwnAccount(number = index + 1, photo = profiles[account.spaceId]?.avatar, handle = profiles[account.spaceId]?.handle)
+        val ownAccounts = spaceRooms.accounts.values
+            .flatMap { accounts ->
+                accounts.flatMapIndexed { index, account -> account.roomIds.map { it to ownAccount(index, account) } }
+            }
+            .toMap()
+        // For the open chat, which says which account it's from.
+        client.telemat.ownAccounts.value = ownAccounts
         Inboxes(
             summaries = buildList {
                 add(InboxSummary(Inbox.All, chatRooms.countUnread { true }))
@@ -345,18 +355,15 @@ class InboxDataSource(
                     .flatMap { network -> bridgedRoomIds.getValue(network).map { it to Inbox.Network(network) } }
                     .toMap()
                     .toImmutableMap(),
-                accountNumbers = spaceRooms.accounts.values
-                    .flatMap { accounts -> accounts.flatMapIndexed { index, account -> account.roomIds.map { it to index + 1 } } }
-                    .toMap()
-                    .toImmutableMap(),
+                accounts = ownAccounts.toImmutableMap(),
             ),
             accounts = spaceRooms.accounts.mapValues { (network, accounts) ->
                 accounts.mapIndexed { index, account ->
                     InboxSummary(
                         inbox = Inbox.Account(network, account.spaceId.value),
                         unreadChats = chatRooms.countUnread { it in account.roomIds },
-                        label = handles[account.spaceId] ?: account.name.ifEmpty { "Account ${index + 1}" },
-                        accountNumber = index + 1,
+                        label = profiles[account.spaceId]?.handle ?: account.name.ifEmpty { "Account ${index + 1}" },
+                        account = ownAccount(index, account),
                     )
                 }
             },

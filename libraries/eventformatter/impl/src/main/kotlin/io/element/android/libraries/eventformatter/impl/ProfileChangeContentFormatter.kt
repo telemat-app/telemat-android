@@ -10,6 +10,7 @@ package io.element.android.libraries.eventformatter.impl
 
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileChangeContent
 import io.element.android.services.toolbox.api.strings.StringProvider
 
@@ -41,19 +42,19 @@ class ProfileChangeContentFormatter(
                     if (senderIsYou) {
                         sp.getString(R.string.state_event_display_name_changed_from_by_you, prevDisplayName, displayName)
                     } else {
-                        sp.getString(R.string.state_event_display_name_changed_from, senderId.value, prevDisplayName, displayName)
+                        sp.getString(R.string.state_event_display_name_changed_from, senderId.shown, prevDisplayName, displayName)
                     }
                 } else if (displayName != null) {
                     if (senderIsYou) {
                         sp.getString(R.string.state_event_display_name_set_by_you, displayName)
                     } else {
-                        sp.getString(R.string.state_event_display_name_set, senderId.value, displayName)
+                        sp.getString(R.string.state_event_display_name_set, senderId.shown, displayName)
                     }
                 } else {
                     if (senderIsYou) {
                         sp.getString(R.string.state_event_display_name_removed_by_you, prevDisplayName)
                     } else {
-                        sp.getString(R.string.state_event_display_name_removed, senderId.value, prevDisplayName)
+                        sp.getString(R.string.state_event_display_name_removed, senderId.shown, prevDisplayName)
                     }
                 }
             }

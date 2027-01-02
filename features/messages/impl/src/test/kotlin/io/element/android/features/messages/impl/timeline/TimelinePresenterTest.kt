@@ -2033,12 +2033,14 @@ class TimelinePresenterTest {
         canRedactOther: Boolean = false,
         canRedactOwn: Boolean = true,
         canSendMessage: Boolean = true,
+        canSendEncryptedMessage: Boolean = false,
         canSendReaction: Boolean = true,
         canPinUnpin: Boolean = false,
     ) = FakeRoomPermissions(
         canSendMessage = { type ->
             when (type) {
                 MessageEventType.RoomMessage -> canSendMessage
+                MessageEventType.RoomEncrypted -> canSendEncryptedMessage
                 MessageEventType.Reaction -> canSendReaction
                 else -> lambdaError()
             }
@@ -2068,6 +2070,7 @@ class TimelinePresenterTest {
             initialState = mapOf(
                 FeatureFlags.NewTimelineEventRenderer.key to false,
                 FeatureFlags.TimelineAnimations.key to false,
+                FeatureFlags.JumpToUnread.key to false,
             )
         ),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),

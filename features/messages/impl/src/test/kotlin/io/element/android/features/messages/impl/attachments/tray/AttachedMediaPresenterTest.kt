@@ -17,6 +17,8 @@ import io.element.android.features.messages.impl.attachments.video.MediaOptimiza
 import io.element.android.features.messages.impl.attachments.video.MediaOptimizationSelectorState
 import io.element.android.features.messages.impl.fixtures.someComposerAttachments
 import io.element.android.features.messages.test.attachments.video.FakeMediaOptimizationSelectorPresenterFactory
+import io.element.android.libraries.androidutils.file.OutgoingFiles
+import io.element.android.libraries.androidutils.file.TempDirectory
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
@@ -84,9 +86,10 @@ class AttachedMediaPresenterTest {
         id = item.id,
         onDoneListener = { onDone() },
         attachments = attachments,
+        outgoingFiles = OutgoingFiles(File(System.getProperty("java.io.tmpdir"))),
         attachmentImageEditor = object : AttachmentImageEditor {
             override suspend fun canEdit(localMedia: LocalMedia) = true
-            override suspend fun exportEdits(localMedia: LocalMedia, edits: AttachmentImageEdits) =
+            override suspend fun exportEdits(localMedia: LocalMedia, edits: AttachmentImageEdits, into: TempDirectory) =
                 Result.success(EditedLocalMedia(edited, File("edited.jpeg")))
         },
         mediaOptimizationSelectorPresenterFactory = FakeMediaOptimizationSelectorPresenterFactory {

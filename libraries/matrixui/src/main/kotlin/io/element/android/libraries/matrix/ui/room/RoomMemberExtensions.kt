@@ -9,6 +9,7 @@
 package io.element.android.libraries.matrix.ui.room
 
 import io.element.android.libraries.matrix.api.room.RoomMember
+import io.element.android.libraries.matrix.api.telemat.shown
 
 /**
  * Returns the name value to use when sorting room members.
@@ -17,5 +18,5 @@ import io.element.android.libraries.matrix.api.room.RoomMember
  * Otherwise, the user ID is returned without the initial "@".
  */
 fun RoomMember.sortingName(): String {
-    return displayName?.takeIf { it.isNotEmpty() } ?: userId.value.drop(1)
+    return displayName?.takeIf { it.isNotEmpty() } ?: userId.shown.removePrefix("@")
 }

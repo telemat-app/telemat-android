@@ -40,7 +40,7 @@ class FakeBaseRoom(
     override val sessionId: SessionId = A_SESSION_ID,
     override val roomId: RoomId = A_ROOM_ID,
     initialRoomInfo: RoomInfo = aRoomInfo(),
-    private val roomPermissions: RoomPermissions = FakeRoomPermissions(),
+    private var roomPermissions: RoomPermissions = FakeRoomPermissions(),
     override val roomCoroutineScope: CoroutineScope = TestScope(),
     private var roomPermalinkResult: () -> Result<String> = { lambdaError() },
     private var eventPermalinkResult: (EventId) -> Result<String> = { lambdaError() },
@@ -57,7 +57,7 @@ class FakeBaseRoom(
     private val powerLevelsResult: () -> Result<RoomPowerLevelsValues> = { lambdaError() },
     private val leaveRoomLambda: () -> Result<Unit> = { lambdaError() },
     private var updateMembersResult: () -> Unit = { lambdaError() },
-    private val getMembersResult: (Int) -> Result<List<RoomMember>> = { lambdaError() },
+    private val getMembersResult: (Int) -> Result<List<RoomMember>> = { Result.success(emptyList()) },
     private val getDirectRoomMemberResult: () -> RoomMember? = { null },
     private val saveComposerDraftLambda: (ComposerDraft) -> Result<Unit> = { _: ComposerDraft -> Result.success(Unit) },
     private val loadComposerDraftLambda: () -> Result<ComposerDraft?> = { Result.success<ComposerDraft?>(null) },
@@ -74,6 +74,17 @@ class FakeBaseRoom(
 
     fun givenRoomInfo(roomInfo: RoomInfo) {
         _roomInfoFlow.tryEmit(roomInfo)
+    }
+
+    private val _powerLevelsUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val powerLevelsUpdates: Flow<Unit> = _powerLevelsUpdates
+
+    /**
+     * Change the permissions returned by [roomPermissions], and notify that the power levels state event has been updated.
+     */
+    fun givenRoomPermissions(roomPermissions: RoomPermissions) {
+        this.roomPermissions = roomPermissions
+        _powerLevelsUpdates.tryEmit(Unit)
     }
 
     private val declineCallFlowMap: MutableMap<EventId, MutableSharedFlow<UserId>> = mutableMapOf()

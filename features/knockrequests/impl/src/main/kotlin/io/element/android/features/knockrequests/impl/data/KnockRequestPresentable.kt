@@ -13,6 +13,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.telemat.shown
 
 @Immutable
 interface KnockRequestPresentable {
@@ -24,7 +25,7 @@ interface KnockRequestPresentable {
     val formattedDate: String?
 
     fun getAvatarData(size: AvatarSize) = AvatarData(
-        id = userId.value,
+        id = userId.shown,
         name = displayName,
         url = avatarUrl,
         size = size,

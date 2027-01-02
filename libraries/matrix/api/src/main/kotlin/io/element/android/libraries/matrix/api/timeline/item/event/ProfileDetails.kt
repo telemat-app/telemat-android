@@ -10,6 +10,8 @@ package io.element.android.libraries.matrix.api.timeline.item.event
 
 import androidx.compose.runtime.Immutable
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.telemat.shown
+import io.element.android.libraries.matrix.api.telemat.tellsApart
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.api.user.MatrixUser
 
@@ -40,13 +42,13 @@ sealed interface ProfileDetails {
 fun ProfileDetails.getDisambiguatedDisplayName(userId: UserId): String {
     return when (this) {
         is ProfileDetails.Ready -> when {
-            displayName == null -> userId.value
-            displayNameAmbiguous -> "$displayName ($userId)"
+            displayName == null -> userId.shown
+            displayNameAmbiguous && userId.tellsApart -> "$displayName (${userId.shown})"
             else -> displayName
         }
         ProfileDetails.Unavailable,
         ProfileDetails.Pending,
-        is ProfileDetails.Error -> userId.value
+        is ProfileDetails.Error -> userId.shown
     }
 }
 

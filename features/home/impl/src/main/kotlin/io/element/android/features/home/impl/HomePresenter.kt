@@ -136,9 +136,11 @@ class HomePresenter(
         // Moves on when the next reminder is due.
         val now by produceState(System.currentTimeMillis(), reminders) {
             while (true) {
-                value = System.currentTimeMillis()
-                val next = reminders.all.mapNotNull { it.at }.filter { it > value }.minOrNull() ?: break
-                delay(next - value)
+                val time = System.currentTimeMillis()
+                // Only when one was due meanwhile, or the screen would be drawn again for nothing.
+                if (reminders.all.any { it.at in value..time }) value = time
+                val next = reminders.all.mapNotNull { it.at }.filter { it > time }.minOrNull() ?: break
+                delay(next - time)
             }
         }
         val laterRooms = remember(scheduledMessages, reminders) {

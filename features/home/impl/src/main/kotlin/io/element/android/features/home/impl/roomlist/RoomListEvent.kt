@@ -49,13 +49,10 @@ sealed interface RoomListEvent {
     /** Asks which other chat is with the same person. */
     data class PickSamePerson(val roomId: RoomId) : ContextMenuEvent
 
-    /** The chats that share a row get one each. */
-    data class SeparateChats(val roomId: RoomId) : ContextMenuEvent
-
     /** The chats get the user's own name, or with null, theirs again. */
     data class SetChatName(val roomIds: List<RoomId>, val name: String?) : RoomListEvent
     data object HideSamePerson : RoomListEvent
 
-    /** The two chats are with the same person, so they share a row. */
-    data class JoinChats(val roomId: RoomId, val other: RoomId) : RoomListEvent
+    /** The chat's person has these chats, which share a row, and no others. */
+    data class SetPersonChats(val roomId: RoomId, val chats: Set<RoomId>) : RoomListEvent
 }

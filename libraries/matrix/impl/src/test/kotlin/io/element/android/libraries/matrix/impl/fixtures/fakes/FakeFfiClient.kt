@@ -66,7 +66,7 @@ class FakeFfiClient(
     private val getStoreSizesResult: () -> StoreSizes = { lambdaError() },
     private val createRoomResult: (CreateRoomParameters) -> String = { lambdaError() },
     private val homeserverCapabilities: HomeserverCapabilities = FakeFfiHomeserverCapabilities(),
-    private val accountDataResult: (String) -> String? = { lambdaError() },
+    private val accountDataResult: (String) -> String? = { null },
     private val setAccountDataResult: (String, String) -> Unit = { _, _ -> lambdaError() },
     private val isUserStatusSupportedResult: () -> Boolean = { false },
     private val isProfilesSlidingSyncExtensionSupportedResult: () -> Boolean = { false },

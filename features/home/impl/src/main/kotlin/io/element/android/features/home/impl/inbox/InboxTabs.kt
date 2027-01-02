@@ -35,7 +35,9 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.matrix.api.telemat.OwnAccount
 import io.element.android.libraries.matrix.ui.calm.LocalCalm
+import io.element.android.libraries.matrix.ui.people.OwnAccountBadge
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.features.home.impl.R
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
@@ -142,7 +144,7 @@ private fun InboxTab(
 
 /**
  * The accounts of the selected messenger when it has several, under the tabs: all of them, or one, each with its
- * number, the one on the badges of its chats.
+ * photo, the one on the badges of its chats.
  */
 @Composable
 internal fun InboxAccounts(
@@ -159,7 +161,8 @@ internal fun InboxAccounts(
         state.accounts.forEach { summary ->
             item(key = summary.inbox.key) {
                 AccountChip(
-                    label = "${summary.accountNumber} · ${summary.label.orEmpty()}",
+                    label = summary.label.orEmpty(),
+                    account = summary.account,
                     unread = summary.unreadChats,
                     isSelected = state.selected == summary.inbox,
                     onClick = { onSelectInbox(summary.inbox) },
@@ -170,7 +173,7 @@ internal fun InboxAccounts(
 }
 
 @Composable
-private fun AccountChip(label: String, isSelected: Boolean, onClick: () -> Unit, unread: Int = 0) {
+private fun AccountChip(label: String, isSelected: Boolean, onClick: () -> Unit, unread: Int = 0, account: OwnAccount? = null) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
@@ -180,6 +183,7 @@ private fun AccountChip(label: String, isSelected: Boolean, onClick: () -> Unit,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        account?.let { OwnAccountBadge(account = it, size = 20.dp) }
         Text(
             text = label,
             style = ElementTheme.typography.fontBodySmMedium,

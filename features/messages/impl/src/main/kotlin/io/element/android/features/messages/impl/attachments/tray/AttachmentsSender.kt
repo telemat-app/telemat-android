@@ -14,6 +14,7 @@ import io.element.android.features.messages.impl.attachments.preview.isImageAtta
 import io.element.android.features.messages.impl.attachments.video.VideoCompressionPresetSelector
 import io.element.android.features.messages.impl.attachments.video.VideoMetadataExtractor
 import io.element.android.features.messages.impl.attachments.video.VideoUploadEstimation
+import io.element.android.libraries.androidutils.file.OutgoingFiles
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.flatMap
@@ -88,6 +89,7 @@ class AttachmentsSender(
     private val maxUploadSizeProvider: MaxUploadSizeProvider,
     private val videoMetadataExtractorFactory: VideoMetadataExtractor.Factory,
     private val videoCompressionPresetSelector: VideoCompressionPresetSelector,
+    private val outgoingFiles: OutgoingFiles,
     private val snackbarDispatcher: SnackbarDispatcher,
     private val dispatchers: CoroutineDispatchers,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
@@ -226,7 +228,12 @@ class AttachmentsSender(
             val maxSize = maxUploadSizeProvider.getMaxUploadSize().getOrNull() ?: Long.MAX_VALUE
             val isCompressed = localMedia.info.isImageAttachment() || localMedia.info.mimeType.isMimeTypeVideo()
             if (!isCompressed && (localMedia.info.fileSize ?: 0L) > maxSize) throw TooLarge()
-            val prepared = mediaSender.preProcessMedia(localMedia.uri, localMedia.info.mimeType, configOf(item, maxSize)).getOrThrow().moved()
+            val directory = outgoingFiles.newDirectory()
+            val processed = mediaSender.preProcessMedia(localMedia.uri, localMedia.info.mimeType, directory, configOf(item, maxSize))
+                .onFailure { directory.delete() }
+                .getOrThrow()
+            val prepared = processed.moved()
+            if (prepared.file != processed.file) directory.delete()
             if (prepared.file.length() > maxSize) {
                 prepared.allFiles().forEach(::deletePrepared)
                 throw TooLarge()

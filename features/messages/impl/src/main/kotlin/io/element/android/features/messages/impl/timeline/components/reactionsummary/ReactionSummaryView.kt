@@ -71,6 +71,7 @@ import io.element.android.libraries.designsystem.theme.components.ModalBottomShe
 import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
@@ -151,8 +152,8 @@ private fun ReactionSummaryViewContent(
                     val user = sender.user ?: MatrixUser(userId = sender.senderId)
                     SenderRow(
                         avatarData = user.getAvatarData(AvatarSize.UserListItem),
-                        name = user.displayName ?: user.userId.value,
-                        userId = user.userId.value,
+                        name = user.displayName ?: user.userId.shown,
+                        userId = user.userId.shown,
                         sentTime = sender.sentTime
                     )
                 }

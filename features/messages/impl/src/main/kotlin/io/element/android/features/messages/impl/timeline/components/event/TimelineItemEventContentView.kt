@@ -72,6 +72,8 @@ import io.element.android.libraries.htmlrenderer.api.ui.HtmlMessageContent
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.InvalidContentView
+import io.element.android.libraries.matrix.api.telemat.SharedPost
+import io.element.android.libraries.matrix.api.telemat.parseSharedPost
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NotFoundContentView
 import io.element.android.libraries.matrix.ui.media.contentvalidation.collectOverallState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.rememberEventContentValidationState
@@ -125,6 +127,12 @@ fun TimelineItemEventContentView(
             onContentLayoutChange
         }
     }
+
+    // Telemat: a reel or a post shared on Instagram is a card that opens it, rather than a photo with a link for a caption.
+    val sharedPost = remember(caption) {
+        caption?.takeIf { content is TimelineItemImageContent || content is TimelineItemVideoContent }?.let(::parseSharedPost)
+    }
+    val openSharedPost = sharedPost?.let { { onLinkClick(Link(it.url)) } }
 
     val displayInvalidContent = overallValidationState.isInvalid() && !needsContentValidationPerItem
     val displayContentNotFound = overallValidationState.hasUnrecoverableError() && !needsContentValidationPerItem
@@ -186,15 +194,16 @@ fun TimelineItemEventContentView(
                         onStopLiveLocationClick = { eventSink(TimelineEvent.StopLiveLocationShare) },
                     )
                 }
-                is TimelineItemImageContent -> {
+                is TimelineItemImageContent -> Box {
                     TimelineItemImageView(
                         content = content,
                         hideMediaContent = hideMediaContent,
-                        onContentClick = onContentClick,
+                        onContentClick = openSharedPost ?: onContentClick,
                         onLongClick = onLongClick,
                         onShowContentClick = onShowContentClick,
                         contentValidationState = contentValidationState,
                     )
+                    if (sharedPost?.kind == SharedPost.Kind.Reel || sharedPost?.kind == SharedPost.Kind.Video) SharedPostPlay()
                 }
                 is TimelineItemStickerContent -> {
                     TimelineItemStickerView(
@@ -328,7 +337,14 @@ fun TimelineItemEventContentView(
                     TimelineItemUnknownContent -> PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 }
             }
-            CaptionView(
+            if (sharedPost != null && openSharedPost != null) {
+                SharedPostInfo(
+                    post = sharedPost,
+                    onClick = openSharedPost,
+                    onContentLayoutChange = onContentLayoutChange,
+                    modifier = Modifier.padding(padding),
+                )
+            } else CaptionView(
                 modifier = Modifier.padding(padding),
                 caption = caption,
                 formattedCaption = content.formattedCaptionOrNull(),

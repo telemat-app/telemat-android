@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.crypto.sendfailure
 
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
 
 @Inject
@@ -28,7 +29,7 @@ class VerifiedUserSendFailureFactory(
                     if (userId == room.sessionId) {
                         VerifiedUserSendFailure.UnsignedDevice.FromYou
                     } else {
-                        val displayName = room.userDisplayName(userId).getOrNull() ?: userId.value
+                        val displayName = room.userDisplayName(userId).getOrNull() ?: userId.shown
                         VerifiedUserSendFailure.UnsignedDevice.FromOther(displayName)
                     }
                 }
@@ -38,7 +39,7 @@ class VerifiedUserSendFailureFactory(
                 if (userId == null) {
                     VerifiedUserSendFailure.None
                 } else {
-                    val displayName = room.userDisplayName(userId).getOrNull() ?: userId.value
+                    val displayName = room.userDisplayName(userId).getOrNull() ?: userId.shown
                     VerifiedUserSendFailure.ChangedIdentity(displayName)
                 }
             }

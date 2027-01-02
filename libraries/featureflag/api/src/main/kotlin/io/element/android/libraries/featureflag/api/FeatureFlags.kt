@@ -71,6 +71,16 @@ enum class FeatureFlags(
         isFinished = false,
         isInLabs = true,
     ),
+
+    // First in Labs, which lists its features in this order.
+    NativeCall(
+        key = "feature.native_call",
+        title = "Native calls (experimental)",
+        description = "Place calls with the native MatrixRTC stack instead of the Element Call WebView.",
+        defaultValue = { false },
+        isFinished = false,
+        isInLabs = true,
+    ),
     Threads(
         key = "feature.thread_timeline",
         title = "Threads",
@@ -171,21 +181,6 @@ enum class FeatureFlags(
         defaultValue = { true },
         isFinished = false,
         isInLabs = false,
-    ),
-    NativeCall(
-        key = "feature.native_call",
-        title = "Native calls (experimental)",
-        description = "Place calls with the native MatrixRTC stack instead of the Element Call WebView.",
-        defaultValue = { false },
-        isFinished = false,
-    ),
-    ReceiveNotificationsFromOtherSignedInAccounts(
-        key = "feature.receive_notifications_from_other_signed_in_accounts",
-        title = "Receive notifications from other signed-in accounts",
-        description = "Receive push notifications for events sent from other signed-in accounts on this device. " +
-            "Note this may result in duplicate notifications if you have multiple accounts signed in on the same device, it should only be used for testing.",
-        defaultValue = { false },
-        isFinished = false,
     ),
     TimelineAnimations(
         key = "feature.timeline_animations",

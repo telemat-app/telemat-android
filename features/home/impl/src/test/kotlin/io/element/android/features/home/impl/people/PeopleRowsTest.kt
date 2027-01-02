@@ -27,7 +27,7 @@ class PeopleRowsTest {
         val rows = chats.byPerson(chatsOf, null)
         assertThat(rows.map { it.roomId }).containsExactly(whatsapp.roomId, other.roomId).inOrder()
         assertThat(rows[0].name).isEqualTo("Anna")
-        assertThat(rows[0].numberOfUnreadMessages).isEqualTo(5)
+        assertThat(rows[0].numberOfUnreadMessages).isEqualTo(whatsapp.numberOfUnreadMessages)
         assertThat(rows[0].personChats.map { it.roomId }).containsExactly(whatsapp.roomId, telegram.roomId).inOrder()
         assertThat(rows[1].personChats).isEmpty()
     }
@@ -38,14 +38,6 @@ class PeopleRowsTest {
         val archived = telegram.copy(isLowPriority = true)
         val mixed = listOf(whatsapp, archived).let { person -> person.associate { it.roomId to person } }
         assertThat(listOf(whatsapp, other).byPerson(mixed, null)).containsExactly(whatsapp, other).inOrder()
-    }
-
-    @Test
-    fun `what's in a muted chat isn't counted`() {
-        val muted = telegram.copy(userDefinedNotificationMode = RoomNotificationMode.MUTE)
-        val rows = listOf(whatsapp, muted).byPerson(chatsOf, null)
-        assertThat(rows.single().numberOfUnreadMessages).isEqualTo(2)
-        assertThat(rows.single().userDefinedNotificationMode).isNull()
     }
 
     @Test

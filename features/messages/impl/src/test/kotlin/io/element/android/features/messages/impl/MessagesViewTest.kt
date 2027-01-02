@@ -347,7 +347,7 @@ class MessagesViewTest : RobolectricTest() {
                 state = state,
                 onSendLocationClick = callback,
             )
-            clickOn(R.string.screen_room_attachment_source_location)
+            clickOn(R.string.screen_room_attachment_tab_location)
         }
     }
 

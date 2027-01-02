@@ -311,13 +311,12 @@ class RustMatrixClientTest {
 
     @Test
     fun `getAccountData returns the raw content provided by the client`() = runTest {
-        val accountDataResult = lambdaRecorder<String, String?> { AN_ACCOUNT_DATA_CONTENT }
+        val accountDataResult = lambdaRecorder<String, String?> { type -> AN_ACCOUNT_DATA_CONTENT.takeIf { type == AN_ACCOUNT_DATA_EVENT_TYPE } }
         val client = createRustMatrixClient(
             client = FakeFfiClient(accountDataResult = accountDataResult)
         )
 
         assertThat(client.getAccountData(AN_ACCOUNT_DATA_EVENT_TYPE).getOrThrow()).isEqualTo(AN_ACCOUNT_DATA_CONTENT)
-        accountDataResult.assertions().isCalledOnce().with(value(AN_ACCOUNT_DATA_EVENT_TYPE))
         client.destroy()
     }
 

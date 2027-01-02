@@ -12,7 +12,6 @@ import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
 import io.element.android.libraries.matrix.api.core.RoomId
-import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.telemat.People
 import kotlinx.collections.immutable.toImmutableList
@@ -65,19 +64,12 @@ internal fun List<RoomListRoomSummary>.byPerson(
     }
 }
 
+/** The row of a person is their newest chat, and knows the others. */
 private fun personRow(chats: List<RoomListRoomSummary>): RoomListRoomSummary {
     val newestFirst = chats.sortedByDescending { it.latestEventTimestamp ?: 0 }
-    // What's in a muted chat doesn't call for attention, unless there's nothing but muted ones.
-    val counted = chats.filter { it.userDefinedNotificationMode != RoomNotificationMode.MUTE }.ifEmpty { chats }
     return newestFirst.first().copy(
         name = personName(chats),
-        numberOfUnreadMessages = counted.sumOf { it.numberOfUnreadMessages },
-        numberOfUnreadMentions = counted.sumOf { it.numberOfUnreadMentions },
-        numberOfUnreadNotifications = counted.sumOf { it.numberOfUnreadNotifications },
-        isMarkedUnread = chats.any { it.isMarkedUnread },
-        userDefinedNotificationMode = counted.first().userDefinedNotificationMode,
         isFavorite = chats.any { it.isFavorite },
-        typing = newestFirst.firstNotNullOfOrNull { it.typing },
         personChats = newestFirst.toImmutableList(),
     )
 }

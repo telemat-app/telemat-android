@@ -96,6 +96,7 @@ import io.element.android.features.messages.impl.roundvideo.SendingVideoMessages
 import io.element.android.features.messages.impl.telemat.LocalTelematChat
 import io.element.android.features.messages.impl.telemat.MessengerSwitcher
 import io.element.android.features.messages.impl.telemat.deletionExplained
+import io.element.android.features.messages.impl.telemat.placeAndDetails
 import io.element.android.features.messages.impl.timeline.FOCUS_ON_PINNED_EVENT_DEBOUNCE_DURATION_IN_MILLIS
 import io.element.android.features.messages.impl.timeline.SelectionAction
 import io.element.android.features.messages.impl.timeline.SelectionState
@@ -345,7 +346,7 @@ fun MessagesView(
                                 MessagesViewTopBar(
                                     roomName = state.roomName,
                                     roomAvatar = state.roomAvatar,
-                                    roomSubtitle = state.roomSubtitle,
+                                    roomSubtitle = placeAndDetails(state.roomSubtitle),
                                     isTombstoned = state.isTombstoned,
                                     heroes = state.heroes,
                                     dmUserIdentityState = state.dmUserVerificationState,

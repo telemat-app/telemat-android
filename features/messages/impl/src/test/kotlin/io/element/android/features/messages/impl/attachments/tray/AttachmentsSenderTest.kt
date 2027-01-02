@@ -12,6 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.fixtures.anAttachmentsSender
 import io.element.android.features.messages.impl.fixtures.someComposerAttachments
+import io.element.android.libraries.androidutils.file.TempDirectory
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.FileInfo
@@ -213,7 +214,12 @@ class AttachmentsSenderTest {
     ) : MediaSender by FakeMediaSender() {
         val calls = mutableListOf<String>()
 
-        override suspend fun preProcessMedia(uri: Uri, mimeType: String, mediaOptimizationConfig: MediaOptimizationConfig): Result<MediaUploadInfo> {
+        override suspend fun preProcessMedia(
+            uri: Uri,
+            mimeType: String,
+            into: TempDirectory,
+            mediaOptimizationConfig: MediaOptimizationConfig,
+        ): Result<MediaUploadInfo> {
             calls += "prepare ${uri.path}"
             preparing?.await()
             return Result.success(MediaUploadInfo.AnyFile(File(uri.path!!), FileInfo(MimeTypes.Any, 1, null, null)))

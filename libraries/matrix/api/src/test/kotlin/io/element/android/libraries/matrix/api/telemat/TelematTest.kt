@@ -96,14 +96,26 @@ class TelematTest {
         val (a, b, c) = rooms.value.map { it.roomId }
         val people = People(AccountDataDocument("p", store, eager()), rooms, eager())
         assertThat(people.chatsOf(b)).containsExactly(a, b)
-        val undoJoin = people.join(c, a).getOrThrow()
+        val undoJoin = people.setChats(c, listOf(a, b)).getOrThrow()
         assertThat(people.chatsOf(c)).containsExactly(a, b, c)
         undoJoin()
         assertThat(people.chatsOf(c)).containsExactly(c)
-        val undoSeparate = people.separate(a).getOrThrow()
+        val undoSeparate = people.setChats(a, emptyList()).getOrThrow()
         assertThat(people.groups.value).isEmpty()
         undoSeparate()
         assertThat(people.chatsOf(a)).containsExactly(a, b)
+    }
+
+    @Test
+    fun `one taken out of a person's chats stays out, and other people stay as they are`() {
+        val chats = listOf(PersonChat("a", "1"), PersonChat("b", "1"), PersonChat("c", null), PersonChat("d", null))
+        val others = StoredPeople(people = listOf(listOf("x", "y")), separate = listOf("x" to "z"))
+        val all = others.withChats(had = listOf("a", "b"), now = listOf("a", "b", "c", "d"))
+        assertThat(groupChats(chats, all).getValue("a")).containsExactly("a", "b", "c", "d")
+        val without = all.withChats(had = listOf("a", "b", "c", "d"), now = listOf("a", "c", "d"))
+        assertThat(groupChats(chats, without).getValue("a")).containsExactly("a", "c", "d")
+        assertThat(without.people).contains(listOf("x", "y"))
+        assertThat(without.separate).contains("x" to "z")
     }
 
     @Test

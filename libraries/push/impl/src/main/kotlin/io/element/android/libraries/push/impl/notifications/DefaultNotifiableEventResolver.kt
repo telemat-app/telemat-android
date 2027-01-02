@@ -10,6 +10,7 @@ package io.element.android.libraries.push.impl.notifications
 
 import io.element.android.libraries.matrix.api.HomeserverTokens
 import io.element.android.libraries.matrix.api.withAccessToken
+import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import java.util.concurrent.TimeUnit
@@ -66,7 +67,6 @@ import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.notifications.model.InviteNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
 import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEvent
-import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
 import timber.log.Timber
@@ -132,14 +132,9 @@ class DefaultNotifiableEventResolver(
             return Result.failure(exception)
         }
 
-        val otherSessionUserIds = sessionStore.getAllSessions()
-            .map { UserId(it.userId) }
-            .minus(sessionId)
-            .toSet()
-
         val notificationDataMap = notifications.mapValues { (_, notificationData) ->
             notificationData.flatMap { data ->
-                data.asNotifiableEvent(client, sessionId, otherSessionUserIds)
+                data.asNotifiableEvent(client, sessionId)
             }
         }
 
@@ -155,39 +150,10 @@ class DefaultNotifiableEventResolver(
         )
     }
 
-    private fun NotificationContent.senderIdOrNull(): UserId? = when (this) {
-        is NotificationContent.MessageLike.RoomMessage -> senderId
-        is NotificationContent.MessageLike.Poll -> senderId
-        is NotificationContent.MessageLike.CallInvite -> senderId
-        is NotificationContent.MessageLike.RtcNotification -> senderId
-        is NotificationContent.Invite -> senderId
-        NotificationContent.MessageLike.CallAnswer,
-        NotificationContent.MessageLike.CallHangup,
-        NotificationContent.MessageLike.CallCandidates,
-        NotificationContent.MessageLike.KeyVerificationReady,
-        NotificationContent.MessageLike.KeyVerificationStart,
-        NotificationContent.MessageLike.KeyVerificationCancel,
-        NotificationContent.MessageLike.KeyVerificationAccept,
-        NotificationContent.MessageLike.KeyVerificationKey,
-        NotificationContent.MessageLike.KeyVerificationMac,
-        NotificationContent.MessageLike.KeyVerificationDone,
-        is NotificationContent.MessageLike.ReactionContent,
-        NotificationContent.MessageLike.RoomEncrypted,
-        is NotificationContent.MessageLike.RoomRedaction,
-        NotificationContent.MessageLike.Sticker,
-        NotificationContent.MessageLike.Beacon,
-        is NotificationContent.StateEvent -> null
-    }
-
     private suspend fun NotificationData.asNotifiableEvent(
         client: MatrixClient,
         userId: SessionId,
-        otherSessionUserIds: Set<UserId>,
     ): Result<ResolvedPushEvent> = runCatchingExceptions {
-        val canReceiveNotificationsFromOtherSignedInAccounts = featureFlagService.isFeatureEnabled(FeatureFlags.ReceiveNotificationsFromOtherSignedInAccounts)
-        if (!canReceiveNotificationsFromOtherSignedInAccounts && content.senderIdOrNull() in otherSessionUserIds) {
-            throw NotificationResolverException.EventFilteredOut
-        }
         // Archived chats stay quiet, like WhatsApp's: the bridges archive a chat by tagging it low priority. Calls and
         // invites still ring.
         val canRingWhenArchived = content is NotificationContent.MessageLike.CallInvite ||

@@ -23,6 +23,7 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.roomMembers
+import io.element.android.libraries.matrix.api.telemat.shown
 import io.element.android.libraries.preferences.api.store.SessionPreferencesStore
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -91,6 +92,6 @@ private fun RoomMember.toTypingRoomMember(): TypingRoomMember {
 
 private fun createDefaultRoomMemberForTyping(userId: UserId): TypingRoomMember {
     return TypingRoomMember(
-        disambiguatedDisplayName = userId.value,
+        disambiguatedDisplayName = userId.shown,
     )
 }

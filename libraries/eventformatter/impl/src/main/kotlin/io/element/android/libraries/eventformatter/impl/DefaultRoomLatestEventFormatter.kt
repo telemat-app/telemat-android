@@ -47,6 +47,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.UnknownConten
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
+import io.element.android.libraries.matrix.api.telemat.parseSharedPost
 import io.element.android.libraries.matrix.ui.messages.toPlainText
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.toolbox.api.strings.StringProvider
@@ -187,7 +188,7 @@ class DefaultRoomLatestEventFormatter(
 
     /** What it is, and its caption if it has one. Its file name says nothing: "video_document.mp4", "IMG_2041.jpg". */
     private fun MessageTypeWithAttachment.captionOr(kind: String): CharSequence =
-        toPlainText(permalinkParser, "").takeIf { it.isNotEmpty() }?.prefixWith(kind) ?: kind
+        caption?.let(::parseSharedPost)?.preview ?: toPlainText(permalinkParser, "").takeIf { it.isNotEmpty() }?.prefixWith(kind) ?: kind
 
     /**
      * A short preview for a bridge's notice that some media couldn't be bridged, e.g. "Failed to bridge photo, please

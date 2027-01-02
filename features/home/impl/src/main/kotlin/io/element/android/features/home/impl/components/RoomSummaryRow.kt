@@ -8,6 +8,11 @@
 
 package io.element.android.features.home.impl.components
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -49,11 +54,13 @@ import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxBadge
 import io.element.android.features.home.impl.inbox.InboxBadgedAvatar
 import io.element.android.features.home.impl.inbox.LocalAllRoomInboxes
+import io.element.android.features.home.impl.inbox.LocalRoomInboxes
 import io.element.android.features.home.impl.inbox.title
 import io.element.android.features.home.impl.model.LatestEvent
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomListRoomSummaryPreviewParam
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
+import io.element.android.features.home.impl.people.UnfoldedPeople
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.libraries.core.extensions.toSafeLength
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
@@ -75,6 +82,7 @@ import io.element.android.libraries.matrix.ui.calm.LocalCalm
 import io.element.android.libraries.matrix.ui.components.DisplayNameWithStatus
 import io.element.android.libraries.matrix.ui.components.InviteSenderView
 import io.element.android.libraries.matrix.ui.model.InviteSender
+import io.element.android.libraries.matrix.ui.people.OwnAccountBadge
 import io.element.android.libraries.ui.strings.CommonStrings
 import timber.log.Timber
 
@@ -139,22 +147,13 @@ internal fun RoomSummaryRow(
                         eventSink(RoomListEvent.ShowContextMenu(room))
                     },
                 ) {
-                    if (room.personChats.isNotEmpty()) {
-                        PersonChats(
-                            room = room,
-                            showUnreadCount = showUnreadCount,
-                            showAllActivity = showAllActivity,
-                            showPinned = showPinned,
-                            onClick = onClick,
-                            onLongClick = { eventSink(RoomListEvent.ShowContextMenu(room)) },
-                        )
-                        return@RoomSummaryScaffoldRow
-                    }
+                    val person = if (room.personChats.isEmpty()) null else rememberPersonChats(room)
                     NameAndTimestampRow(
                         name = room.name,
                         timestamp = room.timestamp,
                         isHighlighted = room.isHighlighted,
                         dmUserStatus = room.dmUserStatus,
+                        otherChats = { person?.let { ChatStack(it) } },
                     )
                     MessagePreviewAndIndicatorRow(
                         room = room,
@@ -162,6 +161,15 @@ internal fun RoomSummaryRow(
                         showAllActivity = showAllActivity,
                         showPinned = showPinned,
                     )
+                    person?.buttons?.forEach { chat ->
+                        PersonChatButton(
+                            chat = chat,
+                            showUnreadCount = showUnreadCount,
+                            showAllActivity = showAllActivity,
+                            onClick = { onClick(chat) },
+                            onLongClick = { eventSink(RoomListEvent.ShowContextMenu(room)) },
+                        )
+                    }
                 }
             }
             RoomSummaryDisplayType.KNOCKED -> {
@@ -241,11 +249,9 @@ private fun RoomSummaryScaffoldRow(
                 hideImage = hideAvatarImage,
             )
         }
-        // The row of a person with several chats has their messengers at its lines instead.
-        if (room.personChats.isEmpty()) {
+        // A person with several chats always has the messenger of their newest, as the others are told apart by theirs.
+        CompositionLocalProvider(LocalRoomInboxes provides (if (room.personChats.isEmpty()) LocalRoomInboxes.current else LocalAllRoomInboxes.current)) {
             InboxBadgedAvatar(roomId = room.roomId, avatarSize = room.avatarData.size.dp, avatar = avatar)
-        } else {
-            avatar()
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(
@@ -255,69 +261,113 @@ private fun RoomSummaryScaffoldRow(
     }
 }
 
-/** The name of a person with several chats, and a line for each that opens it, in an order that never changes under a finger. */
+/**
+ * The chats of a person but the newest, which is the row itself.
+ *
+ * @property buttons those with something new, or all once unfolded, in an order that never changes under a finger.
+ * @property stacked the rest, of which only the logos are seen.
+ */
+private class PersonChats(
+    val buttons: List<RoomListRoomSummary>,
+    val stacked: List<RoomListRoomSummary>,
+    val isUnfolded: Boolean,
+    val onToggle: () -> Unit,
+)
+
 @Composable
-private fun PersonChats(
-    room: RoomListRoomSummary,
-    showUnreadCount: Boolean,
-    showAllActivity: Boolean,
-    showPinned: Boolean,
-    onClick: (RoomListRoomSummary) -> Unit,
-    onLongClick: () -> Unit,
-) {
-    Row(horizontalArrangement = spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        DisplayNameWithStatus(
-            name = room.name?.toSafeLength(ellipsize = true) ?: stringResource(id = CommonStrings.common_no_room_name),
-            status = room.dmUserStatus,
-            modifier = Modifier.weight(1f),
-            style = ElementTheme.typography.fontBodyLgMedium,
-            nameColor = ElementTheme.colors.roomListRoomName,
-            nameFontStyle = FontStyle.Italic.takeIf { room.name == null },
-        )
-        if (showPinned) PinnedIndicatorAtom()
-    }
+private fun rememberPersonChats(room: RoomListRoomSummary): PersonChats {
     val inboxes = LocalAllRoomInboxes.current
-    val chats = remember(room.personChats, inboxes) {
-        room.personChats.sortedWith(compareBy({ inboxes?.of(it.roomId)?.key.orEmpty() }, { it.roomId.value }))
-    }
-    chats.forEach { chat ->
-        PersonChatLine(
-            chat = chat,
-            inbox = inboxes?.of(chat.roomId),
-            showUnreadCount = showUnreadCount,
-            showAllActivity = showAllActivity,
-            onClick = { onClick(chat) },
-            onLongClick = onLongClick,
+    val unfoldedPeople = UnfoldedPeople.of(LocalContext.current)
+    val isUnfolded = room in unfoldedPeople
+    return remember(room, inboxes, isUnfolded) {
+        val others = room.personChats
+            .filter { it.roomId != room.roomId }
+            .sortedWith(compareBy({ inboxes?.of(it.roomId)?.key.orEmpty() }, { inboxes?.account(it.roomId)?.number ?: 0 }, { it.roomId.value }))
+        val (waiting, rest) = others.partition { it.hasNewContent && it.userDefinedNotificationMode != RoomNotificationMode.MUTE }
+        PersonChats(
+            buttons = if (isUnfolded) others else waiting,
+            stacked = rest,
+            isUnfolded = isUnfolded,
+            onToggle = { unfoldedPeople.toggle(room) },
         )
     }
 }
 
+private const val MAX_STACKED = 4
+
+/** Where else a person has chats, as a stack of logos that unfolds to a button for each. */
 @Composable
-private fun PersonChatLine(
+private fun ChatStack(chats: PersonChats) {
+    if (!chats.isUnfolded && chats.stacked.isEmpty()) return
+    val inboxes = LocalAllRoomInboxes.current ?: return
+    val names = chats.stacked.map { inboxes.of(it.roomId).title() }.distinct()
+    val label = if (chats.isUnfolded) "Fewer chats" else "Also on ${names.joinToString(", ")}"
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClickLabel = label, onClick = chats.onToggle)
+            .height(28.dp)
+            .padding(start = 8.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!chats.isUnfolded) {
+            val shown = if (chats.stacked.size > MAX_STACKED) chats.stacked.take(MAX_STACKED - 1) else chats.stacked
+            Row(horizontalArrangement = spacedBy((-6).dp)) {
+                shown.forEach { InboxBadge(inbox = inboxes.of(it.roomId), size = 18.dp) }
+            }
+            if (chats.stacked.size > shown.size) {
+                Text(
+                    text = "+${chats.stacked.size - shown.size}",
+                    style = ElementTheme.typography.fontBodyXsMedium,
+                    color = ElementTheme.colors.textSecondary,
+                    modifier = Modifier.padding(start = 2.dp),
+                )
+            }
+        }
+        Icon(
+            imageVector = if (chats.isUnfolded) CompoundIcons.ChevronUp() else CompoundIcons.ChevronDown(),
+            contentDescription = label,
+            tint = ElementTheme.colors.iconTertiary,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+/** One of a person's other chats, a button of its own under the newest. */
+@Composable
+private fun PersonChatButton(
     chat: RoomListRoomSummary,
-    inbox: Inbox?,
     showUnreadCount: Boolean,
     showAllActivity: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val inboxes = LocalAllRoomInboxes.current
+    val inbox = inboxes?.of(chat.roomId)
     Row(
         modifier = Modifier
-            // The ripple reaches further than the text, which stays under the name.
+            .padding(top = 4.dp)
+            // It reaches further than the text, which stays under the name.
             .layout { measurable, constraints ->
                 val edge = personChatEdge.roundToPx()
                 val placeable = measurable.measure(constraints.offset(horizontal = 2 * edge))
                 layout(placeable.width - 2 * edge, placeable.height) { placeable.place(-edge, 0) }
             }
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(ElementTheme.colors.bgSubtleSecondary)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .heightIn(min = 36.dp)
+            .heightIn(min = 38.dp)
             .padding(horizontal = personChatEdge),
         horizontalArrangement = spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (inbox != null) InboxBadge(inbox = inbox, size = 18.dp)
+        if (inbox != null) {
+            Row(horizontalArrangement = spacedBy((-5).dp), verticalAlignment = Alignment.CenterVertically) {
+                InboxBadge(inbox = inbox, size = 20.dp)
+                inboxes.account(chat.roomId)?.let { OwnAccountBadge(account = it, size = 20.dp) }
+            }
+        }
         val preview = chat.typing ?: chat.latestEvent.content().takeUnless { LocalCalm.current.hidePreviews }
         val text = preview?.toString()?.ifBlank { null } ?: inbox?.title().orEmpty()
         Text(
@@ -357,10 +407,12 @@ private fun NameAndTimestampRow(
     isHighlighted: Boolean,
     dmUserStatus: DisplayedStatus?,
     modifier: Modifier = Modifier,
+    otherChats: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = spacedBy(16.dp)
+        horizontalArrangement = spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         val displayName = name?.toSafeLength(ellipsize = true) ?: stringResource(id = CommonStrings.common_no_room_name)
         DisplayNameWithStatus(
@@ -371,6 +423,7 @@ private fun NameAndTimestampRow(
             nameColor = ElementTheme.colors.roomListRoomName,
             nameFontStyle = FontStyle.Italic.takeIf { name == null },
         )
+        otherChats()
         // Timestamp
         Text(
             text = timestamp.orEmpty(),

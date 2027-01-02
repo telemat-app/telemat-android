@@ -140,7 +140,7 @@ class FakeMatrixClient(
     private val hasEncryptedRoomsResult: () -> Result<Boolean> = { Result.success(true) },
     private val getRecentEmojisLambda: () -> Result<List<String>> = { Result.success(emptyList()) },
     private val addRecentEmojiLambda: (String) -> Result<Unit> = { Result.success(Unit) },
-    private val getAccountDataLambda: (String) -> Result<String?> = { lambdaError() },
+    private val getAccountDataLambda: (String) -> Result<String?> = { Result.success(null) },
     private val setAccountDataLambda: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markRoomAsFullyReadResult: (RoomId, EventId) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markAllRoomsAsReadResult: () -> Result<Unit> = { Result.success(Unit) },

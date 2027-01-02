@@ -328,6 +328,8 @@ class MediaViewerPresenterTest {
                     )
                 )
             )
+            // Loaded by itself or by this, whichever comes first.
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.element.android.libraries.ui.strings.CommonStrings
 import org.junit.rules.TestRule
 
@@ -39,6 +40,8 @@ fun AndroidComposeUiTest<ComponentActivity>.clickOn(
     onNode(
         hasText(text) and hasClickAction() and if (inDialog) hasAnyAncestor(isDialog()) else trueMatcher
     )
+        // In a long menu it's below the others; elsewhere there's nothing to scroll.
+        .apply { runCatching { performScrollTo() } }
         .performClick()
 }
 

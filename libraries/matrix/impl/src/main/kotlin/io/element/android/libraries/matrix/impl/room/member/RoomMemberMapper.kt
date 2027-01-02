@@ -11,6 +11,7 @@ package io.element.android.libraries.matrix.impl.room.member
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
+import io.element.android.libraries.matrix.api.telemat.tellsApart
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
 import io.element.android.libraries.matrix.impl.room.powerlevels.into
 import io.element.android.libraries.matrix.impl.user.from
@@ -27,7 +28,7 @@ object RoomMemberMapper {
             displayName = roomMember.displayName,
             avatarUrl = roomMember.avatarUrl,
             membership = mapMembership(roomMember.membership),
-            isNameAmbiguous = roomMember.isNameAmbiguous,
+            isNameAmbiguous = roomMember.isNameAmbiguous && UserId(roomMember.userId).tellsApart,
             powerLevel = powerLevel,
             isIgnored = roomMember.isIgnored,
             role = mapRole(roomMember.suggestedRoleForPowerLevel, powerLevel),

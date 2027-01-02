@@ -95,10 +95,6 @@ fun RoomListContextMenu(
                 eventSink(RoomListEvent.HideContextMenu)
                 eventSink(RoomListEvent.PickSamePerson(contextMenu.roomId))
             },
-            onSeparateClick = {
-                eventSink(RoomListEvent.HideContextMenu)
-                eventSink(RoomListEvent.SeparateChats(contextMenu.roomId))
-            },
             onReportRoomClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 onReportRoomClick(contextMenu.roomId)
@@ -123,7 +119,6 @@ private fun RoomListModalBottomSheetContent(
     onNameClick: () -> Unit,
     onBackgroundClick: () -> Unit,
     onSamePersonClick: () -> Unit,
-    onSeparateClick: () -> Unit,
 ) {
     // What's about one chat, like leaving it, is in that chat when the row stands for several.
     val isSeveral = contextMenu.chatIds.size > 1
@@ -275,18 +270,6 @@ private fun RoomListModalBottomSheetContent(
             )
         }
         if (isSeveral) {
-            ListItem(
-                content = {
-                    Text(
-                        text = "Separate the ${contextMenu.chatIds.size} chats",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                },
-                onClick = onSeparateClick,
-                leadingContent = ListItemContent.Icon(
-                    iconSource = IconSource.Vector(CompoundIcons.Link())
-                ),
-            )
             return@Column
         }
         ListItem(

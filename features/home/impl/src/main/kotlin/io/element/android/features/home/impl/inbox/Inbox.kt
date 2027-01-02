@@ -7,6 +7,7 @@
 
 package io.element.android.features.home.impl.inbox
 
+import io.element.android.libraries.matrix.api.telemat.OwnAccount
 import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -134,14 +135,14 @@ val LocalInboxListHeader = staticCompositionLocalOf<(@Composable () -> Unit)?> {
 /**
  * @param unreadChats the number of chats with unread notifications in this inbox, archived chats left out.
  * @param label the name shown on the tab of a [Inbox.Space].
- * @param accountNumber the number of an [Inbox.Account] among its messenger's, also on the badges of its chats.
+ * @param account which of the user's accounts an [Inbox.Account] is, also on the badges of its chats.
  */
 @Immutable
 data class InboxSummary(
     val inbox: Inbox,
     val unreadChats: Int,
     val label: String? = null,
-    val accountNumber: Int = 0,
+    val account: OwnAccount? = null,
 )
 
 /**

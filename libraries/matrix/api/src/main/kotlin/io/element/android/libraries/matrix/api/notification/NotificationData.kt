@@ -15,6 +15,8 @@ import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.room.join.JoinRule
+import io.element.android.libraries.matrix.api.telemat.shown
+import io.element.android.libraries.matrix.api.telemat.tellsApart
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
 
 data class NotificationData(
@@ -42,8 +44,8 @@ data class NotificationData(
     val canSendMessage: Boolean,
 ) {
     fun getDisambiguatedDisplayName(userId: UserId): String = when {
-        senderDisplayName.isNullOrBlank() -> userId.value
-        senderIsNameAmbiguous -> "$senderDisplayName ($userId)"
+        senderDisplayName.isNullOrBlank() -> userId.shown
+        senderIsNameAmbiguous && userId.tellsApart -> "$senderDisplayName (${userId.shown})"
         else -> senderDisplayName
     }
 }

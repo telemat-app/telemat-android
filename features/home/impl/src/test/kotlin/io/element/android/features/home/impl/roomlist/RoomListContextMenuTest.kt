@@ -119,7 +119,7 @@ class RoomListContextMenuTest : RobolectricTest() {
             eventSink = eventsRecorder,
             onRoomSettingsClick = callback,
         )
-        clickOn(CommonStrings.common_favourite)
+        clickOn(R.string.screen_roomlist_pin)
         eventsRecorder.assertList(
             listOf(
                 RoomListEvent.SetRoomIsFavorite(contextMenu.roomId, true),

@@ -59,8 +59,16 @@ data class BridgeLoginFlow(val id: String, val name: String, val description: St
 /**
  * @param spaceRoom the account's personal space, which holds its chats.
  * @param handle how the account is told apart from another one on the same messenger: its @username, else its phone.
+ * @param avatar the mxc address of its photo.
  */
-data class BridgeLogin(val id: String, val name: String, val state: String?, val spaceRoom: String? = null, val handle: String? = null)
+data class BridgeLogin(
+    val id: String,
+    val name: String,
+    val state: String?,
+    val spaceRoom: String? = null,
+    val handle: String? = null,
+    val avatar: String? = null,
+)
 
 /**
  * A step of a bridge's login, as the bridge describes it (bridgev2 provisioning v3): a form, cookies from a website,
@@ -94,6 +102,7 @@ class BridgeApi(private val access: BridgeAccess) {
                 spaceRoom = login.optString("space_room").takeIf { it.isNotEmpty() },
                 handle = profile?.optString("username")?.takeIf { it.isNotEmpty() }?.let { "@$it" }
                     ?: profile?.optString("phone")?.takeIf { it.isNotEmpty() },
+                avatar = profile?.optString("avatar")?.takeIf { it.startsWith("mxc://") },
             )
         }
 

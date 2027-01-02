@@ -116,7 +116,7 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
     @Test
     @Config(qualifiers = "en")
     fun `Unable to decrypt content`() {
-        val expected = "Waiting for this message"
+        val expected = "Encrypted message: this device doesn't have its key"
         val senderName = "Someone"
         sequenceOf(false, true).forEach { isDm ->
             val message = createLatestEvent(
