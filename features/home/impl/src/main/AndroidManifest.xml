@@ -6,7 +6,10 @@
   ~ Please see LICENSE files in the repository root for full details.
   -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The "Update app" button opens Obtainium, which installs this build's updates. -->
+    <!-- The "Update app" button installs the new version, without asking again once it was allowed. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Where that didn't work, it opens Obtainium if it's there. -->
     <queries>
         <package android:name="dev.imranr.obtainium" />
         <package android:name="dev.imranr.obtainium.fdroid" />

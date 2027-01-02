@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.timeline
 
 import io.element.android.features.messages.impl.telemat.withoutHousekeeping
 import io.element.android.libraries.matrix.api.HomeserverTokens
+import io.element.android.libraries.matrix.api.telemat.isOneToOne
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
@@ -539,7 +540,7 @@ class TimelinePresenter(
                 TimelineRoomInfo(
                     currentUserId = room.sessionId,
                     name = roomInfo.name,
-                    isDm = roomInfo.isDm,
+                    isDm = roomInfo.isDm || roomInfo.isOneToOne,
                     renderReadReceipts = renderReadReceipts,
                     userHasPermissionToSendMessage = userEventPermissions.canSendMessage,
                     userHasPermissionToSendReaction = userEventPermissions.canSendReaction,

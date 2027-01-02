@@ -8,6 +8,7 @@
 package io.element.android.features.home.impl.update
 
 import android.content.Context
+import android.os.Build
 import androidx.core.content.edit
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -23,6 +24,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.hours
 
@@ -33,6 +35,8 @@ data class AppRelease(
     val url: String,
     // The full hash of the commit the release was built from.
     val commit: String,
+    // The file for this phone's processor.
+    val apkUrl: String? = null,
 )
 
 /**
@@ -99,9 +103,17 @@ class AppUpdateChecker(
                         notes = it.optString("body"),
                         url = it.getString("html_url"),
                         commit = it.optString("target_commitish"),
+                        apkUrl = it.apkUrl(),
                     )
                 }
         }
+    }
+
+    private fun JSONObject.apkUrl(): String? {
+        val assets = optJSONArray("assets") ?: return null
+        val urls = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .associate { it.optString("name") to it.optString("browser_download_url") }
+        return urls["telemat-arm64.apk"].takeIf { "arm64-v8a" in Build.SUPPORTED_ABIS } ?: urls["telemat-universal.apk"]
     }
 
     // Releases are created with the full commit hash as their target; the app knows its short hash.

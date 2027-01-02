@@ -24,6 +24,7 @@ import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.telemat.birthdayOf
+import io.element.android.libraries.matrix.api.telemat.isOneToOne
 import io.element.android.libraries.matrix.ui.model.dmUserStatus
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.matrix.ui.model.toInviteSender
@@ -99,7 +100,7 @@ class RoomListRoomSummaryFactory(
     }
 
     private fun RoomInfo.hasOnlyTwoMembers(): Boolean {
-        return isDm || activeMembersCount <= 2
+        return isDm || isOneToOne || activeMembersCount <= 2
     }
 
     private fun computeLatestEvent(latestEvent: LatestEventValue, dm: Boolean): LatestEvent {

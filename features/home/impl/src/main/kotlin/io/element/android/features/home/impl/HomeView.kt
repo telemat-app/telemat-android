@@ -394,7 +394,12 @@ private fun HomeScaffold(
             ) {
                 val availableUpdate = state.appUpdates.available
                 if (availableUpdate != null) {
-                    UpdateAppButton(release = availableUpdate, modifier = Modifier.padding(bottom = 12.dp))
+                    UpdateAppButton(
+                        release = availableUpdate,
+                        install = state.appInstall,
+                        onInstall = { state.eventSink(HomeEvent.InstallUpdate) },
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
                 }
                 val isScrolledDown by remember {
                     derivedStateOf { roomsLazyListState.firstVisibleItemIndex > SCROLL_TO_TOP_MIN_INDEX }

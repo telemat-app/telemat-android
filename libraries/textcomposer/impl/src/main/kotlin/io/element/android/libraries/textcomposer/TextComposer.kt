@@ -618,7 +618,8 @@ private fun StandardLayout(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        if (isRoomEncrypted == false) {
+        // Not on other messengers, where no chat is, and which it says already.
+        if (isRoomEncrypted == false && LocalComposerHint.current == null) {
             Spacer(Modifier.height(16.dp))
             NotEncryptedBadge()
             Spacer(Modifier.height(4.dp))
@@ -784,7 +785,8 @@ private fun TextFormattingLayout(
         modifier = modifier.padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (isRoomEncrypted == false) {
+        // Not on other messengers, where no chat is, and which it says already.
+        if (isRoomEncrypted == false && LocalComposerHint.current == null) {
             NotEncryptedBadge()
             Spacer(Modifier.height(8.dp))
         }

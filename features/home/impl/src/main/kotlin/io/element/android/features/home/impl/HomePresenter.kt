@@ -25,6 +25,7 @@ import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.scheduled.laterSummary
 import io.element.android.features.home.impl.spaces.HomeSpacesState
+import io.element.android.features.home.impl.update.AppInstaller
 import io.element.android.features.home.impl.update.AppUpdateChecker
 import io.element.android.features.preferences.impl.TelematSettings
 import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
@@ -69,6 +70,7 @@ class HomePresenter(
     @AppCoroutineScope
     private val appCoroutineScope: CoroutineScope,
     private val appUpdateChecker: AppUpdateChecker,
+    private val appInstaller: AppInstaller,
     private val appPreferencesStore: AppPreferencesStore,
 ) : Presenter<HomeState> {
     private val currentUserWithNeighborsBuilder = CurrentUserWithNeighborsBuilder()
@@ -131,6 +133,7 @@ class HomePresenter(
             TelematSettings.follow(client, appPreferencesStore)
         }
         val appUpdates by appUpdateChecker.updatesFlow.collectAsState()
+        val appInstall by appInstaller.state.collectAsState()
         val scheduledMessages = rememberScheduledMessages(client.scheduledMessagesService)
         val reminders by client.telemat.reminders.state.collectAsState()
         // Moves on when the next reminder is due.
@@ -168,6 +171,7 @@ class HomePresenter(
                     announcementService.onAnnouncementDismissed(Announcement.MultiAccount)
                 }
                 HomeEvent.DismissWhatsNew -> appUpdateChecker.dismissWhatsNew()
+                HomeEvent.InstallUpdate -> appUpdates.available?.let(appInstaller::install)
             }
         }
 
@@ -185,6 +189,7 @@ class HomePresenter(
             totalUnreadCount = (totalUnreadCount - roomListState.archivedNotificationCount).coerceAtLeast(0),
             eventSink = ::handleEvent,
             appUpdates = appUpdates,
+            appInstall = appInstall,
             later = laterSummary(scheduledMessages, reminders.all, now, laterRoomNames::get),
             onEndFocus = { client.sessionCoroutineScope.launch { client.telemat.settings.changeCalm { it.copy(focus = Focus()) } } },
         )

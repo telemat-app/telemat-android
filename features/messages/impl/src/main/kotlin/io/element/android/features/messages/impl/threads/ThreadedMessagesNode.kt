@@ -42,7 +42,7 @@ import io.element.android.features.messages.impl.messagecomposer.composerEmojiPi
 import io.element.android.features.messages.impl.telemat.LocalTelematChat
 import io.element.android.features.messages.impl.telemat.TelematChat
 import io.element.android.features.messages.impl.telemat.TelematChatHost
-import io.element.android.features.messages.impl.telemat.place
+import io.element.android.features.messages.impl.telemat.composerHint
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelinePresenter
@@ -311,7 +311,7 @@ class ThreadedMessagesNode(
             LocalVoiceTranscriptions provides voiceTranscriber.transcriptionsFlow,
             LocalVoiceTranscriber provides voiceTranscriber,
             LocalTelematChat provides telematChat,
-            LocalComposerHint provides telematChat.person.place()?.let { "Message on $it" },
+            LocalComposerHint provides telematChat.person.composerHint(),
         ) {
             TranscriptionConsent(voiceTranscriber)
             // Only display the actual UI and lifecycle logic if the presenter is loaded

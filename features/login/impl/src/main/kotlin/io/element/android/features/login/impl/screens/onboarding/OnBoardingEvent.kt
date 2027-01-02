@@ -12,7 +12,8 @@ import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 
 sealed interface OnBoardingEvent {
     data class OnSignIn(
-        val defaultAccountProvider: AccountProvider
+        val defaultAccountProvider: AccountProvider,
+        val isAccountCreation: Boolean = false,
     ) : OnBoardingEvent
 
     data object OnVersionClick : OnBoardingEvent

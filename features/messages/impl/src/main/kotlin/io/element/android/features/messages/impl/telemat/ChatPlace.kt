@@ -26,6 +26,13 @@ internal fun PersonChats.place(): String? {
     return network?.let { chatPlace(it, account) }
 }
 
+/** What the empty message box says: where the message goes, which can be one of several chats with the person. */
+@Composable
+internal fun PersonChats.composerHint(): String? {
+    val account by account.collectAsState(null)
+    return network?.let { account?.let { own -> "Message as ${own.label}" } ?: "Message on $it" }
+}
+
 /** The line under an open chat's name: where it is, then the phone number or description. */
 @Composable
 internal fun placeAndDetails(details: String?): String? =

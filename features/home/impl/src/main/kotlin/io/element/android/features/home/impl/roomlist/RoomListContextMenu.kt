@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -48,10 +50,13 @@ fun RoomListContextMenu(
     ModalBottomSheet(
         onDismissRequest = { eventSink(RoomListEvent.HideContextMenu) },
         scrollable = false,
+        // All of it at once: half of it would hide what's below.
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
     ) {
         RoomListModalBottomSheetContent(
             contextMenu = contextMenu,
-            canReportRoom = canReportRoom,
+            // Their messenger wouldn't learn of it.
+            canReportRoom = canReportRoom && !contextMenu.isBridged,
             onRoomMarkReadClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 contextMenu.chatIds.forEach { eventSink(RoomListEvent.MarkAsRead(it)) }

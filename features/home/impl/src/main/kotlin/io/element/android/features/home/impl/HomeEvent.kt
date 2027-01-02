@@ -13,4 +13,5 @@ sealed interface HomeEvent {
     data object DismissMultiAccountAnnouncement : HomeEvent
     data object DismissSwipeAvatarAnnouncement : HomeEvent
     data object DismissWhatsNew : HomeEvent
+    data object InstallUpdate : HomeEvent
 }

@@ -17,6 +17,7 @@ import io.element.android.features.announcement.test.FakeAnnouncementService
 import io.element.android.features.home.impl.roomlist.aRoomListState
 import io.element.android.features.home.impl.spaces.HomeSpacesState
 import io.element.android.features.home.impl.spaces.aHomeSpacesState
+import io.element.android.features.home.impl.update.AppInstaller
 import io.element.android.features.home.impl.update.AppUpdateChecker
 import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
 import io.element.android.libraries.architecture.Presenter
@@ -57,6 +58,7 @@ import okhttp3.OkHttpClient
 import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.milliseconds
+import java.io.File
 
 class HomePresenterTest {
     @get:Rule
@@ -335,5 +337,12 @@ internal fun TestScope.createHomePresenter(
     featureFlagService = featureFlagService,
     appCoroutineScope = appCoroutineScope,
     appUpdateChecker = AppUpdateChecker(OkHttpClient(), aBuildMeta(), testCoroutineDispatchers(), mockk(relaxed = true)),
+    appInstaller = AppInstaller(
+        okHttpClient = OkHttpClient(),
+        dispatchers = testCoroutineDispatchers(),
+        context = mockk(relaxed = true),
+        cacheDirectory = File("cache"),
+        appCoroutineScope = backgroundScope,
+    ),
     appPreferencesStore = InMemoryAppPreferencesStore(),
 )

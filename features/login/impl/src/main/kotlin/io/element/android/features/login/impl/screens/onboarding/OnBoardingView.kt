@@ -288,7 +288,19 @@ private fun OnBoardingButtons(
             CommonStrings.action_continue
         }
         val defaultAccountProvider = state.defaultAccountProvider
-        if (defaultAccountProvider == null) {
+        val usualAccountProvider = state.usualAccountProvider
+        if (usualAccountProvider != null) {
+            Button(
+                text = stringResource(id = signInButtonStringRes),
+                showProgress = isLoading,
+                onClick = {
+                    state.eventSink(OnBoardingEvent.OnSignIn(usualAccountProvider))
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(TestTags.onBoardingSignIn)
+            )
+        } else if (defaultAccountProvider == null) {
             Button(
                 text = stringResource(id = signInButtonStringRes),
                 onClick = {
@@ -322,9 +334,26 @@ private fun OnBoardingButtons(
         if (state.canCreateAccount) {
             TextButton(
                 text = stringResource(id = R.string.screen_onboarding_sign_up),
-                onClick = onCreateAccount,
+                onClick = {
+                    if (usualAccountProvider != null) {
+                        state.eventSink(OnBoardingEvent.OnSignIn(usualAccountProvider, isAccountCreation = true))
+                    } else {
+                        onCreateAccount()
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
+            )
+        }
+        if (usualAccountProvider != null) {
+            // For those who have an account elsewhere on Matrix.
+            Text(
+                modifier = Modifier
+                    .clickable(role = Role.Button) { onSignIn(false) }
+                    .padding(12.dp),
+                text = "Use another server",
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
             )
         }
         if (state.isAddingAccount.not()) {

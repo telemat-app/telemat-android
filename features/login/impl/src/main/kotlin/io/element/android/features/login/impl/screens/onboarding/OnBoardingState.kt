@@ -19,6 +19,8 @@ data class OnBoardingState(
     val showDeveloperSettings: Boolean,
     val productionApplicationName: String,
     val defaultAccountProvider: AccountProvider?,
+    /** Telemat's own server, where signing in goes at once; another one can still be entered. */
+    val usualAccountProvider: AccountProvider? = null,
     val mustChooseAccountProvider: Boolean,
     val canLoginWithQrCode: Boolean,
     val canCreateAccount: Boolean,

@@ -72,6 +72,7 @@ data class RoomListState(
             /** The chats the row stands for, which the actions are for. */
             val chatIds: ImmutableList<RoomId> = persistentListOf(roomId),
             val isOneToOne: Boolean = false,
+            val isBridged: Boolean = false,
             val isUnanswered: Boolean = false,
         ) : ContextMenu
     }

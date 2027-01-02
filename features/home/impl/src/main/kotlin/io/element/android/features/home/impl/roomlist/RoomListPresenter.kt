@@ -83,6 +83,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.matrix.api.sync.SyncState
+import io.element.android.libraries.matrix.api.telemat.isBridged
 import io.element.android.libraries.matrix.api.telemat.isOneToOne
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
@@ -734,6 +735,7 @@ class RoomListPresenter(
             isArchived = event.roomSummary.isLowPriority,
             chatIds = chatIds.toImmutableList(),
             isOneToOne = chats.any { it.info.isOneToOne },
+            isBridged = chats.any { it.info.isBridged },
             isUnanswered = chats.any { it.isUnanswered(client.telemat.reminders.state.value) },
         )
         contextMenuState.value = initialState

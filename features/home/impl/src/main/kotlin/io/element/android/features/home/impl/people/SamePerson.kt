@@ -7,6 +7,7 @@
 
 package io.element.android.features.home.impl.people
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -147,6 +148,7 @@ internal fun SamePersonDialog(
                         },
                         onClick = { if (picked == own) onDismiss() else onDone(picked) },
                         modifier = Modifier
+                            .background(ElementTheme.colors.bgCanvasDefault)
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .imePadding()

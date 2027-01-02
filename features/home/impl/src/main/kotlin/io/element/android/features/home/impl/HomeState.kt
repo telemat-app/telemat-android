@@ -12,6 +12,7 @@ import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.scheduled.LaterSummary
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spaces.HomeSpacesState
+import io.element.android.features.home.impl.update.AppInstall
 import io.element.android.features.home.impl.update.AppUpdates
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.user.MatrixUser
@@ -34,6 +35,7 @@ data class HomeState(
     val totalUnreadCount: Long,
     val eventSink: (HomeEvent) -> Unit,
     val appUpdates: AppUpdates = AppUpdates(),
+    val appInstall: AppInstall = AppInstall.Idle,
     /** The reminders and scheduled messages of every chat; null when there are none. */
     val later: LaterSummary? = null,
     val onEndFocus: () -> Unit = {},

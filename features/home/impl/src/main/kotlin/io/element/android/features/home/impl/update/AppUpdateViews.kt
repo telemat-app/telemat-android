@@ -29,18 +29,33 @@ import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.Text
 
-/** Like Telegram's "Update Telegram" button at the bottom of the chat list. */
+/** Like Telegram's "Update Telegram" button at the bottom of the chat list, which updates the app where it is. */
 @Composable
 internal fun UpdateAppButton(
     release: AppRelease,
+    install: AppInstall,
+    onInstall: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     Button(
-        text = stringResource(R.string.screen_roomlist_update_app),
-        leadingIcon = IconSource.Vector(CompoundIcons.Download()),
+        text = when (install) {
+            AppInstall.Idle -> stringResource(R.string.screen_roomlist_update_app)
+            is AppInstall.Downloading -> "Downloading ${install.percent}%"
+            AppInstall.Installing -> "Updating, Telemat closes"
+            AppInstall.Failed -> "Update didn't work, open its page"
+        },
+        leadingIcon = IconSource.Vector(CompoundIcons.Download()).takeIf { install is AppInstall.Idle },
+        showProgress = install is AppInstall.Installing,
         size = ButtonSize.Small,
-        onClick = { context.openUpdate(release) },
+        onClick = {
+            when (install) {
+                AppInstall.Idle -> if (release.apkUrl == null) context.openUpdate(release) else onInstall()
+                AppInstall.Failed -> context.openUpdate(release)
+                is AppInstall.Downloading,
+                AppInstall.Installing -> Unit
+            }
+        },
         modifier = modifier,
     )
 }
