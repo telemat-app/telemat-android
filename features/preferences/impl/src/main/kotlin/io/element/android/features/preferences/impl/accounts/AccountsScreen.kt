@@ -153,6 +153,8 @@ private fun NetworkRow(api: BridgeApi, access: BridgeAccess, network: String, na
             val onServer = if (api.serverBridges()?.contains(network) != false) api.logins(network) else emptyList()
             onServer + api.ownLogins(network)
         }
+        // One left running by a sign-in that wasn't finished.
+        runCatching { ownBridges.pauseIfUnused(api, access, network) }
     }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
